@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using StefanWebb.Sound.Dsp;
 using StefanWebb.Sound.Midi;
 using StefanWebb.Sound.Synthesis;
@@ -15,7 +16,8 @@ namespace StefanWebb.Sound.Synths.DX7
     /// the loaded 32-voice banks: programs 0–31 play bank 0, 32–63 bank 1 and so on (wrapping
     /// around the loaded banks), and Bank Select (CC 0, or CC 32 when CC 0 is 0) adds 4 banks per step.
     /// With <see cref="GeneralMidiMapping"/> on, GM program numbers are mapped to the closest
-    /// built-in patch and channel 10 plays an FM drum kit.
+    /// built-in patch while no user banks are loaded, and channel 10 plays an FM drum kit; once user banks are
+    /// loaded (<see cref="SetBanks"/> or a received bulk dump) program changes select from them.
     /// </para>
     /// <para>
     /// Patches can be edited live from any thread with <see cref="QueueParameter"/>,
@@ -69,6 +71,7 @@ namespace StefanWebb.Sound.Synths.DX7
         {
             public DX7Bank[] Banks;
             public DX7CompiledPatch[][] Compiled;
+            public bool IsUser; // banks supplied by the user (SetBanks or a received bulk dump), not the built-in copies
         }
 
         private readonly int _perChannel;
@@ -120,10 +123,19 @@ namespace StefanWebb.Sound.Synths.DX7
         public int MaxVoices => _voices.Length;
 
         /// <summary>
-        /// Map General MIDI program numbers to the nearest built-in patch (see <see cref="DX7GmMap"/>)
-        /// and play channel 10 as an FM drum kit. Set before playback; takes effect at the next Program Change or Reset.
+        /// Map General MIDI program numbers to the nearest built-in patch (see <see cref="DX7GmMap"/>) and play
+        /// channel 10 (percussion channels) as an FM drum kit. The program mapping applies only while no user banks are
+        /// loaded (<see cref="UserBanksLoaded"/>): once banks are passed to <see cref="SetBanks"/> or a 32-voice bulk
+        /// dump is received, melodic program changes select voices from those banks by number, so they are heard; the
+        /// FM drum kit stays. Set before playback; takes effect at the next Program Change or Reset.
         /// </summary>
         public bool GeneralMidiMapping { get; set; }
+
+        /// <summary>
+        /// True once user banks are loaded: a non-empty <see cref="SetBanks"/> (after it was applied) or a received
+        /// 32-voice bulk dump. Then melodic programs come from <see cref="Banks"/> even with <see cref="GeneralMidiMapping"/>.
+        /// </summary>
+        public bool UserBanksLoaded => Volatile.Read(ref _user).IsUser;
 
         /// <summary>
         /// Emulates the DX7's lo-fi output stage: 12-bit floating-point DAC quantisation, a gentle
@@ -160,6 +172,7 @@ namespace StefanWebb.Sound.Synths.DX7
                 var copy = new DX7Bank[banks.Count];
                 for (var i = 0; i < copy.Length; i++) copy[i] = banks[i].Clone();
                 set = CompileBanks(copy);
+                set.IsUser = true;
             }
             if (SampleRate == 0) { _user = set; return; }
             Enqueue(new DX7Command { Kind = DX7CommandKind.SetBanks, Payload = set });
@@ -326,8 +339,6 @@ namespace StefanWebb.Sound.Synths.DX7
                 ch.LfoPhase = 0;
                 ch.LastPitch = -1f;
                 ch.NoteStackCount = 0;
-                Channels[c].Controllers[MidiController.MonoOn] = ModeSentinel;
-                Channels[c].Controllers[MidiController.PolyOn] = ModeSentinel;
                 Channels[c].Program = InitialPrograms[c] & 127;
                 SelectProgram(c);
             }
@@ -346,7 +357,7 @@ namespace StefanWebb.Sound.Synths.DX7
             var state = Channels[channel];
             BankSet set;
             int bank, voice;
-            if (GeneralMidiMapping && !state.IsPercussion && _builtIn.Banks.Length > 0)
+            if (GeneralMidiMapping && !_user.IsUser && !state.IsPercussion && _builtIn.Banks.Length > 0)
             {
                 DX7GmMap.GetMelodic(state.Program, out bank, out voice);
                 set = _builtIn;
@@ -406,8 +417,12 @@ namespace StefanWebb.Sound.Synths.DX7
                 if (!DX7SysEx.TryParseBulkDump(data, bank.Voices, out var ok)) return;
                 bank.ChecksumValid = ok;
                 for (var v = 0; v < DX7SysEx.BankSize; v++) _user.Compiled[0][v].Compile(bank.Voices[v]);
+                // A received bank is user data: from now on melodic programs select from the user banks even with
+                // GM mapping on (otherwise the dump would never be heard).
+                var becameUser = !_user.IsUser;
+                _user.IsUser = true;
                 for (var c = 0; c < ChannelCount; c++)
-                    if (!_ch[c].BuiltIn && _ch[c].BankIndex == 0) SelectProgram(c);
+                    if ((becameUser && _ch[c].BuiltIn) || (!_ch[c].BuiltIn && _ch[c].BankIndex == 0)) SelectProgram(c);
             }
         }
 
@@ -550,15 +565,10 @@ namespace StefanWebb.Sound.Synths.DX7
             _ch[channel].NoteStackCount = 0;
             foreach (var v in _voices)
                 if (v.Active && !v.FadingOut && v.Channel == channel && !v.Released && !v.IgnoreNoteOff) Release(v);
-
-            // CC 126 (Mono On) / CC 127 (Poly On) also arrive here. The base class stores their value
-            // in Controllers before calling us; a sentinel written after each check tells which one came.
-            var c = Channels[channel].Controllers;
-            if (c[MidiController.MonoOn] != ModeSentinel) { _ch[channel].Function.Mono = true; c[MidiController.MonoOn] = ModeSentinel; }
-            if (c[MidiController.PolyOn] != ModeSentinel) { _ch[channel].Function.Mono = false; c[MidiController.PolyOn] = ModeSentinel; }
         }
 
-        private const byte ModeSentinel = 0xFF;
+        /// <inheritdoc />
+        protected override void OnModeChange(int channel, bool mono) => _ch[channel].Function.Mono = mono;
 
         // ---- Voice allocation ----------------------------------------------------------------
 

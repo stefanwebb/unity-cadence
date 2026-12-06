@@ -1,17 +1,264 @@
 ---
 title: "Sound on event (typed)"
 sidebarTitle: "SoundOnEvent<T>"
-description: "Play a sound whenever a specific IEvent type is raised, using the generic SoundOnEvent<TEvent> component base."
+description: "Play a sound whenever a specific IEvent type is raised, using the generic SoundOnEvent<TEvent> component base: filter events, pick sounds and positions from the payload, with zero allocations per event."
 icon: "code-xml"
 ---
 
-When a gameplay event should always make a sound, you can wire it up once with a tiny typed component: derive from `SoundOnEvent<TEvent>` and the base class subscribes, plays and cleans up for you, optionally choosing a sound or position from the event's data.
+When a gameplay event should always make a sound, wire it up once with a tiny typed component: derive from `SoundOnEvent<TEvent>` and the base class subscribes, plays and cleans up for you. Override a hook or two to filter events, choose a sound or set the volume from the event's data.
 
-## On this page
+## A one-line component
 
-- Deriving a one-line component from `SoundOnEvent<TEvent>`
-- Filtering events and picking a position from the payload
-- Subscription lifetime (OnEnable/OnDisable)
-- Zero-allocation guarantees
+Unity can't add a generic component to a GameObject directly, so you derive a concrete class for your event. Most of the time that's the entire file:
 
-{/* TODO(phase2) */}
+<CodeGroup>
+```csharp CoinCollected.cs
+using StefanWebb.Events;
+using UnityEngine;
+
+public struct CoinCollected : IEvent
+{
+    public Vector3 Position; // picked up automatically: a Vector3 named Position, WorldPosition or Point
+    public int Value;
+}
+```
+
+```csharp CoinCollectedSound.cs
+using StefanWebb.Sound.Events;
+
+public sealed class CoinCollectedSound : SoundOnEvent<CoinCollected> { }
+```
+</CodeGroup>
+
+<Steps>
+  <Step title="Add it to a GameObject">
+    Put `CoinCollectedSound` on any GameObject that lives as long as you want the sound, for example a "Level Audio" object in the scene, or the player prefab.
+  </Step>
+  <Step title="Assign a sound">
+    In the Inspector, drag a `SoundEvent` into **Sound**. Leave **Position Mode** on **Event Position**.
+  </Step>
+  <Step title="Raise the event">
+    Anywhere: `EventBus.Raise(new CoinCollected { Position = transform.position, Value = 10 });` The coin sound plays where the coin was.
+  </Step>
+</Steps>
+
+### Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Sound** | `SoundEvent` | none | The sound to play when the event is raised. If it's empty (and `GetSoundEvent` doesn't return one), nothing plays. |
+| **Position Mode** | `SoundPositionMode` | Event Position | Where the sound plays; see below. |
+| **Volume** | `float` (0–2) | 1 | Volume multiplier on top of the sound event's own volume. |
+| **Pitch** | `float` (0.1–3) | 1 | Pitch multiplier. |
+
+### Position modes
+
+| Mode | Plays… |
+| --- | --- |
+| **Event Position** | At the event's position if it has one (see [Positions](#positions-from-the-payload)), otherwise at this component's transform. |
+| **At This Transform** | At this GameObject's position when the event is raised (one-shot, doesn't follow). |
+| **Follow This Transform** | Attached to this GameObject, following it while it plays. |
+| **Non Positional** | 2D, on the sound event's own bus. |
+| **UI** | As a UI sound: always 2D, on the Sound Manager's **UI Bus** unless the sound event names its own bus, unaffected by listener pause. |
+
+## Customising with overrides
+
+Every hook receives the event **by `ref`**, so reading it never copies or boxes the struct.
+
+| Override | Default | Use it to |
+| --- | --- | --- |
+| `bool ShouldPlay(ref TEvent e)` | `true` | Filter events: only this player's hits, only big explosions. |
+| `SoundEvent GetSoundEvent(ref TEvent e)` | the **Sound** field | Pick a sound from the payload: light or heavy hit, per-weapon shots. Return null to skip. |
+| `Vector3 GetPosition(ref TEvent e)` | event position, else this transform | Compute the position in **Event Position** mode. |
+| `float GetVolume(ref TEvent e)` | the **Volume** field | Scale volume with damage, speed, distance… |
+| `SoundHandle PlaySound(SoundEvent evt, ref TEvent e)` | plays according to **Position Mode** | Take full control of the play call. |
+| `void OnSoundPlayed(SoundHandle handle, ref TEvent e)` | nothing | React after playing. The handle may be invalid if the sound was rejected. |
+
+The protected fields `sound`, `positionMode`, `volume` and `pitch` are available to your overrides.
+
+### Filtering and choosing a sound
+
+```csharp PlayerHitSound.cs
+using StefanWebb.Events;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public struct PlayerHit : IEvent, IPositionalEvent
+{
+    public int PlayerIndex;
+    public float Damage;
+    public Vector3 HitPoint;
+    public GameObject Attacker; // a reference field: see "Zero allocations" below
+
+    public Vector3 Position => HitPoint;
+}
+
+public sealed class PlayerHitSound : SoundOnEvent<PlayerHit>
+{
+    [SerializeField] private int playerIndex;
+    [SerializeField] private SoundEvent heavyHit;
+    [SerializeField] private float heavyThreshold = 25f;
+
+    // Only react to hits on "our" player.
+    protected override bool ShouldPlay(ref PlayerHit e) => e.PlayerIndex == playerIndex;
+
+    // A different sound for big hits.
+    protected override SoundEvent GetSoundEvent(ref PlayerHit e) =>
+        e.Damage >= heavyThreshold && heavyHit != null ? heavyHit : sound;
+
+    // Louder for more damage (0.6 .. 1.2 times the Inspector volume).
+    protected override float GetVolume(ref PlayerHit e) =>
+        volume * Mathf.Lerp(0.6f, 1.2f, Mathf.Clamp01(e.Damage / 50f));
+}
+```
+
+### Using the handle
+
+`LastHandle` holds the handle of the most recently played sound, which makes "start and stop" pairs easy:
+
+```csharp AlarmSound.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+
+public struct AlarmRaised : IEvent { public bool On; }
+
+public sealed class AlarmSound : SoundOnEvent<AlarmRaised>
+{
+    protected override bool ShouldPlay(ref AlarmRaised e)
+    {
+        if (e.On) return !LastHandle.IsPlaying;   // don't stack alarms
+        LastHandle.Stop(1f);                       // "off" fades the running alarm out
+        return false;
+    }
+}
+```
+
+### Full control
+
+Override `PlaySound` to make the play call yourself, for example with a pitch that rises with the coin's value:
+
+```csharp CoinCollectedSound.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class CoinCollectedSound : SoundOnEvent<CoinCollected>
+{
+    protected override SoundHandle PlaySound(SoundEvent evt, ref CoinCollected e)
+    {
+        var mgr = SoundManager.Instance;
+        if (mgr == null) return SoundHandle.None;
+        var semitones = Mathf.Min(e.Value / 10, 12);
+        return mgr.Play(evt, e.Position, volume, pitch * Mathf.Pow(2f, semitones / 12f));
+    }
+}
+```
+
+## Positions from the payload
+
+In **Event Position** mode the component asks the event where it happened. It looks, in this order, for:
+
+1. The `IPositionalEvent` interface: `Vector3 Position { get; }`. This is the fastest option and never allocates.
+2. A public `Vector3` **property or field** named `Position`, `WorldPosition` or `Point` (exact name first, then case-insensitive).
+3. Nothing: the sound plays at this component's transform.
+
+The lookup runs once per event type and is cached (`EventPosition<TEvent>`), so it costs nothing per event. If your event stores its position under another name, or needs a calculation, override `GetPosition`:
+
+```csharp LaserFiredSound.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public struct LaserFired : IEvent
+{
+    public Vector3 Muzzle;
+    public Vector3 Direction;
+}
+
+public sealed class LaserFiredSound : SoundOnEvent<LaserFired>
+{
+    // The event has no member called Position, so say where the sound goes.
+    protected override Vector3 GetPosition(ref LaserFired e) => e.Muzzle + e.Direction * 0.5f;
+}
+```
+
+## Subscription lifetime
+
+The component subscribes in `OnEnable` and unsubscribes in `OnDisable`:
+
+- A **disabled** component, or one on an inactive GameObject, hears nothing.
+- Destroying the GameObject unsubscribes it automatically (Unity calls `OnDisable` first).
+- Several components for the same event all play, in the order they subscribed.
+
+`OnEnable` and `OnDisable` are `protected virtual`. If you override them, **call the base**, or the component won't subscribe (or won't unsubscribe):
+
+```csharp
+protected override void OnEnable()
+{
+    base.OnEnable();               // subscribes: always call the base
+    animator.SetBool("Listening", true);
+}
+
+protected override void OnDisable()
+{
+    animator.SetBool("Listening", false);
+    base.OnDisable();              // unsubscribes
+}
+```
+
+The **Sound** and **Position Mode** can be changed at runtime through the `Sound` and `PositionMode` properties; they apply to the next event.
+
+## Zero allocations
+
+Raising an event that a `SoundOnEvent` listens to doesn't allocate in the integration: the handler delegate is created once, the event is passed by `ref` all the way through, and position reads are cached readers. Two details keep it that way:
+
+<AccordionGroup>
+  <Accordion title="Expose positions as properties when the struct holds references" icon="triangle-alert" defaultOpen>
+    A position **field** is read straight from the struct's memory, which is only safe when the struct contains no references. If your event also has a reference-type field (a `GameObject`, `string`, `Transform`…), a `Vector3 Position` **field** has to be read through reflection, which **boxes the event on every raise**. Sonority logs a one-time warning when this happens:
+
+    > [Sonority] Reading field 'Position' of event 'Explosion' boxes the event on every raise…
+
+    Fix it by implementing `IPositionalEvent` or turning the field into a property:
+
+    ```csharp
+    using StefanWebb.Events;
+    using UnityEngine;
+
+    public struct Explosion : IEvent
+    {
+        public GameObject Source;
+        public Vector3 Center;
+
+        // A property is read through a cached delegate: no boxing even though the struct holds a reference.
+        public Vector3 Position => Center;
+    }
+    ```
+
+    `PlayerHit` above has a `GameObject` field too, but implements `IPositionalEvent`, so it's allocation-free.
+  </Accordion>
+  <Accordion title="What the play call itself costs" icon="gauge">
+    Playing through the Sound Manager reuses pooled voices and doesn't allocate either. Your own overrides are up to you: avoid string formatting, LINQ or closures in them.
+  </Accordion>
+</AccordionGroup>
+
+## Typed or designer?
+
+| | `SoundOnEvent<TEvent>` | [`SoundEventTrigger`](/events/designer-event-sounds) |
+| --- | --- | --- |
+| Needs code | One line per event | None |
+| Logic | Any C#: filters, sound choice, volume, custom play calls | Field filters (`==`, `!=`, `<`…) and fixed volume/pitch |
+| Refactoring | Renaming the event struct is a normal, compiler-checked rename | Renaming or moving the struct breaks the stored reference |
+| Setup cost | None at runtime | A little reflection when the component is enabled |
+| IL2CPP | Ordinary closed generic type, compiled ahead of time | Relies on generic types created at runtime (supported, see the designer page) |
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Designer event sounds" icon="mouse-pointer-click" href="/events/designer-event-sounds">
+    The no-code version, with field filters and shared maps.
+  </Card>
+  <Card title="Sound events" icon="file-audio" href="/sound-effects/sound-events">
+    Design the `SoundEvent` assets these components play.
+  </Card>
+</Columns>

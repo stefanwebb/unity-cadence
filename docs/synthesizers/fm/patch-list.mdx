@@ -1,0 +1,219 @@
+---
+title: "Sonority FM patch list"
+sidebarTitle: "Patch list"
+description: "All 64 patches of the built-in Sonority FM 1 and Sonority FM 2 banks: names, algorithms, feedback, descriptions and the General MIDI programs mapped to each."
+icon: "list-music"
+---
+
+Sonority's FM synth ships with two original 32-voice banks, designed for this project from FM synthesis principles: no factory patches, no third-party data. They're embedded in the code, so the synth needs no assets, and they also ship as standard DX7 bulk dumps in `Packages/com.stefanwebb.sound/SoundBanks/DX7/` (`Sonority FM 1.syx` and `Sonority FM 2.syx`), which you can open in the [patch editor](/synthesizers/fm/patch-editor) or any DX7 librarian.
+
+## Reading the tables
+
+| Column | Meaning |
+| --- | --- |
+| **Program** | The program number that selects the patch in bank mode (General MIDI Mapping off, no banks assigned). Zero-based, as in code. |
+| **#** | The voice number within its bank, 1–32, as shown in the patch editor and on DX7 hardware. |
+| **Name** | The 10-character DX7 voice name. |
+| **Alg / FB** | The algorithm (1–32) and feedback level (0–7). |
+| **GM programs** | With General MIDI Mapping on, these General MIDI programs (zero-based) play this patch. A dash means the patch is only reachable in bank mode or through the drum kit. |
+
+<Callout icon="lightbulb">
+  Select a DX7 FM asset with no banks assigned: its Inspector lists both banks. **Click** a patch to hear it at middle C, **double-click** it to open it in the patch editor.
+</Callout>
+
+
+## The algorithms they use
+
+Six of the 32 algorithms cover the whole library. Blue boxes are carriers (heard), the others are modulators; the ⟲ marks the operator with feedback.
+
+<Tabs>
+  <Tab title="Algorithm 5">
+    Three independent modulator–carrier pairs. The workhorse of the library: electric pianos, mallets, bells, plucks, pads, flute and most drums. Each pair can play a different role (body, attack, shimmer).
+
+    ```mermaid
+    flowchart BT
+      op2["OP2"] --> op1["OP1"]
+      op4["OP4"] --> op3["OP3"]
+      op6["OP6 ⟲"] --> op5["OP5"]
+      op1 --> out(("Out"))
+      op3 --> out
+      op5 --> out
+      classDef carrier fill:#6D3AE8,stroke:#6D3AE8,color:#fff
+      class op1,op3,op5 carrier
+    ```
+  </Tab>
+  <Tab title="Algorithm 1">
+    A pair plus a stack of four: rich, complex spectra. Used for brass, strings, sweeps, the sync lead, sax and noisy effects (explosion, wind, crash, clap).
+
+    ```mermaid
+    flowchart BT
+      op6["OP6 ⟲"] --> op5["OP5"] --> op4["OP4"] --> op3["OP3"]
+      op2["OP2"] --> op1["OP1"]
+      op1 --> out(("Out"))
+      op3 --> out
+      classDef carrier fill:#6D3AE8,stroke:#6D3AE8,color:#fff
+      class op1,op3 carrier
+    ```
+  </Tab>
+  <Tab title="Algorithm 2">
+    The same shape as algorithm 1 but with feedback on OP2, giving the two-operator side a buzzy, saw-like edge: synth bass and leads, distorted guitar, polysynth and the game effects.
+
+    ```mermaid
+    flowchart BT
+      op6["OP6"] --> op5["OP5"] --> op4["OP4"] --> op3["OP3"]
+      op2["OP2 ⟲"] --> op1["OP1"]
+      op1 --> out(("Out"))
+      op3 --> out
+      classDef carrier fill:#6D3AE8,stroke:#6D3AE8,color:#fff
+      class op1,op3 carrier
+    ```
+  </Tab>
+  <Tab title="Algorithm 3">
+    Two stacks of three: piano, clavinet, electric and fretless basses, clean guitar and sitar.
+
+    ```mermaid
+    flowchart BT
+      op3["OP3"] --> op2["OP2"] --> op1["OP1"]
+      op6["OP6 ⟲"] --> op5["OP5"] --> op4["OP4"]
+      op1 --> out(("Out"))
+      op4 --> out
+      classDef carrier fill:#6D3AE8,stroke:#6D3AE8,color:#fff
+      class op1,op4 carrier
+    ```
+  </Tab>
+  <Tab title="Algorithm 22">
+    One modulator driving three carriers at once, plus a pair: big, unified ensembles. Used for the brass section and the orchestra hit.
+
+    ```mermaid
+    flowchart BT
+      op2["OP2"] --> op1["OP1"]
+      op6["OP6 ⟲"] --> op3["OP3"]
+      op6 --> op4["OP4"]
+      op6 --> op5["OP5"]
+      op1 --> out(("Out"))
+      op3 --> out
+      op4 --> out
+      op5 --> out
+      classDef carrier fill:#6D3AE8,stroke:#6D3AE8,color:#fff
+      class op1,op3,op4,op5 carrier
+    ```
+  </Tab>
+  <Tab title="Algorithm 32">
+    Six carriers, no modulation except feedback: additive synthesis. The two organs use it as a set of drawbars.
+
+    ```mermaid
+    flowchart BT
+      op1["OP1"] --> out(("Out"))
+      op2["OP2"] --> out
+      op3["OP3"] --> out
+      op4["OP4"] --> out
+      op5["OP5"] --> out
+      op6["OP6 ⟲"] --> out
+      classDef carrier fill:#6D3AE8,stroke:#6D3AE8,color:#fff
+      class op1,op2,op3,op4,op5,op6 carrier
+    ```
+  </Tab>
+</Tabs>
+
+
+## The patches
+
+### Sonority FM 1
+
+| Program | # | Name | Alg | FB | Description | GM programs |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 01 | `TINE EP` | 5 | 4 | Electric piano with a bright tine attack and soft chorus | 4 |
+| 1 | 02 | `BELL EP` | 5 | 3 | Electric piano with a glassy bell attack | 5 |
+| 2 | 03 | `FM PIANO` | 3 | 4 | Acoustic-style piano: hammer, bright attack, long decay | 0–3 |
+| 3 | 04 | `HARPSICHRD` | 5 | 6 | Bright plucked harpsichord with a quick damper release | 6 |
+| 4 | 05 | `CLAVINET` | 3 | 6 | Funky clavinet with velocity-controlled brightness | 7 |
+| 5 | 06 | `PIPE ORGAN` | 32 | 2 | Church pipe organ with full principal registration | 19 |
+| 6 | 07 | `ROCK ORGAN` | 32 | 5 | Drawbar organ with percussion, key click and rotary speaker | 16–18 |
+| 7 | 08 | `MARIMBA` | 5 | 0 | Wooden marimba; harder mallets with velocity | 12–13 |
+| 8 | 09 | `VIBES` | 5 | 0 | Vibraphone with motor tremolo and soft damper | 11 |
+| 9 | 10 | `GLOCKEN` | 5 | 0 | Glockenspiel, an octave above the played key | 9 |
+| 10 | 11 | `TUBE BELLS` | 5 | 0 | Orchestral tubular bells with a long inharmonic ring | 14 |
+| 11 | 12 | `CRYSTAL` | 5 | 0 | Crystalline glass bells with shimmer | 96, 98, 100, 112 |
+| 12 | 13 | `KALIMBA` | 5 | 0 | Thumb piano with a bright metallic pluck | 108 |
+| 13 | 14 | `STEEL DRUM` | 5 | 0 | Caribbean steel pan with a pitch drop on the attack | 113–114 |
+| 14 | 15 | `HARP` | 5 | 0 | Concert harp, soft pluck and long ring | 46 |
+| 15 | 16 | `KOTO` | 5 | 0 | Japanese koto with a twangy pluck | 15, 105–107 |
+| 16 | 17 | `SLAP BASS` | 5 | 4 | Slapped electric bass with a velocity pop | 36–37 |
+| 17 | 18 | `SYNTH BASS` | 2 | 6 | Punchy analog-style synth bass with a filter-like sweep | 38–39 |
+| 18 | 19 | `BRASS SECT` | 22 | 6 | Big brass section with a swell and fall-off | 60–61 |
+| 19 | 20 | `SOLO BRASS` | 1 | 5 | Expressive solo trumpet with delayed vibrato | 56–59 |
+| 20 | 21 | `STRINGS` | 1 | 6 | Lush string ensemble with slow attack and gentle vibrato | 40–44, 48–49, 110 |
+| 21 | 22 | `CHOIR PAD` | 5 | 2 | Breathy choir-like pad | 52–54, 85, 91 |
+| 22 | 23 | `SWEEP PAD` | 1 | 5 | Slowly sweeping analog-style pad | 92–93, 95 |
+| 23 | 24 | `FLUTE` | 5 | 7 | Breathy flute with delayed vibrato | 72–74, 78–79, 82 |
+| 24 | 25 | `REED` | 5 | 0 | Woody clarinet/oboe-like reed | 22, 68–71, 111 |
+| 25 | 26 | `SYNTH LEAD` | 2 | 7 | Fat saw-like synth lead; mod wheel for vibrato | 81, 86–87 |
+| 26 | 27 | `SYNC LEAD` | 1 | 0 | Hard-sync style lead with a formant sweep | 84 |
+| 27 | 28 | `LOG DRUM` | 5 | 0 | Hollow log drum / wood percussion | – |
+| 28 | 29 | `FM KICK` | 1 | 0 | Electronic kick drum with pitch sweep (best around C3) | – |
+| 29 | 30 | `METAL HIT` | 1 | 6 | Clanging metallic impact (SFX) | – |
+| 30 | 31 | `LASER ZAP` | 2 | 7 | Sci-fi laser 'pew' (SFX) | 103 |
+| 31 | 32 | `ELEC BASS` | 3 | 3 | Round fingered electric bass | 32–34 |
+
+### Sonority FM 2
+
+| Program | # | Name | Alg | FB | Description | GM programs |
+| --- | --- | --- | --- | --- | --- | --- |
+| 32 | 01 | `NYLON GTR` | 5 | 0 | Nylon-string classical guitar | 24 |
+| 33 | 02 | `CLEAN GTR` | 3 | 4 | Clean electric guitar with light chorus | 25–28, 31 |
+| 34 | 03 | `DIST GTR` | 2 | 7 | Overdriven power guitar | 29–30 |
+| 35 | 04 | `FRETLESS` | 3 | 3 | Singing fretless bass | 35 |
+| 36 | 05 | `PIZZICATO` | 5 | 0 | Plucked string section | 45 |
+| 37 | 06 | `ORCH HIT` | 22 | 7 | Orchestra stab | 55 |
+| 38 | 07 | `ACCORDION` | 5 | 6 | Musette accordion with beating reeds | 20–21, 23, 109 |
+| 39 | 08 | `PAN FLUTE` | 5 | 0 | Breathy pan pipes with chiff | 75–77, 83 |
+| 40 | 09 | `SAX` | 1 | 6 | Breathy tenor saxophone | 64–67 |
+| 41 | 10 | `TIMPANI` | 5 | 0 | Orchestral kettle drum | 47 |
+| 42 | 11 | `MUSIC BOX` | 5 | 0 | Music box comb, an octave up | 8, 10 |
+| 43 | 12 | `SQUARE LD` | 2 | 0 | Hollow square-wave lead (chip style) | 80 |
+| 44 | 13 | `POLY SYNTH` | 2 | 7 | Brassy polysynth | 62–63, 90 |
+| 45 | 14 | `WARM PAD` | 5 | 3 | Warm, soft analog pad | 50–51, 89 |
+| 46 | 15 | `SPACE PAD` | 5 | 4 | Shimmering ambient space pad | 88, 94, 97, 99, 102 |
+| 47 | 16 | `SITAR` | 3 | 7 | Buzzing sitar with sympathetic shimmer | 104 |
+| 48 | 17 | `POWER UP` | 2 | 0 | Rising power-up chime with a chip trill (SFX) | – |
+| 49 | 18 | `COIN` | 2 | 0 | Two-tone coin pickup (SFX) | – |
+| 50 | 19 | `EXPLOSION` | 1 | 7 | Rumbling explosion (SFX; play low) | 125, 127 |
+| 51 | 20 | `ALARM` | 2 | 0 | Wailing siren / alarm (SFX) | 124 |
+| 52 | 21 | `WIND` | 1 | 7 | Howling wind (SFX) | 101, 121–122, 126 |
+| 53 | 22 | `BUBBLES` | 2 | 0 | Rising underwater bubbles (SFX) | 123 |
+| 54 | 23 | `KICK` | 1 | 0 | Kick drum | – |
+| 55 | 24 | `SNARE` | 5 | 7 | Snare drum: tone body and noisy snares | – |
+| 56 | 25 | `CLOSED HAT` | 5 | 7 | Closed hi-hat | 120 |
+| 57 | 26 | `OPEN HAT` | 5 | 7 | Open hi-hat | – |
+| 58 | 27 | `TOM` | 5 | 0 | Tunable tom (pitch follows the key) | 116–118 |
+| 59 | 28 | `CLAP` | 1 | 7 | Hand clap | – |
+| 60 | 29 | `CRASH` | 1 | 7 | Crash cymbal | 119 |
+| 61 | 30 | `RIDE` | 5 | 5 | Ride cymbal with bell ping | – |
+| 62 | 31 | `COWBELL` | 5 | 0 | Cowbell | – |
+| 63 | 32 | `WOODBLOCK` | 5 | 0 | Wood block / claves (pitch follows the key) | 115 |
+
+## Notes on using them
+
+<AccordionGroup>
+  <Accordion title="Sound effects" icon="zap">
+    `POWER UP`, `COIN`, `EXPLOSION`, `ALARM`, `WIND`, `BUBBLES`, `LASER ZAP` and `METAL HIT` are designed as playable game effects: trigger them from a `SynthesizerSource` and they stay in key with your music. `EXPLOSION` sounds best played low.
+  </Accordion>
+  <Accordion title="Drum patches" icon="drum">
+    Patches 54–63 (`KICK` to `WOODBLOCK`) make up the FM drum kit that channel 10 plays when General MIDI Mapping is on. Their carriers end at level 0, so every hit rings out by itself. `TOM` and `WOODBLOCK` follow the key, which is how one patch covers toms, bongos, congas, timbales, agogos and claves. `FM KICK` in bank 1 is a separate electronic kick that sounds best around C3.
+  </Accordion>
+  <Accordion title="Octave-up patches" icon="arrow-up">
+    `GLOCKEN` and `MUSIC BOX` sound an octave above the played key, like the real instruments, so they can be written in a comfortable range.
+  </Accordion>
+  <Accordion title="Expression" icon="hand">
+    Most melodic patches respond to velocity with brightness as well as level (FM's signature). Many sustained patches (brass, strings, flute and sax among them) have a gentle delayed vibrato built in, and the mod wheel adds more.
+  </Accordion>
+</AccordionGroup>
+
+<Columns cols={2}>
+  <Card title="FM synth guide" icon="atom" href="/synthesizers/fm/guide">
+    Bank mode, GM mapping and live editing.
+  </Card>
+  <Card title="How FM synthesis works" icon="graduation-cap" href="/synthesizers/fm/how-fm-works">
+    Why these algorithms and ratios sound the way they do.
+  </Card>
+</Columns>

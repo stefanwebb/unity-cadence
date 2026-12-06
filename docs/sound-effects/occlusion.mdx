@@ -4,13 +4,123 @@ description: "Muffle sounds behind walls with raycast occlusion: low-pass filter
 icon: "brick-wall"
 ---
 
-Occlusion makes a sound behind a wall sound like it is behind a wall. Sonority casts rays from the listener to occludable voices and smoothly applies a low-pass filter and volume reduction when geometry is in the way.
+Occlusion makes a sound behind a wall sound like it is behind a wall. Sonority casts rays between the listener and a sound source a few times per second and smoothly applies a low-pass filter and a volume reduction when geometry is in the way.
 
-## On this page
+Occlusion is a component, **Audio Occlusion**, that you add to the GameObjects whose sounds should be occluded: a radio in the next room, a generator behind a door, an enemy around a corner.
 
-- Enabling occlusion per sound event
-- Layer masks, ray counts and update rates
-- Tuning filter cutoff and attenuation
-- Performance considerations
+```mermaid
+flowchart LR
+  L(("Listener")) -- "ray 1 (centre)" --> S["Sound source"]
+  L -- "ray 2, 3 (left / right)" --> S
+  L -- "ray 4, 5 (up / down)" --> S
+  W["Wall<br/><small>Occluders layer</small>"]
+  S --> R["blocked rays ÷ rays<br/>= occlusion 0..1"] --> SM["smoothed"] --> G["gain −9 dB × occlusion<br/>low-pass 22 kHz → 1 kHz"]
+```
 
-{/* TODO(phase2) */}
+## Setting it up
+
+<Steps>
+  <Step title="Put walls on an occluder layer">
+    Occlusion only checks the layers in **Occluders** (the `Default` layer out of the box). A dedicated layer such as `AudioOccluder` on walls, floors and doors gives you full control. Leave out the player and small props.
+  </Step>
+  <Step title="Add the component">
+    Select the sound source and add **Component > Sonority > Audio Occlusion**. Set **Occluders** to your layer.
+  </Step>
+  <Step title="Play sounds from that GameObject">
+    The component muffles sounds played by [Sound Emitters](/sound-effects/emitters) on the same GameObject, an AudioSource on the same GameObject, and any handle you pass to `Track`.
+  </Step>
+</Steps>
+
+## What it applies to
+
+| Source | How |
+| --- | --- |
+| **SoundEmitters on the same GameObject** | Every sound they started that's still playing gets the occlusion gain and cutoff each frame (when **Apply To Emitters** is on). |
+| **An AudioSource on the same GameObject** | The component adds an `AudioLowPassFilter` (or reuses one) and scales the source's volume (when **Apply To Local Audio Source** is on). If a [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus) component is present, it leaves the volume to the routing component, which multiplies the occlusion gain in. |
+| **Any handle you pass to `Track`** | Sounds you played from code. Finished handles are dropped automatically. |
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class Radio : MonoBehaviour
+{
+    [SerializeField] SoundEvent song;
+    [SerializeField] AudioOcclusion occlusion; // on this GameObject
+
+    void Start() => occlusion.Track(song.Play(transform));
+}
+```
+
+<Note>
+  Occlusion isn't a setting on the sound event: it belongs to the place a sound comes from. Sounds played without an Audio Occlusion component (say, a one-shot explosion via `Play(position)`) aren't occluded unless you `Track` their handle on some component.
+</Note>
+
+## Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Occluders** | `LayerMask` | `Default` | Layers that block sound. |
+| **Occluded Volume Db** | dB, −60 to 0 | `-9` | Volume change when fully occluded. |
+| **Occluded Cutoff** | Hz, 100 to 22000 | `1000` | Low-pass cutoff when fully occluded. |
+| **Smoothing** | seconds | `0.2` | Time constant for smoothing changes, so the sound doesn't flicker as you walk past a pillar. |
+| **Update Interval** | seconds | `0.05` | Time between raycast updates (20 per second by default). |
+| **Ray Count** | 1 to 5 | `3` | 1 = centre only; 3 adds rays offset left and right; 5 also up and down, for partial occlusion. |
+| **Source Radius** | metres | `0.6` | Sideways offset of the extra rays, roughly the size of the source. |
+| **Max Distance** | metres | `120` | No raycasts beyond this distance from the listener; the last value is kept. |
+| **Apply To Local Audio Source** | `bool` | on | Apply to an AudioSource on this GameObject. |
+| **Apply To Emitters** | `bool` | on | Apply to sounds started by SoundEmitters on this GameObject. |
+
+## How it works
+
+1. Every **Update Interval** the component casts **Ray Count** rays from the listener to the source (the centre, then points offset by **Source Radius** to the sides and up and down). Trigger colliders, the source's own hierarchy and the listener's hierarchy are ignored.
+2. The fraction of blocked rays is the **target occlusion**, 0 (clear) to 1 (blocked). With 3 rays, a doorway that blocks one ray gives 0.33: partly muffled.
+3. The current occlusion moves towards the target exponentially, with time constant **Smoothing**.
+4. The occlusion becomes a **gain** in decibels (`Occluded Volume Db × occlusion`, so −4.5 dB at half occlusion) and a **cutoff** interpolated on a log scale from 22 kHz down to **Occluded Cutoff**. Fully clear disables the filter.
+
+| Occlusion | Gain (default) | Cutoff (default) |
+| --- | --- | --- |
+| 0 | 0 dB | off |
+| 0.33 | −3 dB | ≈ 7.9 kHz |
+| 0.67 | −6 dB | ≈ 2.8 kHz |
+| 1 | −9 dB | 1 kHz |
+
+The low-pass on pooled voices uses an `AudioLowPassFilter` that every Sound Manager voice already has (disabled until it's needed), so occluding a SoundEvent costs no extra components.
+
+## Tuning
+
+<AccordionGroup>
+  <Accordion title="Thin walls versus thick walls" icon="layers">
+    Use the cutoff for "how muffled" and the volume for "how far away it feels". A wooden door: −4 dB, 3 kHz. A concrete wall: −12 dB, 600 Hz. Use separate components (with different settings) for sources on either side of different wall types, or layers per material.
+  </Accordion>
+  <Accordion title="Doorways and partial occlusion" icon="door-open">
+    Use 3 or 5 rays and set **Source Radius** to the source's real size. A source just around a corner then fades gradually rather than switching from clear to blocked.
+  </Accordion>
+  <Accordion title="Flicker" icon="activity">
+    Raise **Smoothing** to 0.3 to 0.5 s. Thin occluders such as railings or fences are better left off the occluder layer altogether.
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+  The component captures an AudioSource's volume when it's enabled and rewrites it every frame. If your own script also changes that AudioSource's volume, put a [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus) component next to it and set the routing component's **Volume** instead.
+</Warning>
+
+## Performance
+
+The cost is `Ray Count ÷ Update Interval` raycasts per second per component: 60 with the defaults. Raycasts use a preallocated hit buffer, so they don't allocate.
+
+- Fifty occluded sources with defaults is 3,000 raycasts per second, usually well under a millisecond. Profile on your lowest target device.
+- For many sources, use 1 ray and a 0.1 to 0.2 s interval, and lean on **Smoothing** to hide the coarser updates.
+- **Max Distance** skips raycasts for sources too far away to matter; match it to the sounds' Max Distance.
+- Disable the component on sources that don't need it; disabling it resets the occlusion to clear.
+
+## API
+
+| Member | Description |
+| --- | --- |
+| `Occlusion` | Smoothed occlusion, 0 to 1. |
+| `CurrentGain` | Current linear gain from occlusion. |
+| `CurrentCutoff` | Current low-pass cutoff in Hz. |
+| `Track(SoundHandle)` / `Untrack(SoundHandle)` | Add or remove a sound to occlude. |
+
+For full manual control, apply your own values to any handle: `handle.SetOcclusion(gain, lowPassHz)` (a cutoff of 22000 Hz or more turns the filter off).

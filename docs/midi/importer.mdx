@@ -1,17 +1,164 @@
 ---
 title: "Importing .mid files"
 sidebarTitle: "Importer"
-description: "How .mid files import as assets, the importer settings, and previewing songs in the Inspector."
+description: "How .mid, .kar and .rmi files import as MIDI assets, what the Inspector shows, previewing songs with any synthesizer, and loading MIDI files at runtime instead."
 icon: "import"
 ---
 
-Drop a `.mid` file into your project and Sonority imports it as a MIDI asset you can assign to players and music systems. The importer's Inspector shows tracks, channels, instruments and markers, and has a built-in preview player.
+Drop a `.mid` file into your project and Sonority imports it as a MIDI asset you can assign to players and music systems. The Inspector shows the song's tempo, length, tracks, channels, instruments, markers and loop points, and has a built-in preview player.
 
-## On this page
+## What gets imported
 
-- Importer settings
-- The track and channel overview
-- Previewing with any synthesizer
-- Loading MIDI files at runtime instead
+| Extension | Imports as | Notes |
+| --- | --- | --- |
+| `.mid`, `.midi` | `MidiFileAsset` | Standard MIDI Files, format 0, 1 or 2. |
+| `.kar` | `MidiFileAsset` | Karaoke files: MIDI with lyric events, which `MidiPlayer` raises as `LyricReached`. |
+| `.rmi` | `MidiFileAsset` | RIFF MIDI: a Windows wrapper around an SMF. |
+| `.syx` | `SysExAsset` | System Exclusive dumps (setup messages, patch banks), split into `F0 … F7` messages. |
 
-{/* TODO(phase2) */}
+The importer stores the file's bytes **unchanged** in the asset; parsing happens on demand when something asks for `asset.File` or `asset.Sequence`, and the result is cached. Imported MIDI assets get Unity's audio-clip icon in the Project window.
+
+**There are no importer settings.** MIDI files are tiny and already in their final form, so there's nothing to convert, and the Inspector has no Apply or Revert buttons. Change the file on disk and Unity reimports it.
+
+### Warnings and errors
+
+The [reader](/midi/midi-files#robustness) repairs common damage (running status, wrong chunk lengths, missing End of Track, RIFF wrappers...). Each repair is logged as an **import warning** in the Console, prefixed with the asset path, and listed in the Inspector under **Reader warnings**. A file that can't be read at all logs an **import error**; the asset is still created, but its Inspector shows the reason in a red box and `asset.ParseError` holds the message. Players skip it with a warning.
+
+## The Inspector
+
+Select a MIDI asset to see:
+
+<Steps>
+  <Step title="Preview">
+    A **Synthesizer** field and a **▶ Preview** button. Pick any synthesizer asset (empty uses the sine synth); the choice is remembered in your Editor preferences and shared by every MIDI asset's preview. Previewing is described [below](#previewing-a-song).
+  </Step>
+  <Step title="Song information">
+    A summary box with one row per fact:
+
+    | Row | Example |
+    | --- | --- |
+    | Title | `Village Theme` (the first track's name, when present) |
+    | Format | `1`, or `1  (SMPTE 25 fps, converted)` |
+    | Division | `480 PPQ` |
+    | Duration | `0:10.0  (4 bars, 7680 ticks)` |
+    | Tempo | `96 BPM`, or `120 BPM  (3 changes, 96–140)` |
+    | Time signature | `4/4`, or `4/4 (+2 changes)` |
+    | Key | `C minor` (when the file has a key signature) |
+    | Notes | `312 in 4 tracks` |
+    | SysEx | number of SysEx events (when present) |
+    | Lyrics | `248 events (karaoke)` (when present) |
+    | Loop | `1.1.000 → 5.1.000  (0:00.0 → 0:10.0, from markers)`, or `none (loops the whole song)` |
+    | Copyright | the copyright notice (when present) |
+
+    Bar positions here are one-based, the way sequencer apps show them.
+  </Step>
+  <Step title="Tracks">
+    A **Tracks** foldout with one entry per track: its number and name (and instrument name in brackets), then `Channels 1 · 120 notes · 250 events`, and the programs it selects, such as `73: Flute` or `Drum kit 0`. A track that plays notes without ever choosing a program says `(default)`; one on channel 10 says `Drums`.
+  </Step>
+  <Step title="Markers">
+    A **Markers** foldout (when the song has any), listing each marker and cue point with its position and time: `"chorus"  bar 9.1.000  (0:20.0)`. These are the names you pass to `JumpToMarker`, `TransitionTiming.NextMarker` and adaptive-music systems.
+  </Step>
+  <Step title="Reader warnings">
+    A collapsed **Reader warnings** foldout, when the reader had to repair anything.
+  </Step>
+</Steps>
+
+<Callout icon="lightbulb">
+  The **Loop** row is the quickest way to check that a song's loop points are where you think they are, and whether they came from `loopStart`/`loopEnd` markers or from CC 111. See [Loop points](/midi/sequencer#loop-points).
+</Callout>
+
+## Previewing a song
+
+Press **▶ Preview** and the song is rendered offline on a worker thread through the chosen synthesizer, with a progress bar (`Rendering… 42%`) and a **Cancel** button. When rendering finishes it plays in the Editor, showing elapsed and total time with a **■ Stop** button. Pressing Preview again without changing the song or synth replays the cached render instantly.
+
+- The preview uses the same engine as runtime playback ([`MidiOfflineRenderer`](/midi/sequencer#rendering-offline)), so what you hear is what the game will play, minus looping: the song plays once, plus up to 2.5 seconds of release tail.
+- It renders at the project's output sample rate (at least 22,050 Hz).
+- Only the first three minutes are rendered; longer songs show *Only the first 3:00.0 is previewed.*
+- One preview plays at a time, on a hidden GameObject. It stops when you enter or leave Play mode or scripts recompile.
+- The same preview appears in the [`MidiPlayer`](/midi/midi-player#inspector) Inspector in edit mode, using that player's synthesizer.
+
+## Using MIDI assets
+
+Drag a MIDI asset into a `MidiPlayer`'s **Song** field, or reference one from your own scripts:
+
+| `MidiFileAsset` member | Description |
+| --- | --- |
+| `File` | The parsed `MidiFile`, or null if the bytes aren't valid MIDI. Treat it as read-only. |
+| `Sequence` | The playback-ready `MidiSequence` (cached), or null. Immutable, so any number of players can share it. |
+| `ParseError` | Why parsing failed, or null. |
+| `DurationSeconds` | Length at the song's own tempo, 0 if invalid. |
+| `Bytes` | The raw file contents. |
+| `SetBytes(byte[])` | Replaces the contents and clears the caches. |
+| `MidiFileAsset.Create(MidiFile or MidiBuilder, name)` | Creates an in-memory asset (serialized immediately, so later changes to the file aren't reflected). |
+
+Access `File` and `Sequence` from the main thread; the first access parses the file.
+
+Imported MIDI assets work with every Unity loading path: direct references, `Resources.Load<MidiFileAsset>("Music/Overworld")` for files under a `Resources` folder, AssetBundles and Addressables.
+
+## Loading MIDI files at runtime instead
+
+To play files that aren't in the project (user music, mods, downloads, `StreamingAssets`), read the bytes and wrap them:
+
+```csharp StreamingSong.cs
+using System.Collections;
+using System.IO;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+using UnityEngine.Networking;
+
+public class StreamingSong : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+    [SerializeField] private string fileName = "Music/title.mid";
+
+    private IEnumerator Start()
+    {
+        string url = Path.Combine(Application.streamingAssetsPath, fileName);
+        using (UnityWebRequest request = UnityWebRequest.Get(url))   // works on Android and WebGL too
+        {
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                Debug.LogError(request.error);
+                yield break;
+            }
+            if (!MidiFile.TryRead(request.downloadHandler.data, out MidiFile file, out string error))
+            {
+                Debug.LogError($"{fileName} is not a MIDI file: {error}");
+                yield break;
+            }
+            player.Play(MidiFileAsset.Create(file, Path.GetFileNameWithoutExtension(fileName)));
+        }
+    }
+}
+```
+
+On desktop platforms `MidiFile.Load(path)` reads a file directly. See [Reading and writing MIDI files](/midi/midi-files) for everything you can do with the parsed file.
+
+### MIDI assets that weren't imported
+
+A `MidiFileAsset` saved from code (for example a song written with [`MidiBuilder`](/midi/midi-builder)) gets the same Inspector, plus an **Export as .mid…** button that writes its bytes to a file of your choice:
+
+```csharp Editor/SaveAsAsset.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEditor;
+
+static class SaveAsAsset
+{
+    [MenuItem("Tools/Save generated song as asset")]
+    static void Save()
+    {
+        var song = new MidiBuilder().Tempo(120);
+        song.Track("Lead", 0, GeneralMidiProgram.Ocarina).Melody(0, "C5 E5 G5 C6:2");
+        AssetDatabase.CreateAsset(MidiFileAsset.Create(song, "Generated"), "Assets/Generated.asset");
+    }
+}
+```
+
+Or save a real `.mid` into `Assets/` with `song.Build().Save(path)` and call `AssetDatabase.Refresh()`; the importer takes it from there.
+
+## SysEx files
+
+`.syx` files import as `SysExAsset`: the raw bytes (`Bytes`) plus `GetMessages()`, which splits them into complete `F0 … F7` messages (allocates; cache the result). Assign them to **Startup Sys Ex** on a `MidiPlayer` or `SynthesizerSource` to send them every time the synthesizers are created, or send messages yourself with `SendSysEx`.

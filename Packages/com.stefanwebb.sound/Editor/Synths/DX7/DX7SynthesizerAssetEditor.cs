@@ -74,7 +74,8 @@ namespace StefanWebb.Sound.Editor
             if (UsingBuiltIn) EditorGUILayout.HelpBox("No banks assigned: using the built-in Sonority FM 1 and Sonority FM 2 banks.", MessageType.None);
             EditorGUILayout.PropertyField(_gm, new GUIContent("General MIDI Mapping"));
             if (_gm.boolValue && !UsingBuiltIn)
-                EditorGUILayout.HelpBox("GM mapping selects built-in patches by GM program number; the banks above are only used when it is off.", MessageType.Info);
+                EditorGUILayout.HelpBox("Your banks are assigned, so programs select from them by number (0-31 first bank, 32-63 second...); " +
+                                        "GM mapping only makes channel 10 an FM drum kit.", MessageType.Info);
             EditorGUILayout.PropertyField(_poly, new GUIContent("Polyphony / Channel"));
             EditorGUILayout.PropertyField(_max, new GUIContent("Total Voices"));
             EditorGUILayout.PropertyField(_vintage, new GUIContent("Vintage Mode"));
@@ -98,9 +99,9 @@ namespace StefanWebb.Sound.Editor
 
         private string ProgramName(int channel, int program)
         {
-            if (_gm.boolValue)
+            if (_gm.boolValue && channel == 9) return "GM drum kit";
+            if (_gm.boolValue && UsingBuiltIn)
             {
-                if (channel == 9) return "GM drum kit";
                 DX7GmMap.GetMelodic(program, out var gb, out var gv);
                 if (_builtIn == null) _builtIn = DX7BuiltInBanks.CreateAll();
                 return _builtIn[gb].Voices[gv].Name;

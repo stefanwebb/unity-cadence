@@ -1,16 +1,465 @@
 ---
 title: "Sound effects API"
-description: "Reference for SoundEvent, the voice manager, SoundBus, emitters, ambient zones, footsteps and occlusion."
+description: "Reference for SoundEvent, the Sound Manager and voice handles, SoundBus, emitters, ambient zones, footsteps, occlusion and the procedural sfxr generator."
 icon: "volume-2"
 ---
 
-Unity-facing types for sound effects live in the `StefanWebb.Sound` namespace in the `StefanWebb.Sound` assembly.
+Unity-facing types for sound effects live in the `StefanWebb.Sound` namespace in the `StefanWebb.Sound` assembly. The engine-free parts they're built on (the sfxr generator, clip selection, voice stealing and ducking math) live in `StefanWebb.Sound.Sfxr` in the `StefanWebb.Sound.Core` assembly, documented [at the end of this page](#procedural-sfx).
 
-## On this page
+```csharp
+using StefanWebb.Sound;        // SoundEvent, SoundManager, SoundBus, components
+using StefanWebb.Sound.Sfxr;   // SoundPlaybackMode, VoiceStealPolicy, SfxrParams, SoundMath
+```
 
-- `SoundEvent`
-- Voice manager and voice handles
-- `SoundBus`
-- Emitters, ambient zones, footsteps, occlusion
+<Note>
+  The enums `SoundPlaybackMode` and `VoiceStealPolicy` are declared in `StefanWebb.Sound.Sfxr` (they're shared with the engine-free core). Add `using StefanWebb.Sound.Sfxr;` when you set `playbackMode` or `stealPolicy` from code.
+</Note>
 
-{/* TODO(phase2) */}
+All members are main-thread only unless stated otherwise.
+
+## Assets
+
+### SoundEvent
+
+`public sealed class SoundEvent : ScriptableObject` · **Create > Sonority > Sound Event**
+
+A data-driven sound: candidate clips with selection rules, randomized volume and pitch, limits, 3D settings and routing. Guide: [Sound events](/sound-effects/sound-events).
+
+**Serialized fields** (public, so editable from code too):
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `entries` | `List<SoundEventEntry>` | empty | Candidate sounds. |
+| `playbackMode` | `SoundPlaybackMode` | `RandomNoRepeat` | How an entry is chosen. |
+| `volume` | `Vector2` | `(1, 1)` | Random linear volume range (x = min, y = max), 0 to 1. |
+| `pitch` | `Vector2` | `(1, 1)` | Random pitch ratio range, 0.1 to 3. |
+| `semitones` | `Vector2` | `(0, 0)` | Random pitch offset in semitones, −24 to 24, on top of `pitch`. |
+| `delay` | `Vector2` | `(0, 0)` | Random start delay in seconds, 0 to 5. |
+| `loop` | `bool` | `false` | Loop until stopped. |
+| `fadeIn` | `float` | `0` | Fade-in seconds. |
+| `fadeOut` | `float` | `0.05` | Default fade-out seconds when stopped. |
+| `priority` | `int` | `50` | Importance 0 to 100; higher wins when voices run out. |
+| `maxInstances` | `int` | `0` | Simultaneous instance limit (0 = unlimited). |
+| `stealPolicy` | `VoiceStealPolicy` | `Oldest` | What happens at `maxInstances`. `None` = don't play the new sound. |
+| `cooldown` | `float` | `0` | Minimum seconds between plays. |
+| `spatialMode` | `SoundSpatialMode` | `ThreeD` | 2D or 3D. |
+| `spatialBlend` | `float` | `1` | 3D blend, 0 to 1. |
+| `minDistance` | `float` | `1` | Full-volume distance. |
+| `maxDistance` | `float` | `50` | Distance where attenuation stops. |
+| `rolloff` | `AudioRolloffMode` | `Logarithmic` | Attenuation curve type. |
+| `customRolloff` | `AnimationCurve` | ease 1 → 0 | Custom rolloff (x = distance / max distance). |
+| `dopplerLevel` | `float` | `1` | Doppler scale, 0 to 5. |
+| `spread` | `float` | `0` | Spread angle in degrees. |
+| `stereoPan` | `float` | `0` | Pan for 2D playback. |
+| `reverbZoneMix` | `float` | `1` | Send to reverb zones, 0 to 1.1. |
+| `bus` | `SoundBus` | `null` | Output bus (`null` = the Sound Manager's default bus). |
+| `mixerGroup` | `AudioMixerGroup` | `null` | Overrides the bus's mixer group. |
+| `ignoreListenerPause` | `bool` | `false` | Keep playing while `AudioListener.pause` is set. |
+
+**Playback** (requires Play mode; return `SoundHandle.None` otherwise):
+
+| Member | Description |
+| --- | --- |
+| `SoundHandle Play()` | Plays 2D through the Sound Manager. |
+| `SoundHandle Play(Vector3 position)` | Plays at a world position. |
+| `SoundHandle Play(Transform follow)` | Plays attached to a transform. |
+| `SoundHandle PlayUI()` | Plays as a UI sound (2D, UI bus, ignores listener pause). |
+| `void StopAll(float fadeOut = -1f)` | Stops every playing instance (negative = the event's fade-out). |
+| `void Preload()` | Generates Sfxr clips and loads clip data for every entry. |
+
+**Runtime state and helpers:**
+
+| Member | Description |
+| --- | --- |
+| `bool Is3D` | `spatialMode == ThreeD && spatialBlend > 0`. |
+| `int ActiveInstances` | Instances currently playing (including delayed). |
+| `float LastPlayTime` | Unscaled time of the last successful play. |
+| `bool IsCoolingDown(float now)` | True while the cooldown blocks a play at unscaled time `now`. |
+| `int RuntimeId` | Small session-unique id, used to group instances. |
+| `bool TrySelect(out SoundEventEntry entry, out AudioClip clip)` | Picks the next entry by `playbackMode` (advances selection state). Returns false and logs a one-time warning if nothing is playable. |
+| `float SampleVolume()`, `float SamplePitch()`, `float SampleDelay()` | Random values from the ranges (`SamplePitch` includes `semitones`). |
+
+### SoundEventEntry
+
+`[Serializable] public sealed class SoundEventEntry`
+
+| Member | Type | Default | Description |
+| --- | --- | --- | --- |
+| `clip` | `AudioClip` | `null` | The clip (takes precedence over `sfxr`). |
+| `sfxr` | `SfxrClipAsset` | `null` | Procedural clip used when `clip` is empty. |
+| `weight` | `float` | `1` | Relative selection weight; 0 disables. |
+| `volume` | `float` | `1` | Per-entry volume multiplier, 0 to 2. |
+| `semitones` | `float` | `0` | Per-entry pitch offset, −24 to 24. |
+| `AudioClip Resolve()` | | | `clip`, else the generated `sfxr` clip, else `null`. |
+| `bool HasSource` | | | True if `clip` or `sfxr` is set. |
+
+### SoundSpatialMode
+
+`public enum SoundSpatialMode { TwoD, ThreeD }`
+
+### SoundBus
+
+`public sealed class SoundBus : ScriptableObject` · **Create > Sonority > Sound Bus**
+
+A volume control in a hierarchy with mute, solo, ducking and PlayerPrefs persistence. Serialized values are defaults; runtime ("live") values are separate. Guide: [Buses and ducking](/sound-effects/buses-and-ducking).
+
+| Member | Description |
+| --- | --- |
+| `bool persistVolume` | Save live volume and mute in PlayerPrefs. |
+| `string persistenceKey` | PlayerPrefs key; empty = `"Sonority.Bus." + name`. |
+| `SoundBus Parent { get; set; }` | Parent bus (`null` for a root). |
+| `List<DuckingRule> DuckingRules` | Ducking rules triggered by this bus. |
+| `float DefaultVolume { get; set; }` | The serialized default volume. |
+| `float Volume { get; set; }` | Live linear volume 0 to 1. Cancels a running fade; saves if persistent. |
+| `float VolumeDb { get; set; }` | Live volume in dB (−80 = silent). |
+| `bool Mute { get; set; }` | Live mute (saved if persistent). |
+| `bool Solo { get; set; }` | Live solo. |
+| `bool IsSoloSilenced` | True while silenced by another bus's solo. |
+| `float LocalVolume` | Live volume × ducking, or 0 if muted or solo-silenced (parents not included). |
+| `float EffectiveVolume` | Volume including all parents, mute, solo and ducking. |
+| `float CurrentDuckDb`, `float DuckGain` | Ducking currently applied (dB, linear). |
+| `int ActiveVoiceCount` | Voices playing directly on this bus. |
+| `bool IsActive` | Anything playing on this bus or its children (as of the last update). |
+| `AudioMixerGroup ResolveMixerGroup()` | This bus's mixer group, else the nearest parent's, else `null`. |
+| `bool IsSelfOrDescendantOf(SoundBus other)` | True if `other` is this bus or an ancestor. |
+| `void FadeVolume(float target, float seconds)` | Fades the live volume (unscaled time). |
+| `void Duck(float amountDb, float attack = 0.1f, float hold = 1f, float release = 0.5f)` | Manual duck. Retriggering extends the hold; `float.PositiveInfinity` holds until `ReleaseDuck`. |
+| `void ReleaseDuck()` | Ends a manual duck (returns over its release time). |
+| `void MarkActive()` | Marks the bus active this frame, for audio not played by the Sound Manager. |
+| `void EnsureLoaded()` | Initializes live values (restoring persisted volume) if not done yet. |
+| `string PersistenceKey` | The effective PlayerPrefs key. |
+| `void SaveVolume()`, `void LoadVolume()` | Write / read PlayerPrefs (doesn't call `PlayerPrefs.Save`). |
+| `void ResetToDefaults()` | Deletes saved values and restores the defaults. |
+| `static IReadOnlyList<SoundBus> All` | Every loaded bus. |
+| `static SoundBus Find(string busName)` | A loaded bus by asset name, or `null`. |
+| `static float GetEffectiveVolume(SoundBus bus)` | Effective volume, or 1 for `null`. |
+| `static void SaveAll()` | Saves every persistent bus and calls `PlayerPrefs.Save()`. |
+| `static void UpdateAll(float deltaTime)` | Advances ducking and fades of all buses; runs at most once per frame. Called by the Sound Manager and Sound Bus Routing. |
+
+### DuckingRule
+
+`[Serializable] public sealed class DuckingRule` — an entry in a bus's ducking list.
+
+| Member | Type | Default | Description |
+| --- | --- | --- | --- |
+| `target` | `SoundBus` | `null` | Bus to turn down while the owning bus plays. |
+| `duckDb` | `float` | `-10` | Attenuation when fully ducked, −60 to 0. |
+| `attack` | `float` | `0.1` | Seconds to reach full ducking. |
+| `hold` | `float` | `0.25` | Seconds to stay ducked after the owning bus goes quiet. |
+| `release` | `float` | `0.8` | Seconds to return to full volume. |
+| `CurrentAmount` | `float` | | Current ducking amount 0 to 1. |
+
+### SurfaceSoundMap
+
+`public sealed class SurfaceSoundMap : ScriptableObject` · **Create > Sonority > Surface Sound Map**
+
+Maps surfaces (physics material, then tag, then dominant terrain layer) to sound events. Guide: [Footsteps](/sound-effects/footsteps).
+
+| Member | Description |
+| --- | --- |
+| `List<Surface> Surfaces` | The surfaces. |
+| `SoundEvent DefaultFootstep { get; set; }`, `SoundEvent DefaultLanding { get; set; }` | Fallbacks when nothing matches. |
+| `Surface FindSurface(Collider collider, Vector3 point)` | The matching surface, or `null`. |
+| `SoundEvent Resolve(Collider collider, Vector3 point, SurfaceSoundType type = Footstep)` | The sound for a hit, with fallbacks (landing and impact fall back to footstep). |
+| `static TerrainLayer GetDominantTerrainLayer(TerrainData data, Vector3 terrainPosition, Vector3 point)` | Highest-weight layer at a point (cached per terrain). |
+| `static void ClearTerrainCache()` | Forgets cached terrain maps (after runtime painting). |
+
+`SurfaceSoundMap.Surface` fields: `name`, `physicsMaterial` (`PhysicsMaterial`), `tag`, `terrainLayer` (`TerrainLayer`), `footstep`, `landing`, `impact`.
+
+`public enum SurfaceSoundType { Footstep, Landing, Impact }`
+
+### SfxrClipAsset
+
+`public sealed class SfxrClipAsset : ScriptableObject` · **Create > Sonority > Sfxr Clip**
+
+A procedural sound effect stored as parameters, generated into an `AudioClip` on first use. Guide: [SFX generator](/sound-effects/sfx-generator).
+
+| Member | Description |
+| --- | --- |
+| `SfxrParams parameters` | Generator settings. |
+| `int sampleRate` | Sample rate of the clip, 8000 to 96000 (default 44100). |
+| `bool generateOnLoad` | Generate when the asset loads in Play mode (default `true`). |
+| `AudioClip Clip` | The generated clip (created on first access, cached; regenerated after edits in the Editor). |
+| `bool IsGenerated` | Clip exists and matches the parameters. |
+| `float[] Samples` | Rendered mono samples of the current clip (may be `null` before generation). |
+| `float Duration` | Length in seconds, computed without rendering. |
+| `AudioClip Generate()` | (Re)generates now. |
+| `void Invalidate()` | Releases the cached clip; regenerated on next access. |
+
+## The Sound Manager
+
+### SoundManager
+
+`public sealed class SoundManager : MonoBehaviour` · **Component > Sonority > Sound Manager** · execution order −1000
+
+The pooled voice service. Created automatically on first use in Play mode (`DontDestroyOnLoad`), or placed in your first scene to configure. Guide: [Voices and priorities](/sound-effects/voices-and-priorities).
+
+**Static:**
+
+| Member | Description |
+| --- | --- |
+| `static SoundManager Instance` | The manager; found or created on first access in Play mode. `null` in Edit mode or while quitting. |
+| `static bool HasInstance` | True if a manager exists (never creates one). |
+| `static event Action<SoundManager> Initialized` | The voice pool has been created. |
+| `static event Action<SoundHandle, SoundEvent, Vector3> SoundStarted` | A voice actually started (after any delay). Event is `null` for plain clips. |
+| `static event Action<SoundHandle, SoundEvent> SoundFinished` | A voice was released (finished, stopped or stolen). |
+
+**Playback** (all return a `SoundHandle`, `SoundHandle.None` if rejected):
+
+| Member | Description |
+| --- | --- |
+| `Play(SoundEvent soundEvent, float volume = 1f, float pitch = 1f)` | 2D. |
+| `Play(SoundEvent soundEvent, Vector3 position, float volume = 1f, float pitch = 1f)` | At a position (2D events ignore it). |
+| `Play(SoundEvent soundEvent, Transform follow, float volume = 1f, float pitch = 1f)` | Following a transform; stays put if it's destroyed. |
+| `PlayUI(SoundEvent soundEvent, float volume = 1f, float pitch = 1f)` | 2D, UI bus unless the event has a bus, ignores listener pause. |
+| `PlayClip(AudioClip clip, Vector3 position, SoundBus bus = null, float volume = 1f, float pitch = 1f)` | A plain clip in 3D with default settings. |
+| `PlayClip2D(AudioClip clip, SoundBus bus = null, float volume = 1f, float pitch = 1f)` | A plain clip in 2D. |
+
+**Control:**
+
+| Member | Description |
+| --- | --- |
+| `void Stop(SoundHandle handle, float fadeOut = -1f)` | Stops one sound. |
+| `void StopAll(float fadeOut = -1f)` | Stops every sound. |
+| `void StopAll(SoundEvent soundEvent, float fadeOut = -1f)` | Stops every instance of an event. |
+| `void StopBus(SoundBus bus, float fadeOut = -1f)` | Stops every sound on a bus or its children. |
+| `void PauseAll(bool exceptIgnoringListenerPause = true)` | Pauses every sound (UI sounds keep playing by default). |
+| `void ResumeAll()` | Resumes every paused sound. |
+| `bool IsValid(SoundHandle)`, `bool IsPlaying(SoundHandle)`, `SoundEvent GetEvent(SoundHandle)`, `float GetTime(SoundHandle)` | Handle queries (also available on the handle). |
+| `SetVolume`, `SetPitch`, `SetPosition`, `SetFollow`, `SetOcclusion`, `SetPaused` | Handle operations (prefer the methods on `SoundHandle`). |
+| `void GetActiveVoices(List<SoundVoiceInfo> results)` | Snapshot of every active voice (allocation-free with a reused list). |
+
+**Properties:**
+
+| Member | Description |
+| --- | --- |
+| `int MaxVoices` | Pool size (Inspector, 1 to 256, default 32). |
+| `int ActiveVoiceCount` | Voices in use. |
+| `VoiceStealPolicy StealPolicy { get; set; }` | Tie-break among equal-priority voices when the pool is full (default `Quietest`). |
+| `SoundBus MasterBus`, `DefaultBus`, `UIBus { get; set; }` | Bus assignments. |
+| `IReadOnlyList<SoundBus> Buses` | Extra buses loaded at startup. |
+| `bool RaiseSoundNotifications { get; set; }` | Event-bus notifications (Zero-Alloc Events). |
+| `IReadOnlyList<ScriptableObject> GlobalEventSoundMaps` | Session-wide Event Sound Maps (Zero-Alloc Events). |
+
+Inspector-only fields: **Steal Fade Time** (0.04 s), **Preload Events**, **Persist Across Scenes** (on).
+
+### SoundHandle
+
+`public readonly struct SoundHandle : IEquatable<SoundHandle>`
+
+A copyable reference to one play. Becomes harmlessly invalid when its sound ends; all methods then do nothing. Guide: [Handles](/sound-effects/playing-sounds#handles).
+
+| Member | Description |
+| --- | --- |
+| `int Id` | Unique id of the play (0 = none). |
+| `static SoundHandle None` | The invalid handle (`default`). |
+| `bool IsValid` | Delayed, playing, paused or fading out. |
+| `bool IsPlaying` | Delayed or playing (not paused, not fading out). |
+| `SoundEvent Event` | The event (`null` for plain clips or invalid handles). |
+| `float Time` | Playback position in seconds. |
+| `void Stop(float fadeOut = -1f)` | Stop (negative = the event's fade-out). |
+| `void SetVolume(float volume, float fadeTime = 0f)` | Volume multiplier, optionally faded. |
+| `void SetPitch(float pitch)` | Pitch multiplier. |
+| `void SetPosition(Vector3 position)` | Move (stops following). |
+| `void SetFollow(Transform target)` | Follow a transform. |
+| `void SetOcclusion(float gain, float lowPassHz)` | Extra gain and low-pass cutoff (≥ 22000 Hz = off). |
+| `void Pause()`, `void Resume()` | Pause / resume. |
+| `==`, `!=`, `Equals`, `GetHashCode` | Compare by play. |
+
+### SoundVoiceInfo and SoundVoiceState
+
+`public struct SoundVoiceInfo` — a snapshot of one active voice: `Handle`, `Event`, `Clip`, `Bus`, `State`, `Priority`, `Volume` (after fades, buses, occlusion; before distance attenuation), `Pitch`, `Time`, `Length`, `Age`, `Is3D`, `Loop`, `Position`, `Source` (the pooled AudioSource, for read-only use).
+
+`public enum SoundVoiceState { Free, Delayed, Playing, Paused, Stopping }`
+
+### SoundListenerTracker
+
+`public static class SoundListenerTracker` — finds and caches the active `AudioListener` (searches again at most four times per second when it's gone).
+
+| Member | Description |
+| --- | --- |
+| `static AudioListener Override { get; set; }` | Use this listener instead of automatic discovery (`null` = automatic). |
+| `static AudioListener Listener` | The active listener, or `null`. |
+| `static Transform Transform` | Its transform, or `null`. |
+| `static Vector3 Position` | Listener position, else the main camera's, else the origin. |
+
+## Components
+
+### SoundEmitter
+
+`public sealed class SoundEmitter : MonoBehaviour` · **Component > Sonority > Sound Emitter**
+
+Plays a sound event from a GameObject automatically or on demand. Guide: [Sound emitters](/sound-effects/emitters).
+
+| Member | Description |
+| --- | --- |
+| `SoundEvent SoundEvent { get; set; }` | The sound. |
+| `SoundEmitterTrigger Triggers { get; set; }` | Automatic triggers. |
+| `float Volume { get; set; }`, `float Pitch { get; set; }` | Multipliers for subsequent plays. |
+| `SoundHandle LastHandle` | Most recent handle. |
+| `IReadOnlyList<SoundHandle> Handles` | Sounds started by this emitter that may still be playing. |
+| `void Play()` | Plays (UnityEvent-friendly). |
+| `SoundHandle PlayAt(Vector3 position)` | Plays at a position, not following. |
+| `void PlayEvent(SoundEvent other)` | Plays another event with this emitter's settings. |
+| `void Stop()` | Stops every sound this emitter started. |
+
+Inspector-only: **Follow**, **Play As UI**, **Stop On Disable**, **Stop Fade Out**, **Layers**, **Required Tag**, **Min Impact Speed**, **Impact Speed Range**.
+
+`[Flags] public enum SoundEmitterTrigger { None, Enable, Start, Disable, Destroy, CollisionEnter, TriggerEnter, TriggerExit, CollisionEnter2D, TriggerEnter2D, TriggerExit2D }`
+
+### SoundBusRouting
+
+`public sealed class SoundBusRouting : MonoBehaviour` · **Component > Sonority > Sound Bus Routing** · execution order 900
+
+Routes AudioSources that aren't played by the Sound Manager through a bus; owns their `volume`.
+
+| Member | Description |
+| --- | --- |
+| `SoundBus Bus { get; set; }` | The bus to follow (setting it re-applies the mixer group). |
+| `float Volume { get; set; }` | Local volume before the bus, 0 to 1. |
+| `float AppliedVolume` | Volume currently applied to the sources. |
+| `void RefreshSources()` | Re-read the controlled sources after adding AudioSources. |
+
+Inspector-only: **Sources** (empty = all on this GameObject), **Count As Bus Activity** (on), **Apply Mixer Group** (on).
+
+### AmbientZone
+
+`public sealed class AmbientZone : MonoBehaviour` · **Component > Sonority > Ambient Zone**
+
+Looping beds and scattered one-shots weighted by the listener's position. Guide: [Ambient zones](/sound-effects/ambient-zones).
+
+| Member | Description |
+| --- | --- |
+| `float Weight` | Smoothed weight 0 to 1. |
+| `float RawWeight` | Weight from position alone. |
+| `int Priority` | Zone priority. |
+| `List<Bed> Beds`, `List<OneShot> OneShots` | The layers. |
+| `float EvaluateWeight(Vector3 p)` | Raw weight for a position. |
+| `void RefreshColliders()` | Re-read the zone's colliders. |
+
+Nested types: `enum ZoneShape { Colliders, Sphere, Box, Global }`; `class Bed { SoundEvent sound; float volume = 1; }`; `class OneShot { SoundEvent sound; Vector2 interval = (3, 10); Vector2 distance = (5, 25); Vector2 height = (0, 6); }`.
+
+### FootstepPlayer
+
+`public sealed class FootstepPlayer : MonoBehaviour` · **Component > Sonority > Footstep Player**
+
+Surface-dependent footsteps and landings by stride distance and/or animation events. Guide: [Footsteps](/sound-effects/footsteps).
+
+| Member | Description |
+| --- | --- |
+| `SurfaceSoundMap Surfaces { get; set; }` | The surface map. |
+| `TriggerMode Mode { get; set; }` | `Distance`, `AnimationEvents` or `Both`. |
+| `float StrideLength { get; set; }` | Metres between distance-based steps (min 0.05). |
+| `bool IsGrounded`, `float Speed` | Last measured state. |
+| `void PlayFootstep()`, `void PlayLanding()` | Play for the surface below. |
+| `void Footstep(AnimationEvent e)`, `void OnFootstep(AnimationEvent e)`, `void OnLand(AnimationEvent e)` | Animation event receivers. |
+
+### AudioOcclusion
+
+`public sealed class AudioOcclusion : MonoBehaviour` · **Component > Sonority > Audio Occlusion**
+
+Raycast occlusion for a local AudioSource, the GameObject's emitters and tracked handles. Guide: [Occlusion](/sound-effects/occlusion).
+
+| Member | Description |
+| --- | --- |
+| `float Occlusion` | Smoothed occlusion 0 (clear) to 1 (blocked). |
+| `float CurrentGain` | Linear gain from occlusion. |
+| `float CurrentCutoff` | Low-pass cutoff in Hz. |
+| `void Track(SoundHandle handle)`, `void Untrack(SoundHandle handle)` | Add / remove a sound. |
+
+## Event integration helpers
+
+These serializable types live in the `StefanWebb.Sound` assembly and are used by the [designer event bindings](/events/designer-event-sounds) of the Zero-Alloc Events integration.
+
+| Type | Description |
+| --- | --- |
+| `EventFieldFilter` | A condition on an event member: `member` (name), `op` (`FilterOperator`), `value` (string), `objectValue` (for object references). Supports int, float, double, bool, enums, string and `UnityEngine.Object`. |
+| `enum FilterOperator` | `Equal`, `NotEqual`, `Less`, `LessOrEqual`, `Greater`, `GreaterOrEqual` (ordering comparisons for numbers only). |
+| `SerializableTypeReference` | A `System.Type` stored as `"Namespace.Type, AssemblyName"`: `TypeName`, `Type` (or `null` if missing), `HasValue`, `DisplayName`, `static Format(Type)`. |
+| `TypeReferenceFilterAttribute` | Restricts the Inspector type dropdown: `BaseTypeFullName`, `StructsOnly`, `AllowGenericTypes`. |
+| `MinMaxRangeAttribute` | Draws a `Vector2` as a min/max slider: `Min`, `Max`, `Unit`. |
+
+## Procedural SFX
+
+Namespace `StefanWebb.Sound.Sfxr`, assembly `StefanWebb.Sound.Core` (no `UnityEngine` dependency).
+
+### SfxrParams
+
+`[Serializable] public sealed class SfxrParams` — all settings of a procedural sound. Continuous parameters are normalized (0 to 1, or −1 to 1 for bipolar ones). See the [parameter table](/sound-effects/sfx-generator#sliders).
+
+| Member | Description |
+| --- | --- |
+| `SfxrWaveType waveType` | Oscillator waveform (default `Square`). |
+| `float attackTime, sustainTime, sustainPunch, decayTime` | Envelope (defaults 0, 0.3, 0, 0.4). |
+| `float startFrequency, minFrequency, slide, deltaSlide` | Pitch (defaults 0.3, 0, 0, 0). |
+| `float vibratoDepth, vibratoSpeed` | Vibrato. |
+| `float arpeggioMod, arpeggioSpeed` | Arpeggio jump. |
+| `float squareDuty, dutySweep` | Pulse width. |
+| `float repeatSpeed` | Retrigger rate (0 = off). |
+| `float phaserOffset, phaserSweep` | Flanger. |
+| `float lowPassCutoff, lowPassSweep, lowPassResonance, highPassCutoff, highPassSweep` | Filters (low-pass cutoff default 1 = off). |
+| `float volume` | Output gain (default 0.5). |
+| `int seed` | Noise seed. |
+| `float this[SfxrParamId id] { get; set; }` | Get or set a parameter by id (setting clamps). |
+| `float DurationSeconds` | Attack + sustain + decay in seconds. |
+| `SfxrParams Clone()`, `void CopyFrom(SfxrParams)`, `void Reset()`, `void Validate()` | Copy, reset to defaults, clamp. |
+| `bool ContentEquals(SfxrParams)`, `int GetContentHash()` | Compare. |
+| `void Randomize(int randomSeed)` | A random, usually musical sound. |
+| `void Mutate(int randomSeed, float amount = 0.05f)` | Nudge about half the parameters. |
+| `string ToCompactString()`, `static SfxrParams FromCompactString(string)`, `static bool TryParse(string, out SfxrParams)` | The `sfxr1:` text format. |
+| `const int ParamCount = 23`, `const int FormatVersion = 1` | |
+| `static SfxrParamInfo GetInfo(SfxrParamId)`, `static float GetDefault(SfxrParamId)`, `static string FormatValue(SfxrParamId, float)` | Metadata for editors. |
+| `static float EnvelopeSeconds(float)`, `FrequencyHz`, `NormalizedFrequency`, `SlideOctavesPerSecond`, `DeltaSlideOctavesPerSecond2`, `VibratoHz`, `ArpeggioMultiplier`, `ChangeSeconds`, `DutyFraction`, `PhaserSeconds`, `LowPassHz`, `LowPassQ`, `HighPassHz` | Normalized-to-physical mappings. |
+
+`public enum SfxrWaveType { Square, Sawtooth, Sine, Noise, Triangle, PinkNoise }`
+
+`public enum SfxrParamId` — one value per continuous parameter, in slider order: `AttackTime`, `SustainTime`, `SustainPunch`, `DecayTime`, `StartFrequency`, `MinFrequency`, `Slide`, `DeltaSlide`, `VibratoDepth`, `VibratoSpeed`, `ArpeggioMod`, `ArpeggioSpeed`, `SquareDuty`, `DutySweep`, `RepeatSpeed`, `PhaserOffset`, `PhaserSweep`, `LowPassCutoff`, `LowPassSweep`, `LowPassResonance`, `HighPassCutoff`, `HighPassSweep`, `Volume`.
+
+`public readonly struct SfxrParamInfo` — `Id`, `Label`, `Group`, `Bipolar`, `Tooltip`, `Min`, `Max`.
+
+### SfxrPresets
+
+`public static class SfxrPresets`
+
+| Member | Description |
+| --- | --- |
+| `const int Count = 13` | Number of presets. |
+| `static string DisplayName(SfxrPreset)` | "Pickup / Coin", … |
+| `static SfxrParams Create(SfxrPreset preset, int seed)` | A new variation. |
+| `static void Apply(SfxrParams p, SfxrPreset preset, int seed)` | Overwrite `p` with a variation. |
+
+`public enum SfxrPreset { PickupCoin, LaserShoot, Explosion, PowerUp, HitHurt, Jump, BlipSelect, Footstep, UiClick, Door, Magic, Tone, Random }`
+
+### SfxrGenerator and SfxrSynth
+
+`public static class SfxrGenerator` — offline rendering; output is finite, within ±1 and deterministic.
+
+| Member | Description |
+| --- | --- |
+| `const int DefaultSampleRate = 44100` | |
+| `static int GetMaxLength(SfxrParams p, int sampleRate = 44100)` | Planned length in samples (can end sooner with a downward slide past `minFrequency`). |
+| `static float[] Render(SfxrParams p, int sampleRate = 44100)` | Render to a new mono array. |
+| `static int Render(SfxrParams p, int sampleRate, Span<float> output)` | Render into a buffer; returns samples written. |
+| `static byte[] RenderWav(SfxrParams p, int sampleRate = 44100)` | 16-bit mono WAV bytes. |
+
+`public sealed class SfxrSynth` — streaming renderer (4× oversampled). `Start(SfxrParams p, int sampleRate)`, then `int Generate(Span<float> output)` until `IsFinished`; `TotalSamples`, `Position`, `SampleRate`, `const int Oversampling = 4`. Allocation-free after the first `Start` at a sample rate; one instance per thread.
+
+### Playback building blocks
+
+Engine-free pieces the Sound Manager is built from, public so you can reuse and unit-test them.
+
+| Type | Description |
+| --- | --- |
+| `enum SoundPlaybackMode { Random, RandomNoRepeat, Sequential, Shuffle }` | Clip selection modes. |
+| `ClipSelector` | Picks an index by mode and weights: `ClipSelector(int seed = 0)`, `Mode`, `int Next(ReadOnlySpan<float> weights)` (−1 if none), `LastIndex`, `Reset(int? seed = null)`. |
+| `enum VoiceStealPolicy { Oldest, Quietest, Furthest, None }` | Steal policies. |
+| `struct VoiceCandidate` | Voice snapshot: `Active`, `Priority`, `Volume`, `StartTime`, `Distance`, `Group`, `Protected`. |
+| `static class VoiceStealing` | `FindVoice(voices, newPriority, tieBreak)`, `CountGroup(voices, group)`, `FindInstanceVictim(voices, group, policy)`. |
+| `struct DuckingEnvelope` | Attack/hold/release envelope: `float Update(bool triggerActive, float deltaTime, float attack, float hold, float release)`, `Amount`, `IsActive`, `GainDb(float depthDb)`, `Reset()`. |
+| `struct GainRamp` | Linear fade: `Set(value)`, `Start(target, seconds)`, `bool Update(deltaTime)`, `Value`, `Target`, `IsRamping`. |
+| `static class SoundMath` | `MinDb = -80`, `LinearToDb`, `DbToLinear`, `SemitonesToRatio`, `RatioToSemitones`, `Lerp`. |
+| `struct SfxrRandom` | Deterministic xorshift RNG: `SfxrRandom(int seed)`, `Reseed`, `NextUInt`, `NextFloat`, `Range`, `NextSigned`, `NextInt`, `Chance`, `NextSeed`. Pass by `ref`. |
+
+## Editor
+
+Menus and windows for this area (**Window > Sonority > SFX Generator**, **Window > Sonority > Voice Monitor**, the asset-creation menus and custom inspectors) are listed in the [Editor API](/api-reference/unity/editor).

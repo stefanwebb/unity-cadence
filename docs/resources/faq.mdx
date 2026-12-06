@@ -37,7 +37,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     As many as your voice pool allows. Sonority preallocates a pool of `AudioSource` voices; when it's full, the [voice manager](/sound-effects/voices-and-priorities) steals the least important voice instead of growing. Per-event instance limits and cooldowns keep any single sound from hogging the pool. Size the pool for your target platform and watch it in the [voice monitor](/sound-effects/voice-monitor).
   </Accordion>
   <Accordion title="Why didn't my sound play?" icon="volume-x">
-    The usual suspects are a cooldown that hasn't expired, an instance limit that's been reached, a higher-priority sound that took the last voice, or a 3D sound that's beyond its maximum distance. The voice monitor shows each of these. See [Troubleshooting: Sound effects](/resources/troubleshooting#sound-effects).
+    The usual suspects are a cooldown that hasn't expired, an instance limit that's been reached, a higher-priority sound that took the last voice, or a 3D sound that's beyond its maximum distance. These rejections are silent (the play call returns `SoundHandle.None`); the voice monitor shows what *is* playing, so trigger the sound and see whether a voice appears. See [Troubleshooting: Sound effects](/resources/troubleshooting#sound-effects).
   </Accordion>
   <Accordion title="Can players' volume settings be saved?" icon="save">
     Yes. Bus volumes can be persisted between sessions, so Master, Music, SFX, UI, Voice and Ambience sliders survive a restart. See [Buses and ducking](/sound-effects/buses-and-ducking) and the [volume settings recipe](/cookbook/volume-settings-menu).
@@ -125,7 +125,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     It's designed for it: the audio-thread code is allocation-free, lock-free and uses no reflection. Code stripping and device performance still vary, so test on your target hardware early. See [IL2CPP and AOT](/resources/troubleshooting#il2cpp-and-aot) and [Mobile and consoles](/resources/troubleshooting#mobile-and-consoles).
   </Accordion>
   <Accordion title="How expensive are the synthesizers?" icon="gauge">
-    It depends on the synth and how many voices are sounding. The chip and OPL synths are the cheapest per voice, the SoundFont sampler is also light, and the DX7 FM and LA synths do more work per note. Every synth has a fixed polyphony and steals voices instead of growing, so the worst case is bounded. Profile with the Unity Profiler's Audio module on your target device.
+    It depends on the synth and how many voices are sounding. The chip and OPL synths are the cheapest per voice, the SoundFont sampler is also light, and the DX7 FM and LA synths do more work per note. Every synth caps its polyphony and steals voices instead of growing (unless you choose the OPL synth's **Unlimited** channel budget), so the worst case is bounded. Profile with the Unity Profiler's Audio module on your target device.
   </Accordion>
   <Accordion title="Does Sonority allocate garbage?" icon="recycle">
     Not on the audio thread: rendering, MIDI processing and the sequencer are allocation-free after initialization. On the main thread, playing sounds reuses pooled voices, and event-bus traffic goes through Zero-Alloc Events. Loading assets, banks and MIDI files does allocate, so do it at load time.

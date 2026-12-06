@@ -148,6 +148,49 @@ namespace StefanWebb.Sound.Tests.Sfxr
             Assert.Equal(-1, VoiceStealing.FindInstanceVictim(v, 7, VoiceStealPolicy.None));
             Assert.Equal(-1, VoiceStealing.FindInstanceVictim(v, 99, VoiceStealPolicy.Oldest));
         }
+
+        [Fact]
+        public void TryAllocate_AtInstanceLimit_WithFreeVoice_FadesVictimAndUsesFreeVoice()
+        {
+            var v = new[] { V(5, 0, group: 7), V(5, 1, active: false), V(9, 2, group: 3) };
+            Assert.True(VoiceStealing.TryAllocate(v, 7, true, VoiceStealPolicy.Oldest, 5, VoiceStealPolicy.Oldest, out var voice, out var victim));
+            Assert.Equal(1, voice);
+            Assert.Equal(0, victim);
+        }
+
+        [Fact]
+        public void TryAllocate_AtInstanceLimit_PoolFullOfHigherPriority_ReusesTheVictimsVoice()
+        {
+            // The bug: the old code faded out voice 0, then found no stealable voice (voice 1 outranks the new
+            // sound) and rejected the new sound anyway. Now the new sound takes over the victim's voice.
+            var v = new[] { V(5, 0, group: 7), V(9, 1, group: 3) };
+            Assert.True(VoiceStealing.TryAllocate(v, 7, true, VoiceStealPolicy.Oldest, 5, VoiceStealPolicy.Oldest, out var voice, out var victim));
+            Assert.Equal(0, voice);
+            Assert.Equal(-1, victim);
+        }
+
+        [Fact]
+        public void TryAllocate_AtInstanceLimit_NothingStealable_ChangesNothing()
+        {
+            var v = new[] { V(5, 0, group: 7), V(5, 1, active: false) };
+            Assert.False(VoiceStealing.TryAllocate(v, 7, true, VoiceStealPolicy.None, 5, VoiceStealPolicy.Oldest, out var voice, out var victim));
+            Assert.Equal(-1, voice);
+            Assert.Equal(-1, victim);
+            v[0].Protected = true; // already fading out
+            Assert.False(VoiceStealing.TryAllocate(v, 7, true, VoiceStealPolicy.Oldest, 5, VoiceStealPolicy.Oldest, out voice, out victim));
+            Assert.Equal(-1, victim);
+        }
+
+        [Fact]
+        public void TryAllocate_BelowLimit_UsesFreeVoiceOrGlobalSteal()
+        {
+            var v = new[] { V(5, 0, group: 7), V(2, 1, group: 3) };
+            Assert.True(VoiceStealing.TryAllocate(v, 7, false, VoiceStealPolicy.Oldest, 5, VoiceStealPolicy.Oldest, out var voice, out var victim));
+            Assert.Equal(1, voice);
+            Assert.Equal(-1, victim);
+            Assert.False(VoiceStealing.TryAllocate(v, 7, false, VoiceStealPolicy.Oldest, 1, VoiceStealPolicy.Oldest, out voice, out victim));
+            Assert.Equal(-1, voice);
+        }
     }
 
     public class DuckingEnvelopeTests

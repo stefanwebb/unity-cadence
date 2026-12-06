@@ -1,16 +1,308 @@
 ---
 title: "Wave soundbanks"
-description: "Build your own instrument bank from AudioClips in the Inspector, with key ranges, velocity layers, loop points and envelopes."
+description: "Build your own instrument bank from AudioClips in the Inspector, with key ranges, velocity layers, loop points, envelopes and a drum kit, and play it through the SoundFont sampler."
 icon: "waves"
 ---
 
-A wave soundbank lets you build instruments from your own AudioClips without leaving Unity. Map clips to key and velocity ranges, set root keys and loops, and the SoundFont sampler plays it just like an `.sf2`.
+A **wave soundbank** builds instruments from your own AudioClips without leaving Unity. Map clips to key and velocity ranges, set root keys and loops, add a drum kit, and the SoundFont sampler plays it just like an `.sf2`. Anything you don't define can fall back to the built-in [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, so you can replace just the three instruments that matter to your game.
 
-## On this page
+<Columns cols={3}>
+  <Card title="Designer friendly" icon="mouse-pointer-click">
+    A keyboard map of every zone, one-click key ranges, zones straight from selected clips, and auditioning in the Inspector.
+  </Card>
+  <Card title="It is a synth" icon="audio-waveform">
+    `WaveSoundBankAsset` is itself a `SynthesizerAsset`: drop it straight into a `MidiPlayer` or `SynthesizerSource`.
+  </Card>
+  <Card title="Fills the gaps" icon="puzzle">
+    Programs you haven't built come from a fallback SoundFont or from Sonority GM (on by default).
+  </Card>
+</Columns>
 
-- Creating a wave soundbank asset
-- Zones: key range, velocity range, root key, tuning
-- Loop points and envelopes
-- Mapping instruments to General MIDI programs
+## How a wave soundbank is organized
 
-{/* TODO(phase2) */}
+```mermaid
+flowchart TB
+  W["WaveSoundBankAsset"] --> I1["Instrument<br/><small>name, bank 0, program 33</small>"]
+  W --> I2["Instrument<br/><small>name, bank 0, program 73</small>"]
+  W --> K["Drum Kit<br/><small>bank 128, Kit Program 0</small>"]
+  W -.-> F["Fallback<br/><small>a SoundFont or Sonority GM</small>"]
+  I1 --> Z1["Zone<br/><small>clip, root key,<br/>key + velocity range,<br/>loop, tune, level,<br/>pan, envelope</small>"]
+  I1 --> Z2["Zone"]
+  I1 --> Z3["Zone"]
+  K --> D1["Drum sound<br/><small>key 36, clip,<br/>tune, level, pan,<br/>choke group, release</small>"]
+  K --> D2["Drum sound<br/><small>key 38</small>"]
+```
+
+When a synthesizer is created, the asset reads the clips' sample data and converts everything into an **in-memory SoundFont**: each instrument becomes a preset on its bank and program, each zone an instrument zone, and the drum kit a preset on bank 128. That SoundFont is cached until you change the asset.
+
+## Build one
+
+<Steps>
+  <Step title="Prepare your clips">
+    Select your AudioClips and, in their import settings, set **Load Type** to **Decompress On Load**. Sonority has to read the raw samples, which Unity only allows for decompressed clips: *Streaming* and *Compressed In Memory* clips are skipped with a warning.
+  </Step>
+  <Step title="Create the asset">
+    Choose **Create > Sonority > Synthesizers > Wave Soundbank (AudioClips)**. You get an asset named *Wave Soundbank*.
+  </Step>
+  <Step title="Add an instrument">
+    Click **+ Add Instrument**, give it a name, and set **Bank** and **Program**. On bank 0, the Inspector shows the General MIDI name next to the program number, so program 33 reads *Electric Bass (finger)*.
+  </Step>
+  <Step title="Add zones from your clips">
+    Select the instrument's clips in the Project window and click **+ Zones from N selected clip(s)**. Sonority adds one zone per clip, guesses each **root key** from the file name (see below) and then **auto-assigns key ranges**.
+  </Step>
+  <Step title="Check the keyboard map and audition">
+    Every instrument shows a 128-key strip with one coloured bar per zone (the white tick is the root key), so gaps and overlaps are obvious at a glance. Press **▶** next to the instrument to hear a short phrase without entering Play Mode.
+  </Step>
+  <Step title="Add drums (optional)">
+    Select your drum one-shots and click **+ Drums from N selected clip(s)**. Keys are guessed from names such as *kick*, *snare* or *hat*.
+  </Step>
+  <Step title="Test and use it">
+    Click **Test Build** to see the preset and sample counts, the sample memory, and any warnings. Then assign the asset to a `MidiPlayer`'s **Synthesizer** field and press Play.
+  </Step>
+</Steps>
+
+### Root keys from file names
+
+The **+ Zones from selected clips** button reads the root key from the clip name. Name your samples the way most sample libraries already do:
+
+| Clip name | Detected root key |
+| --- | --- |
+| `Piano_C4` | 60 (C4, middle C) |
+| `flute-f#5`, `Flute Fs5` | 78 (F♯5) |
+| `Horn Bb2` | 46 (B♭2) |
+| `strings 72` | 72 (a bare two- or three-digit note number) |
+| `pad` | 60 (no note found: the default) |
+
+Octave numbering follows the MIDI convention where C4 = 60. Use `#` or `s` for sharps and `b` for flats.
+
+### Drum keys from file names
+
+| Name contains | Key | Name contains | Key |
+| --- | --- | --- | --- |
+| `kick`, `bass drum`, `bd` | 36 | `crash` | 49 |
+| `rim`, `stick` | 37 | `ride` | 51 |
+| `snare`, `sd` | 38 | `china` | 52 |
+| `clap` | 39 | `tamb` | 54 |
+| `hat` / `hh` | 42 (closed) | `splash` | 55 |
+| `pedal` + `hat` | 44 | `cowbell` | 56 |
+| `open` + `hat` | 46 | `bongo` | 60 |
+| `tom` + `low` / `floor` | 41 | `conga` | 63 |
+| `tom` | 45 | `shaker`, `maraca` | 70 |
+| `tom` + `high` / `hi` | 50 | a note number | that key |
+
+Anything unrecognized gets the next free key in the General MIDI drum range.
+
+## Zones: mapping samples to keys
+
+A zone plays one clip over a range of keys and velocities. When a note arrives, **every** zone whose key and velocity ranges contain it plays, so overlapping zones layer.
+
+```mermaid
+flowchart LR
+  subgraph keys["Key ranges after Auto-assign"]
+    direction LR
+    A["Zone A<br/>root C3 (48)<br/>keys 0–54"] --- B["Zone B<br/>root C4 (60)<br/>keys 55–66"] --- C["Zone C<br/>root C5 (72)<br/>keys 67–127"]
+  end
+```
+
+**Auto-assign key ranges** gives every key to the zone with the nearest root: splits fall halfway between neighbouring roots, and the lowest and highest zones extend to keys 0 and 127. Zones that share a root key (velocity layers of the same note) get the same range. **Sort zones by root** tidies the list.
+
+### Velocity layers
+
+Record the same note soft and hard, give both zones the same root, and split them by velocity:
+
+| Zone | Clip | Root | Velocity range |
+| --- | --- | --- | --- |
+| Soft | `Snare_soft` | 60 | 0–79 |
+| Hard | `Snare_hard` | 60 | 80–127 |
+
+Velocity still scales loudness within each layer (the standard SoundFont velocity curve), so layers blend naturally. To **stack** sounds instead, give two zones the full velocity range.
+
+### Zone settings
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Clip** | `AudioClip` | none | The sample. Must be *Decompress On Load*. Stereo clips play as a linked left/right pair. |
+| **Root Key** | `int` (0–127) | `60` | The key at which the clip plays at its recorded pitch. |
+| **Key Range** | `int` × 2 | `0`–`127` | Lowest and highest key that play this zone. The Inspector shows note names too. |
+| **Velocity Range** | `int` × 2 | `0`–`127` | Lowest and highest velocity that play this zone. |
+| **Loop** | `bool` | `false` | Loop the clip while the note sounds. |
+| **Loop Start** | `int` (frames) | `0` | First frame of the loop. |
+| **Loop End** | `int` (frames) | `0` | End of the loop, exclusive. `0` means the end of the clip, so with both at 0 the whole clip loops. The Inspector shows the clip length in frames. |
+| **Tune (semitones)** | `int` (−48–48) | `0` | Transposition. |
+| **Tune (cents)** | `int` (−99–99) | `0` | Fine tuning. |
+| **Volume (dB)** | `float` (−48–0) | `0` | Level relative to the recording. |
+| **Pan** | `float` (−1–1) | `0` | Stereo position. On a stereo clip it offsets both channels. |
+| **Envelope** | `Envelope` | see below | Attack, decay, sustain and release. |
+
+## Loops and envelopes
+
+<Tabs>
+  <Tab title="Looping">
+    Sustaining instruments (organs, strings, pads, winds) need a loop so a held note can last longer than the recording. Tick **Loop**, then set **Loop Start** and **Loop End** in sample frames. The loop runs for as long as the voice sounds, including its release.
+
+    <Callout icon="lightbulb">
+      Pick loop points where the waveform crosses zero going the same direction, and where the tone is steady. Many audio editors can find and store loop points for you; read them off in frames and type them in. A loop at least a few tenths of a second long hides any remaining movement in the sound.
+    </Callout>
+
+    Percussive instruments (plucks, pianos, mallets) usually don't need a loop: they decay to silence before the clip ends.
+  </Tab>
+  <Tab title="Envelope">
+    Each zone has a simple volume envelope:
+
+    | Field | Default | Meaning |
+    | --- | --- | --- |
+    | **Attack** | `0.005` s | Linear fade-in from silence. |
+    | **Decay** | `0` s | Time to fall from the peak to the sustain level (`0` = no decay). |
+    | **Sustain** | `1` | Level held while the key is down, 0–1. `0` means the note dies away after the decay, even if the key is held. |
+    | **Release** | `0.3` s | Fade-out after the key is released. |
+
+    Examples: a piano or pluck uses *attack 0.002, decay 4, sustain 0, release 0.5*; a pad uses *attack 0.6, decay 0, sustain 1, release 1.5*.
+  </Tab>
+  <Tab title="Stereo clips">
+    A stereo clip becomes two linked samples, left and right, panned hard left and right (plus the zone's **Pan** offset). Each stereo zone therefore uses **two voices** per note and twice the sample memory. Mono is usually the better choice for instruments that are panned in the mix anyway.
+  </Tab>
+</Tabs>
+
+## The drum kit
+
+The drum kit is a single preset on **bank 128** whose program is **Kit Program** (0 = the General MIDI standard kit). It plays on the percussion channel: MIDI channel 10, index `9` in code.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Key** | `int` (0–127) | `36` | The percussion key (GM: 35–81, for example 36 kick, 38 snare, 42 closed hi-hat). The clip plays at its recorded pitch on this key. |
+| **Clip** | `AudioClip` | none | The one-shot. Must be *Decompress On Load*. |
+| **Tune (semitones)** | `int` (−24–24) | `0` | Transposition. |
+| **Volume (dB)** | `float` (−48–0) | `0` | Level. |
+| **Pan** | `float` (−1–1) | `0` | Stereo position. |
+| **Choke Group** | `int` (0–127) | `0` | Sounds sharing a non-zero group cut each other off. Put all hi-hats in group 1 so a closed hat silences an open one. |
+| **Release** | `float` (s) | `2` | Fade-out after note-off. Drum tracks send note-offs almost immediately, so keep this long enough to let hits ring out. |
+
+## Instruments and General MIDI
+
+Each instrument is selected by **Bank Select** (CC 0) and **Program Change**, exactly like a SoundFont preset. Put instruments on bank 0 with General MIDI program numbers and any GM file will pick them up: a song that selects program 33 on a channel plays your *Electric Bass (finger)* there.
+
+| Instrument field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Name** | `string` | `"Instrument"` | Display name, also used as the preset name. |
+| **Bank** | `int` (0–127) | `0` | Bank Select MSB. Use 0 for General MIDI. |
+| **Program** | `int` (0–127) | `0` | Program number in GM numbering (0 = Acoustic Grand Piano). |
+| **Zones** | `List<SampleZone>` | empty | The sample zones; they may overlap to layer sounds. |
+
+## Asset settings
+
+Under **Fallback & Playback**:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Instruments** | list | empty | Melodic instruments (edited in the sections above). |
+| **Drum Kit** | list | empty | Drum sounds. |
+| **Kit Program** | `int` (0–127) | `0` | The kit's program number on bank 128 (shown in the Drum Kit section). |
+| **Fallback Sound Font** | `SoundFontAsset` | none | Bank used for programs this soundbank doesn't define. |
+| **Procedural Gm Fallback** | `bool` | `true` | With no fallback SoundFont set, use Sonority GM for missing programs. |
+| **Polyphony** | `int` (8–256) | `128` | Maximum simultaneous voices. |
+| **Interpolation** | `SampleInterpolation` | `Hermite` | Resampling quality. |
+| **Reverb Level** | `float` (0–2) | `0.6` | Reverb bus level. |
+| **Reverb Room Size** | `float` (0–1) | `0.65` | Reverb tail length. |
+| **Chorus Level** | `float` (0–3) | `1.2` | Chorus bus level. |
+| **Master Volume** | `float` (0–2) | `1` | Overall output gain. |
+
+<Warning>
+  Fallback works per **program**, not per key. If your instrument's zones leave a gap, keys in the gap are silent; they aren't filled from the fallback bank. The same goes for the drum kit: once your kit is selected, keys it doesn't define are silent. Also note that if a song selects a kit number your bank doesn't have (say the Analog kit, program 25) and Sonority GM is the fallback, the sampler plays Sonority GM's kit 25 rather than your kit. Match **Kit Program** to what your songs use.
+</Warning>
+
+## Building and memory
+
+The SoundFont is built **on the main thread** the first time a synthesizer is created from the asset (reading AudioClip data is main-thread-only), then cached. Editing the asset in the Inspector discards the cache, so the next synth picks up your changes.
+
+- **Sample memory** is 4 bytes per sample frame per channel: a 10-second mono clip at 44.1 kHz costs about 1.7 MB. **Test Build** reports the total.
+- A clip used by several zones with the same loop settings is stored once.
+- Each AudioClip also stays in memory as a decompressed clip (that's what *Decompress On Load* means), so a wave soundbank uses roughly twice the memory of its clips. Keep sample rates modest: 22.05 or 32 kHz is plenty for many instruments.
+
+### From code
+
+`WaveSoundBankAsset` is an ordinary ScriptableObject, so you can build one at runtime:
+
+```csharp BellBankFactory.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public static class BellBankFactory
+{
+    public static WaveSoundBankAsset Create(AudioClip low, AudioClip mid, AudioClip high, AudioClip kick)
+    {
+        var bank = ScriptableObject.CreateInstance<WaveSoundBankAsset>();
+
+        var bells = new WaveSoundBankAsset.Instrument { name = "Bells", bank = 0, program = 14 };
+        bells.zones.Add(new WaveSoundBankAsset.SampleZone { clip = low, rootKey = 48 });
+        bells.zones.Add(new WaveSoundBankAsset.SampleZone { clip = mid, rootKey = 60 });
+        bells.zones.Add(new WaveSoundBankAsset.SampleZone { clip = high, rootKey = 72 });
+        WaveSoundBankAsset.AutoAssignKeyRanges(bells); // 0–54, 55–66, 67–127
+        foreach (var zone in bells.zones)
+            zone.envelope = new WaveSoundBankAsset.Envelope { attack = 0.002f, decay = 3f, sustain = 0f, release = 1f };
+        bank.instruments.Add(bells);
+
+        bank.drumKit.Add(new WaveSoundBankAsset.DrumSound { key = 36, clip = kick });
+        bank.proceduralGmFallback = true; // everything else plays from Sonority GM
+        return bank;
+    }
+}
+```
+
+| Member | What it does |
+| --- | --- |
+| `GetOrBuildSoundFont()` | Returns the cached in-memory SoundFont, building it if needed (main thread). |
+| `BuildSoundFont(List<string> warnings = null)` | Builds a new SoundFont from the clips, appending problems to `warnings`. |
+| `InvalidateCache()` | Discards the cache; the next synth rebuilds from the clips. Call it after editing the asset from code. |
+| `LastBuildWarnings` | Warnings from the last cached build (unreadable clips, empty instruments, zones without clips). |
+| `AutoAssignKeyRanges(Instrument)` | Static: sets key ranges from root keys, as the Inspector button does. |
+| `TryReadClip(...)` | Static: reads an AudioClip's PCM data, or explains why Unity can't provide it. |
+
+### Exporting as a real `.sf2`
+
+Because the result is a standard SoundFont model, an Editor script can save it as an `.sf2` file, for example to share the instruments with a composer's DAW:
+
+```csharp Editor/ExportWaveSoundBank.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.SoundFont;
+using UnityEditor;
+
+public static class ExportWaveSoundBank
+{
+    [MenuItem("Assets/Export Wave Soundbank as .sf2")]
+    private static void Export()
+    {
+        if (!(Selection.activeObject is WaveSoundBankAsset bank)) return;
+        var path = AssetDatabase.GenerateUniqueAssetPath("Assets/" + bank.name + ".sf2");
+        SoundFontWriter.WriteFile(bank.BuildSoundFont(), path);
+        AssetDatabase.ImportAsset(path);
+    }
+}
+```
+
+## Good to know
+
+<AccordionGroup>
+  <Accordion title="What the soundbank doesn't expose" icon="info">
+    Wave soundbanks cover the common case: sample zones with a volume envelope. Per-zone filters, filter envelopes, LFOs and custom modulators aren't available here; build a SoundFont in an editor (or with `SoundFontBuilder` in code) when you need them. There's also no **Reverb Damping** field: wave soundbanks use the sampler's default of 0.45.
+  </Accordion>
+  <Accordion title="Warnings you might see" icon="triangle-alert">
+    | Warning | Fix |
+    | --- | --- |
+    | *cannot read AudioClip ... (the clip is streamed)* | Set the clip's Load Type to Decompress On Load. |
+    | *... (the clip is compressed in memory)* | Same: Decompress On Load. |
+    | *instrument '...' has a zone without a clip; skipped* | Assign a clip or remove the zone. |
+    | *instrument '...' has no playable zones* | Every zone was skipped; check the clips above. |
+  </Accordion>
+  <Accordion title="Controllers and effects" icon="sliders-horizontal">
+    Instruments respond like any SoundFont preset: velocity, volume (CC 7), expression (CC 11), pan (CC 10), sustain (CC 64), pitch bend, mod wheel vibrato, and reverb and chorus sends (CC 91 and CC 93). See [Controllers and expression](/synthesizers/soundfont/guide#controllers-and-expression).
+  </Accordion>
+</AccordionGroup>
+
+<Columns cols={2}>
+  <Card title="Sampler guide" icon="library" href="/synthesizers/soundfont/guide">
+    Preset selection, effects, polyphony and memory.
+  </Card>
+  <Card title="Wavetables and SoundFonts" icon="graduation-cap" href="/synthesizers/soundfont/wavetable-synthesis">
+    Zones, root keys and loops explained from first principles.
+  </Card>
+</Columns>

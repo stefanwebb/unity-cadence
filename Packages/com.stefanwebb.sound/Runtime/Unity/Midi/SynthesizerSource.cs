@@ -18,8 +18,14 @@ namespace StefanWebb.Sound
     /// </para>
     /// <para>
     /// <b>Spatialize:</b> when enabled, the AudioSource plays a constant 1.0 signal and the synth output
-    /// is multiplied by it, so the AudioSource's volume, 3D rolloff, spatial blend and panning apply. When disabled, the synth overwrites the signal (2D, the
-    /// AudioSource's volume and 3D settings are ignored, but mixer groups still apply).
+    /// is multiplied by it, so the AudioSource's 3D rolloff, spatial blend and panning apply. When disabled, the
+    /// synth overwrites the signal (2D: the AudioSource's 3D settings are ignored). In both modes the output gain is
+    /// <see cref="Volume"/> × the <see cref="Bus"/>'s effective volume × the AudioSource's <c>volume</c> (0 while it
+    /// is muted), smoothed per audio block, and mixer groups apply.
+    /// </para>
+    /// <para>
+    /// <b>Buses:</b> set <see cref="Bus"/> (or add a <see cref="SoundBusRouting"/>, not both) to follow a bus's
+    /// volume, mute, solo and ducking. The bus counts as active only while <see cref="IsProducingSound"/>.
     /// </para>
     /// <example>
     /// <code>
@@ -35,16 +41,20 @@ namespace StefanWebb.Sound
     [AddComponentMenu("Sonority/Synthesizer Source")]
     [RequireComponent(typeof(AudioSource))]
     [DisallowMultipleComponent]
-    public sealed class SynthesizerSource : MonoBehaviour
+    public sealed class SynthesizerSource : MonoBehaviour, ISynthAudioHost
     {
-        [Tooltip("The synthesizer to host. If empty, a simple sine synth is used.")]
+        [Tooltip("The synthesizer to host. If empty, the built-in General MIDI SoundFont synth (procedural Sonority GM bank) is used.")]
         [SerializeField] private SynthesizerAsset synthesizer;
 
-        [Tooltip("Multiply the synth by the AudioSource's signal so its volume, 3D attenuation and panning apply.")]
+        [Tooltip("Multiply the synth by the AudioSource's signal so its 3D attenuation and panning apply (its volume applies either way).")]
         [SerializeField] private bool spatialize;
 
         [Tooltip("Output gain applied to the synth.")]
         [SerializeField, Range(0f, 2f)] private float volume = 1f;
+
+        [Tooltip("Optional bus. Its effective volume (parents, mute, solo, ducking) is applied to the synth output, and the bus " +
+                 "counts as active while voices sound, so its ducking rules fire. Use this or a SoundBusRouting, not both.")]
+        [SerializeField] private SoundBus bus;
 
         [Tooltip("SysEx files sent to the synth whenever it is created (e.g. an MT-32 patch setup).")]
         [SerializeField] private SysExAsset[] startupSysEx = Array.Empty<SysExAsset>();
@@ -62,7 +72,10 @@ namespace StefanWebb.Sound
 
         // ---- Properties ------------------------------------------------------------------------
 
-        /// <summary>The synthesizer asset. Changing it recreates the synth (sounding notes stop).</summary>
+        /// <summary>
+        /// The synthesizer asset. Changing it recreates the synth (sounding notes stop). Null = the built-in General MIDI
+        /// SoundFont synth (see <see cref="MidiPlayer.Synthesizer"/>).
+        /// </summary>
         public SynthesizerAsset Synthesizer
         {
             get => synthesizer;
@@ -74,18 +87,47 @@ namespace StefanWebb.Sound
             }
         }
 
-        /// <summary>Output gain (0–2).</summary>
+        /// <summary>
+        /// Output gain (0–2). The gain applied on the audio thread is this × the <see cref="Bus"/>'s effective
+        /// volume × the AudioSource's volume, smoothed per audio block.
+        /// </summary>
         public float Volume
         {
             get => volume;
             set
             {
                 volume = Mathf.Clamp(value, 0f, 2f);
-                _gain = volume;
+                UpdateOutputGain();
             }
         }
 
-        /// <summary>Whether the AudioSource's volume and 3D settings apply (see class docs).</summary>
+        /// <summary>
+        /// Optional bus (null = none). Its effective volume (parents, mute, solo and ducking) is applied to the output
+        /// as a smoothed gain, and while <see cref="IsProducingSound"/> the bus is marked active so its ducking rules
+        /// fire. Use this <i>or</i> a <see cref="SoundBusRouting"/>, not both (the bus volume would apply twice).
+        /// </summary>
+        public SoundBus Bus
+        {
+            get => bus;
+            set
+            {
+                bus = value;
+                UpdateOutputGain();
+            }
+        }
+
+        /// <summary>
+        /// True while synth voices are active (release tails included), a sequence plays on <see cref="Engine"/>, or
+        /// the output is audible. This, not <see cref="AudioSource.isPlaying"/> (the carrier clip always plays),
+        /// decides whether the bus counts as active.
+        /// </summary>
+        public bool IsProducingSound => _output?.IsProducingSound ?? false;
+
+        AudioSource ISynthAudioHost.HostSource => _source != null ? _source : (_source = GetComponent<AudioSource>());
+
+        /// <summary>
+        /// Whether the AudioSource's 3D settings apply (see class docs). Its <c>volume</c> applies in both modes.
+        /// </summary>
         public bool Spatialize
         {
             get => spatialize;
@@ -93,6 +135,7 @@ namespace StefanWebb.Sound
             {
                 spatialize = value;
                 _spatialize = value;
+                UpdateOutputGain();
             }
         }
 
@@ -158,8 +201,8 @@ namespace StefanWebb.Sound
 
         private void OnEnable()
         {
-            _gain = volume;
             _spatialize = spatialize;
+            UpdateOutputGain();
             AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             Rebuild();
         }
@@ -173,8 +216,17 @@ namespace StefanWebb.Sound
         private void OnValidate()
         {
             volume = Mathf.Clamp(volume, 0f, 2f);
-            _gain = volume;
             _spatialize = spatialize;
+            if (Application.isPlaying) UpdateOutputGain();
+            else _gain = volume;
+        }
+
+        private void Update() => UpdateOutputGain();
+
+        private void UpdateOutputGain()
+        {
+            if (_source == null) _source = GetComponent<AudioSource>();
+            _gain = SynthAudioOutput.ComputeHostGain(_output, volume, bus, _source, spatialize);
         }
 
         private void OnAudioConfigurationChanged(bool deviceWasChanged)

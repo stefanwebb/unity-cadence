@@ -51,7 +51,7 @@ namespace StefanWebb.Sound
         [Range(0f, 2f)] public float masterVolume = 1f;
 
         [Header("Instruments")]
-        [Tooltip("Melodic instruments. Empty = the built-in Sonority Chip set.")]
+        [Tooltip("Melodic instruments. Empty = the built-in Sonority Chip instruments (the program map and drum kit below still apply).")]
         public List<ChipInstrument> instruments = ChipBuiltInBank.CreateInstruments();
 
         [Tooltip("For each GM program 0-127, the index of the instrument to play.")]
@@ -70,17 +70,22 @@ namespace StefanWebb.Sound
         }
 
         /// <summary>
-        /// A deep copy of the instruments, program map and drum kit as a <see cref="ChipInstrumentSet"/>
-        /// (the built-in set if the instrument list is empty), so later Inspector edits do not touch a running synth.
+        /// A deep copy of the instruments, program map and drum kit as a <see cref="ChipInstrumentSet"/>, so later
+        /// Inspector edits do not touch a running synth. If the instrument list is empty the built-in melodic
+        /// instruments are used, but this asset's program map (indices into the built-in instruments then) and drum
+        /// kit are kept (each falls back to the built-in one only if missing: a null kit, or with no instruments a null or
+        /// wrong-length map).
         /// </summary>
         public ChipInstrumentSet BuildInstrumentSet()
         {
-            if (instruments == null || instruments.Count == 0) return ChipBuiltInBank.Create();
+            var useBuiltIn = instruments == null || instruments.Count == 0;
             var set = new ChipInstrumentSet
             {
                 Name = name,
-                Instruments = instruments,
-                ProgramMap = programMap,
+                Instruments = useBuiltIn ? ChipBuiltInBank.CreateInstruments() : instruments,
+                ProgramMap = useBuiltIn && (programMap == null || programMap.Length != ChipInstrumentSet.ProgramCount)
+                    ? ChipBuiltInBank.CreateGmProgramMap()
+                    : programMap,
                 DrumKit = drumKit ?? ChipBuiltInBank.CreateDrumKit(),
             }.Clone();
             set.Sanitize();

@@ -1,18 +1,290 @@
 ---
 title: "MidiPlayer component"
 sidebarTitle: "MidiPlayer"
-description: "Drop-in component to play a MIDI asset through any synthesizer, with play-on-awake, looping, fades and events."
+description: "Drop-in component to play a MIDI asset through any synthesizer, with play-on-awake, looping, per-channel fades, seamless song changes and events for markers, beats, lyrics and the end of the song."
 icon: "circle-play"
 ---
 
-`MidiPlayer` is the easiest way to hear a MIDI file: add it to a GameObject, assign a MIDI asset and a synthesizer asset, press Play.
+`MidiPlayer` is the easiest way to hear a MIDI file: add it to a GameObject, assign a MIDI asset and a synthesizer asset, press Play. Underneath, it hosts a [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine) on Unity's audio thread, so playback is sample-accurate, and it turns the song's markers, beats and lyrics into ordinary C# events and UnityEvents on the main thread.
 
-## On this page
+## Set up a player
 
-- Inspector walkthrough
-- Play, pause, stop, seek and fade from code
-- Looping and loop-point overrides
-- Choosing and swapping synthesizers
-- Events: song ended, looped, marker reached
+<Steps>
+  <Step title="Import a song">
+    Drag a `.mid`, `.midi`, `.kar` or `.rmi` file into your project. It imports as a MIDI asset with an audio-clip icon; select it to see its tracks and preview it. See [Importing .mid files](/midi/importer).
+  </Step>
+  <Step title="Create a synthesizer asset">
+    **Assets > Create > Sonority > Synthesizers**, then pick one, for example **OPL FM (AdLib)** for an early-90s sound card or **Chiptune PSG** for an 8-bit console. Both play General MIDI files out of the box with built-in instrument sets. **Sine (Test)** is a dependency-free test tone.
+    {/* TODO(phase2): mention the SoundFont GM synthesizer asset once it is merged */}
+  </Step>
+  <Step title="Add the component">
+    Select a GameObject and choose **Add Component > Sonority > MIDI Player**. Unity adds an `AudioSource` too: the player needs one to reach the speakers.
+  </Step>
+  <Step title="Assign and play">
+    Drag the MIDI asset into **Song** and the synthesizer asset into **Synthesizer**. Enter Play mode. With **Play On Awake** ticked (the default) the song starts immediately and the Inspector turns into a transport with a position bar and a 16-channel mixer.
+  </Step>
+</Steps>
 
-{/* TODO(phase2) */}
+<Note>
+  Leave **Synthesizer** empty and the player falls back to a simple sine synth so you still hear something. If a synthesizer asset fails to create its synth, the player logs why and uses the sine synth too.
+</Note>
+
+## Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Song** | `MidiFileAsset` | none | The song to play. A summary line underneath shows its length, bar count, starting tempo, note count and whether it has loop points. |
+| **Play On Awake** | `bool` | on | Start playing whenever the component is enabled. |
+| **Loop** | `bool` | on | Loop the song, using its `loopStart`/`loopEnd` markers or CC 111 when present, otherwise the whole song. See [Loop points](/midi/sequencer#loop-points). |
+| **Loop Count** | `int` (≥ −1) | −1 | How many times to jump back before playing on to the end. −1 loops forever. |
+| **Synthesizer** | `SynthesizerAsset` | none (sine) | The default synthesizer for all channels. |
+| **Channel Overrides** | list of `ChannelSynthOverride` | empty | Send ranges of channels to other synthesizers, for example channel 10 to a chip synth. See [Channel routing](/midi/channel-routing). |
+| **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synthesizers every time they're created, before the song starts (for example a setup dump an MT-32-style synth expects). |
+| **Tempo Scale** | `float` 0.25–4 | 1 | Playback speed multiplier. |
+| **Transpose** | `int` −24–24 | 0 | Transposition in semitones. The drum channel (10) is never transposed. |
+| **Volume** | `float` 0–2 | 1 | Output gain applied after the synthesizer. |
+| **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's volume, 3D rolloff, spatial blend and panning apply. Off, the output is 2D and ignores those settings. Mixer groups apply either way. See [SynthesizerSource: Spatialize](/midi/synthesizer-source#2d-or-3d-the-spatialize-switch). |
+| **Beat Events** | `bool` | on | Raise beat and bar events. Turn off if nothing listens, to keep the event queue quiet. |
+| **Events** (foldout) | UnityEvents | | **On Marker** (`string`), **On Cue Point** (`string`), **On Lyric** (`string`), **On Beat** (`int` bar, `int` beat), **On Bar** (`int` bar), **On Looped**, **On Finished**. Bars and beats are zero-based. |
+
+<Tabs>
+  <Tab title="Edit mode">
+    Below the fields, a **Preview** row renders the song offline with the player's synthesizer and plays it in the Editor, with a progress bar and a Stop button. It's the same preview as the [MIDI asset Inspector](/midi/importer#previewing-a-song), but it uses the synthesizer assigned to this player.
+  </Tab>
+  <Tab title="Play mode">
+    The Inspector becomes a live control surface:
+
+    - **▶ Play / ❚❚ Pause**, **■ Stop** and **Panic** (cuts every note and tail).
+    - A position slider you can drag to seek (controllers are chased).
+    - A status line such as `Playing   bar 5.3.120   0:12.3 / 2:01.0`, and below it the current BPM (including tempo scale), time signature, loops completed, active voices and output peak.
+    - A **Channels** foldout: one strip per channel used by the song with an activity light, **M**ute and **S**olo toggles, a 0–1 volume slider and the current program name (the number of sounding notes in brackets). Tick **Show unused channels** to see all 16.
+  </Tab>
+</Tabs>
+
+### What the player does to its AudioSource
+
+The synthesizer renders inside `OnAudioFilterRead`, which Unity only calls while the AudioSource is playing. So when the player is enabled it takes the AudioSource over: it turns off the source's own **Play On Awake**, turns on **Loop**, assigns a generated, silent-to-you "Sonority Synth Carrier" clip (constant 1.0, which is what makes **Spatialize** work) and starts it. Don't assign your own clip to that AudioSource. Everything else on it is yours: **Output** (the AudioMixer group), priority, and, with **Spatialize** on, volume, spatial blend and 3D settings.
+
+## Playing from code
+
+Everything on `MidiPlayer` is main-thread API. Each call is forwarded to the engine and applied at the start of the next audio block; getters report the state as of the last block.
+
+```csharp Jukebox.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+[RequireComponent(typeof(MidiPlayer))]
+public class Jukebox : MonoBehaviour
+{
+    [SerializeField] private MidiFileAsset[] songs;
+    [SerializeField] private SynthesizerAsset[] synths;
+    private MidiPlayer _player;
+    private int _index;
+
+    private void Awake()
+    {
+        _player = GetComponent<MidiPlayer>();
+        _player.PlayOnAwake = false;
+    }
+
+    private void OnEnable()
+    {
+        _player.Finished += Next;
+        _player.LyricReached += ShowLyric;
+        _player.BeatReached += OnBeat;
+    }
+
+    private void OnDisable()
+    {
+        _player.Finished -= Next;
+        _player.LyricReached -= ShowLyric;
+        _player.BeatReached -= OnBeat;
+    }
+
+    public void PlayFirst()
+    {
+        _player.Loop = false;           // let Finished fire at the end of each song
+        _player.Play(songs[0]);
+    }
+
+    public void Next()
+    {
+        _index = (_index + 1) % songs.Length;
+        _player.Play(songs[_index]);    // loads and plays from the start
+    }
+
+    public void TogglePause() => _player.TogglePause();
+    public void Stop() => _player.Stop(immediate: true);       // cut release tails too
+    public void Restart() => _player.Seek(0);
+    public void SkipToBar(int oneBasedBar) => _player.SeekBar(oneBasedBar - 1);
+    public void Faster() => _player.TempoScale *= 1.1f;
+    public void UpATone() => _player.Transpose += 2;
+
+    public void SwapSynth(int i) => _player.Synthesizer = synths[i]; // recreates the synths, keeps the position
+
+    private void ShowLyric(string syllable) => Debug.Log(syllable);
+    private void OnBeat(int bar, int beat)
+    {
+        if (beat == 0) Debug.Log($"Bar {bar + 1}"); // bars and beats are zero-based
+    }
+}
+```
+
+### Transport
+
+| Member | Does |
+| --- | --- |
+| `Play()` | Plays or resumes the current song (`Song`, or whatever a `Play` overload loaded). Called while the player is disabled, it plays as soon as the player is enabled. |
+| `Play(MidiFileAsset)` · `Play(MidiFile)` · `Play(MidiSequence)` | Loads and plays from the start. The `MidiFile` overload compiles a sequence each call; cache a `MidiSequence` if you replay it often. |
+| `Pause()` · `Resume()` · `TogglePause()` | Pause releases sounding notes; resume carries on from the same position. |
+| `Stop(bool immediate = false)` | Stops and rewinds. `immediate` also cuts release tails. |
+| `Seek(double seconds)` · `SeekTicks(long)` · `SeekBar(int bar, int beat = 0)` | Seek with controller chase. Bars and beats are zero-based. |
+| `JumpToMarker(string)` | Jumps to the first marker or cue point with that name (case-insensitive). |
+| `QueueSong(MidiFileAsset or MidiSequence, TransitionTiming, long startTick = 0, string markerName = null)` | Switches songs seamlessly at the next beat, bar, marker or song end. Returns the transition id, or −1. |
+
+### State
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `State`, `IsPlaying`, `IsPaused` | `SequencerState`, `bool` | Transport state as of the last audio block. |
+| `PositionSeconds`, `PositionTicks` | `double`, `long` | Position (song seconds at the song's own tempo). |
+| `MusicalPosition` | `MusicalPosition` | Zero-based bar, beat and tick. `ToString()` prints one-based `"5.3.120"`. |
+| `DurationSeconds`, `LengthTicks`, `BarCount` | | Size of the current song. |
+| `LoopsCompleted` | `int` | Loops since the song started. |
+| `Song`, `CurrentSequence` | `MidiFileAsset`, `MidiSequence` | The asset, and the sequence actually loaded (which changes when a queued song takes over). Setting `Song` while playing switches to the new song from its start. |
+| `Loop`, `LoopCount`, `TempoScale`, `Transpose`, `Volume`, `Spatialize`, `PlayOnAwake` | | The Inspector settings, live. |
+
+### Seamless song changes
+
+```csharp
+player.QueueSong(bossTheme, TransitionTiming.NextBar);                     // next bar line
+player.QueueSong(victory, TransitionTiming.SongEnd);                       // when this song ends
+player.QueueSong(townTheme, TransitionTiming.NextMarker, markerName: "exit"); // at the next "exit" marker
+```
+
+The synthesizers keep running across the change, so release tails and reverb overlap naturally. If nothing is loaded yet, the song simply starts. Details are in [Seamless song changes](/midi/sequencer#seamless-song-changes).
+
+## Events
+
+Song events are queued on the audio thread and raised in the player's `Update`, so handlers run on the main thread and may touch anything. Each one exists as a C# event (subscribe in code) and, for most, a UnityEvent (wire up in the Inspector).
+
+| C# event | UnityEvent | Raised when |
+| --- | --- | --- |
+| `MarkerReached(string)` | `OnMarker` | A Marker meta event is reached. |
+| `CuePointReached(string)` | `OnCuePoint` | A Cue Point meta event is reached. |
+| `LyricReached(string)` | `OnLyric` | A Lyric meta event is reached (karaoke `.kar` files are full of them). |
+| `TextReached(string)` | | A Text meta event is reached. |
+| `BeatReached(int bar, int beat)` | `OnBeat` | A beat starts. Requires **Beat Events**. |
+| `BarReached(int bar)` | `OnBar` | A bar starts, just before its first beat. Requires **Beat Events**. |
+| `Looped` | `OnLooped` | The song looped. |
+| `Finished` | `OnFinished` | A non-looping song reached its end. |
+| `Started` | | Playback started from stopped or finished. |
+| `SequencerEventRaised(SequencerEvent)` | | Every event, raw, including jumps, song changes, tempo and time-signature changes. |
+
+<Info>
+  Events arrive in the first `Update` after the audio block that produced them: up to one frame plus one audio buffer after the music got there, and the listener hears it a buffer or so later still. That's ideal for UI, lyrics, gameplay cues and logic. For sample-tight musical reactions (jumping on a marker), use a [listener callback](/midi/sequencer#listener-callbacks); for visuals locked to the beat, see the [beat clock](/adaptive-music/beat-clock). With Zero-Alloc Events installed, the same events can be published on the event bus: see [Music events](/events/music-events).
+</Info>
+
+## Channels
+
+Channels are **zero-based** in code (0–15, drums on 9) and one-based in the Inspector.
+
+```csharp StemMixer.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+public class StemMixer : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+
+    public void Calm()
+    {
+        player.FadeChannel(9, 0f, 1.5);          // drums (channel 10) out
+        player.FadeChannel(2, 0f, 1.5);          // channel 3 out
+        player.SetChannelVolume(0, 1f);          // melody at full
+    }
+
+    public void Tense()
+    {
+        player.FadeChannelBeats(9, 1f, 4);       // drums back in over one 4/4 bar
+        player.FadeChannels((1 << 2) | (1 << 3), 1f, 2.0);
+    }
+
+    public void SoloBass(bool on) => player.SetChannelSolo(1, on);
+    public void Sting() => player.Send(MidiMessage.NoteOn(15, 84, 120)); // live note on channel 16
+}
+```
+
+| Member | Does |
+| --- | --- |
+| `SetChannelVolume(channel, gain)` | Sets the channel's multiplier, 0–1, on top of the song's own CC 7. |
+| `FadeChannel(channel, target, seconds)` · `FadeChannelBeats(channel, target, beats)` · `FadeChannels(mask, target, seconds)` | Linear fades of the multiplier. `FadeChannels` takes a bit mask (bit 0 = channel 0). |
+| `GetChannelVolume(channel)` | Current multiplier, mid-fade values included. |
+| `SetChannelMute` · `IsChannelMuted` · `SetChannelSolo` · `IsChannelSoloed` | Mute and solo. Muted channels keep playing silently, so unmuting is seamless. |
+| `GetChannelProgram(channel)` | Last program played on the channel. |
+| `GetActivity(MidiActivitySnapshot)` · `Activity` | Per-channel notes, levels and programs for visualizers, without allocating. |
+| `Send(MidiMessage)` · `SendSysEx(byte[])` · `AllNotesOff()` | Live MIDI mixed with the song (block-accurate). |
+
+Mute, solo and volume survive engine rebuilds. The math behind channel volume is in [The sequencer](/midi/sequencer#channel-mute-solo-volume-and-fades).
+
+<Accordion title="Recipe: fade the whole song out, then stop" icon="volume-x">
+  ```csharp
+  IEnumerator FadeOutAndStop(MidiPlayer player, float seconds)
+  {
+      player.FadeChannels(0xFFFF, 0f, seconds);   // all 16 channels
+      yield return new WaitForSeconds(seconds);
+      player.Stop();
+      for (int c = 0; c < 16; c++) player.SetChannelVolume(c, 1f); // ready for the next song
+  }
+  ```
+
+  To fade the music bus instead (including other sources), route the player's AudioSource to a mixer group and fade that; see [Buses and ducking](/sound-effects/buses-and-ducking).
+</Accordion>
+
+## Synthesizers, rebuilds and the engine
+
+The player creates its synthesizers and engine when it's **enabled** and destroys them when it's **disabled**, so disabling a player forgets its position. It rebuilds them, keeping the position and play state, when:
+
+- you assign `Synthesizer`;
+- the audio configuration changes (`AudioSettings.OnAudioConfigurationChanged`: output device or sample rate), because synths are initialized at the output sample rate;
+- you call `Rebuild()`, which you should do after editing `ChannelOverrides` or a synthesizer asset's settings at runtime (synths copy their asset's settings when they're created).
+
+A rebuild re-applies loop, tempo, transposition, channel mute, solo and volume and the startup SysEx, then seeks back to where it was. Scheduled jumps, queued songs and sequencer listeners belong to the old engine and are lost, which is why `EngineCreated` exists.
+
+### Going further with the engine
+
+`player.Engine` (null while disabled) is the thread-safe [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine). Use it for anything the component doesn't wrap: jumps scheduled at ticks, loop regions, `SetUseSongLoopPoints`, listeners and more.
+
+```csharp AttachListener.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+public class AttachListener : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+    private readonly VerseChorusListener _listener = new VerseChorusListener(); // from the sequencer page
+
+    private void OnEnable()
+    {
+        player.EngineCreated += Attach;      // the engine is recreated on synth or audio-device changes
+        if (player.Engine != null) Attach(player.Engine);
+    }
+
+    private void OnDisable() => player.EngineCreated -= Attach;
+
+    private void Attach(MidiPlaybackEngine engine) => engine.Sequencer.Listener = _listener;
+
+    public void ScheduleChorus()
+    {
+        // Anything MidiPlayer doesn't wrap is on the thread-safe engine:
+        player.Engine?.ScheduleJump(TransitionTiming.NextBar, toTick: player.CurrentSequence.FindMarker("chorus"));
+    }
+}
+```
+
+<Callout icon="lightbulb">
+  Many players can run at once, each with its own synths. A `MidiPlayer` and a [`SynthesizerSource`](/midi/synthesizer-source) are the same machinery: a player adds a song, events and a channel strip; a synthesizer source is tuned for live notes from scripts.
+</Callout>

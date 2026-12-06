@@ -11,10 +11,17 @@ namespace StefanWebb.Sound
     /// the listener and this object (a few times per second); the fraction of blocked rays becomes an
     /// occlusion amount that is smoothed and applied as a volume reduction and a low-pass filter.
     /// <para>
-    /// Applies to: an AudioSource on this GameObject (adds an AudioLowPassFilter; cooperates with
-    /// <see cref="SoundBusRouting"/>), sounds started by <see cref="SoundEmitter"/>s on this GameObject, and any
-    /// handles passed to <see cref="Track"/>. Exclude the listener's/character's colliders with the layer mask
-    /// or keep them as triggers.
+    /// Applies to: an AudioSource on this GameObject (adds an AudioLowPassFilter), sounds started by
+    /// <see cref="SoundEmitter"/>s on this GameObject, and any handles passed to <see cref="Track"/>. Exclude the
+    /// listener's/character's colliders with the layer mask or keep them as triggers.
+    /// </para>
+    /// <para>
+    /// <b>The local AudioSource's volume:</b> with a <see cref="SoundBusRouting"/> on the GameObject, the routing
+    /// owns the volume and multiplies in <see cref="CurrentGain"/>; this component then only drives the low-pass
+    /// filter. Otherwise the volume is set to <see cref="SourceBaseVolume"/> × <see cref="CurrentGain"/>. The base
+    /// volume is captured when the component is enabled, and if other code changes the AudioSource's volume while
+    /// occlusion is applied, the new value is taken as the new base (so it is not overwritten); or set
+    /// <see cref="SourceBaseVolume"/> directly. The base volume is restored when the component is disabled.
     /// </para>
     /// </summary>
     [AddComponentMenu("Sonority/Audio Occlusion")]
@@ -58,6 +65,7 @@ namespace StefanWebb.Sound
         private AudioLowPassFilter _lowPass;
         private SoundBusRouting _routing;
         private float _sourceBaseVolume = 1f;
+        private float _lastWrittenVolume = -1f;
         private float _target, _current, _timer;
 
         /// <summary>Smoothed occlusion 0 (clear) .. 1 (fully blocked).</summary>
@@ -68,6 +76,16 @@ namespace StefanWebb.Sound
 
         /// <summary>Current low-pass cutoff (Hz).</summary>
         public float CurrentCutoff => OpenCutoff * Mathf.Pow(occludedCutoff / OpenCutoff, _current);
+
+        /// <summary>
+        /// The local AudioSource's un-occluded volume (used when no <see cref="SoundBusRouting"/> controls it):
+        /// the volume applied is this × <see cref="CurrentGain"/>.
+        /// </summary>
+        public float SourceBaseVolume
+        {
+            get => _sourceBaseVolume;
+            set => _sourceBaseVolume = Mathf.Max(0f, value);
+        }
 
         /// <summary>Also apply occlusion to <paramref name="handle"/> while it plays.</summary>
         public void Track(SoundHandle handle) { if (handle.Id != 0) _tracked.Add(handle); }
@@ -83,6 +101,7 @@ namespace StefanWebb.Sound
             if (_source != null)
             {
                 _sourceBaseVolume = _source.volume;
+                _lastWrittenVolume = -1f;
                 _lowPass = GetComponent<AudioLowPassFilter>();
                 if (_lowPass == null) _lowPass = gameObject.AddComponent<AudioLowPassFilter>();
                 _lowPass.cutoffFrequency = OpenCutoff;
@@ -94,6 +113,7 @@ namespace StefanWebb.Sound
         {
             _current = _target = 0f;
             Apply();
+            _lastWrittenVolume = -1f;
         }
 
         private void Update()
@@ -157,7 +177,14 @@ namespace StefanWebb.Sound
 
             if (_source != null)
             {
-                if (_routing == null || !_routing.isActiveAndEnabled) _source.volume = _sourceBaseVolume * gain;
+                if (_routing == null || !_routing.isActiveAndEnabled)
+                {
+                    // Someone else changed the volume since our last write: adopt it as the new base instead of overwriting it.
+                    if (_lastWrittenVolume >= 0f && !Mathf.Approximately(_source.volume, _lastWrittenVolume)) _sourceBaseVolume = _source.volume;
+                    _lastWrittenVolume = _sourceBaseVolume * gain;
+                    _source.volume = _lastWrittenVolume;
+                }
+                else _lastWrittenVolume = -1f;
                 if (_lowPass != null)
                 {
                     var on = cutoff < 21900f;

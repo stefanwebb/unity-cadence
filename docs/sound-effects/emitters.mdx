@@ -7,11 +7,111 @@ icon: "speaker"
 
 A sound emitter is a component that plays a sound event from its GameObject. It is the no-code way to make a torch crackle, a door creak or a machine hum.
 
-## On this page
+Add it with **Component > Sonority > Sound Emitter** (or **Add Component** and search "Sound Emitter"), assign a sound event, and tick the triggers you want.
 
-- Play triggers: start, enable, disable, destroy, collision, trigger
-- Looping emitters and automatic stop when disabled
-- Calling emitters from animation events and UnityEvents
-- Following the GameObject versus playing at its position
+## Inspector
 
-{/* TODO(phase2) */}
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Sound Event** | `SoundEvent` | none | The sound to play. |
+| **Triggers** | `SoundEmitterTrigger` flags | `Nothing` | When to play automatically. Pick any combination; see below. |
+| **Follow** | `bool` | on | Attach the sound to this transform while it plays (3D events). Off plays it at the position where it started. |
+| **Play As UI** | `bool` | off | Play as a UI sound: 2D, on the UI bus, ignoring listener pause. |
+| **Volume** | 0 to 2 | `1` | Volume multiplier on top of the event's randomized volume. |
+| **Pitch** | 0.1 to 3 | `1` | Pitch multiplier on top of the event's randomized pitch. |
+| **Stop On Disable** | `bool` | off | Stop sounds started by this emitter when the component or GameObject is disabled or destroyed. |
+| **Stop Fade Out** | seconds | `-1` | Fade used by `Stop()` and Stop On Disable. Negative = the event's Fade Out. |
+| **Layers** | `LayerMask` | Everything | *Collisions & triggers:* only react to colliders on these layers. |
+| **Required Tag** | `string` | empty | *Collisions & triggers:* only react to colliders with this tag. Empty = any. |
+| **Min Impact Speed** | m/s | `0.5` | *Collisions:* ignore impacts slower than this relative speed. |
+| **Impact Speed Range** | `Vector2` | `0`, `0` | *Collisions:* scale volume with impact speed. x = speed at silence, y = speed at full volume. `(0, 0)` = off (always full volume). |
+
+## Triggers
+
+| Trigger | Fires in | Plays |
+| --- | --- | --- |
+| `Enable` | `OnEnable` | Following (if Follow is on) |
+| `Start` | `Start` | Following (if Follow is on) |
+| `Disable` | `OnDisable` | A one-shot at the current position, not following |
+| `Destroy` | `OnDestroy` | A one-shot at the current position, not following |
+| `CollisionEnter` | `OnCollisionEnter` | At the first contact point, volume scaled by impact speed |
+| `TriggerEnter` / `TriggerExit` | `OnTriggerEnter` / `OnTriggerExit` | Following (if Follow is on) |
+| `CollisionEnter2D` | `OnCollisionEnter2D` | At the first contact point, volume scaled by impact speed |
+| `TriggerEnter2D` / `TriggerExit2D` | `OnTriggerEnter2D` / `OnTriggerExit2D` | Following (if Follow is on) |
+
+<Note>
+  `Disable` and `Destroy` don't fire while a scene is unloading or the application is quitting, so leaving a level doesn't produce a burst of "destroyed" sounds. Collision and trigger triggers follow Unity's usual rules: at least one of the two objects needs a Rigidbody (or Rigidbody2D), and the emitter must be on the GameObject that receives the physics message.
+</Note>
+
+## Recipes
+
+<AccordionGroup>
+  <Accordion title="A looping hum that starts and stops with the object" icon="repeat" defaultOpen>
+    1. On the sound event: tick **Loop**, set **Max Instances** to 1 and give it a **Fade In** and **Fade Out** of about 0.3 s.
+    2. On the emitter: **Triggers** = `Enable`, **Follow** on, **Stop On Disable** on.
+
+    The hum starts when the GameObject is enabled, follows it, and fades out when it's disabled or destroyed.
+  </Accordion>
+  <Accordion title="A door that creaks when the player walks through" icon="door-open">
+    Put the emitter on the trigger collider of the doorway. **Triggers** = `TriggerEnter`, **Required Tag** = `Player`.
+  </Accordion>
+  <Accordion title="A crate that thuds when it lands" icon="box">
+    **Triggers** = `CollisionEnter`, **Min Impact Speed** = 1, **Impact Speed Range** = (1, 8). Light bumps are quiet, hard landings are loud, and touches below 1 m/s are ignored. Give the sound event a short **Cooldown** (0.05 s) and **Max Instances** (2 or 3) so a crate sliding along the floor doesn't machine-gun. For per-material sounds and pitch scaling, see the [collision sounds](/cookbook/collision-sounds) recipe.
+  </Accordion>
+  <Accordion title="A pickup that chimes when collected" icon="gem">
+    **Triggers** = `Disable` on the pickup. When gameplay code deactivates it, the chime plays where it was, even though the GameObject is gone.
+  </Accordion>
+</AccordionGroup>
+
+## Calling emitters from UnityEvents and animation events
+
+Every emitter exposes public methods, so anything that can call a method can play it:
+
+| Method | Description |
+| --- | --- |
+| `Play()` | Plays the sound event (following or not, per **Follow**). |
+| `PlayEvent(SoundEvent other)` | Plays a different event from this emitter, with its settings. |
+| `PlayAt(Vector3 position)` | Plays at an explicit position, not following, and returns the handle. |
+| `Stop()` | Stops every sound this emitter started, with **Stop Fade Out**. |
+
+- **UI buttons and other UnityEvents:** add an entry to the event (for example a Button's **On Click ()**), drag in the emitter and pick **SoundEmitter > Play ()**, or **PlayEvent (SoundEvent)** to choose the sound right in the event. Combine with **Play As UI** for menu sounds.
+- **Animation events:** add an Animation Event to a clip and set its **Function** to `Play`. The emitter must be on the same GameObject as the Animator. Unity delivers an animation event to *every* component on that GameObject with a matching method, so all emitters there play at once: keep one animation-driven emitter per GameObject, and put emitters for other sounds on child objects that you call from UnityEvents or code.
+
+<Callout icon="lightbulb">
+  Footsteps have a dedicated component that picks the sound from the surface under the character: see [Footsteps](/sound-effects/footsteps).
+</Callout>
+
+## Following versus playing at a position
+
+- **Follow on:** the voice's position is copied from the emitter's transform every frame. Use it for anything that moves while it sounds: engines, a buzzing insect, a looping hum.
+- **Follow off:** the sound starts at the emitter's position and stays there. Use it for one-shots that shouldn't drag along: a gunshot echo, a door slam.
+
+If a followed GameObject is destroyed, its sound stays at the last position and finishes, unless **Stop On Disable** stops it first.
+
+## From code
+
+The component's settings are also scriptable:
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class Generator : MonoBehaviour
+{
+    [SerializeField] SoundEmitter hum;
+    [SerializeField] SoundEvent overloadedHum;
+
+    public void SetLoad(float load)
+    {
+        hum.Pitch = 0.9f + load * 0.3f;   // applies to the next play
+        if (load > 0.9f && hum.SoundEvent != overloadedHum)
+        {
+            hum.Stop();
+            hum.SoundEvent = overloadedHum;
+            hum.Play();
+        }
+    }
+}
+```
+
+`Volume` and `Pitch` apply to sounds played *after* you change them. To change a sound that's already playing, use the handle: `hum.LastHandle.SetPitch(…)`. `Handles` lists every sound this emitter started that may still be playing; [AudioOcclusion](/sound-effects/occlusion) on the same GameObject uses it to muffle them.

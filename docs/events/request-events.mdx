@@ -1,17 +1,380 @@
 ---
 title: "Request events"
-description: "Play, stop and control sounds and music by raising events on the Zero-Alloc Events bus, with no direct references to the sound system."
+description: "Play, stop and control sounds, buses and MIDI music by raising events on the Zero-Alloc Events bus, with no direct references to the sound system."
 icon: "send"
 ---
 
-Request events let any system ask for audio without knowing the audio system exists. Raise a `PlaySoundRequest` from gameplay code and Sonority's listener plays it; raise a music request to change the score.
+Request events let any system ask for audio without knowing the audio system exists. Raise a `PlaySoundRequest` from gameplay code and Sonority plays it; raise a `SetBusVolumeRequest` from your options menu, a `DuckBusRequest` from a cutscene, or a `PlayMidiRequest` to change the song.
 
-## On this page
+```csharp Barrel.cs
+using StefanWebb.Events;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
 
-- `PlaySoundRequest` and its fields
-- Stop, pause and bus volume requests
-- Music requests: play, stop, transition, set layer and parameter
-- MIDI requests: play a song, change tempo, mute channels
-- Installing the request listener in a scene
+public sealed class Barrel : MonoBehaviour
+{
+    [SerializeField] private SoundEvent explosion;
 
-{/* TODO(phase2) */}
+    public void Explode()
+    {
+        EventBus.Raise(PlaySoundRequest.At(explosion, transform.position));
+        Destroy(gameObject);
+    }
+}
+```
+
+That's the whole integration from the caller's side. There's no listener to add to the scene, no singleton to find, and nothing to set up.
+
+## Who handles requests
+
+```mermaid
+flowchart LR
+  G["Gameplay, UI, cutscenes…"] -- "EventBus.Raise(request)" --> B(("EventBus"))
+  B --> L["SoundEventBusListener<br/><small>static · installed before the first scene loads</small>"]
+  B --> R["MidiPlayerEventBridge<br/><small>one per MIDI player · matches PlayerId</small>"]
+  L --> SM["SoundManager<br/><small>voices · events</small>"]
+  L --> SB["SoundBus<br/><small>volume · mute · duck</small>"]
+  R --> MP["MidiPlayer"]
+```
+
+| Requests | Handled by | Setup |
+| --- | --- | --- |
+| `PlaySoundRequest`, `StopSoundRequest`, `SetBusVolumeRequest`, `MuteBusRequest`, `DuckBusRequest` | `SoundEventBusListener` | **None.** It installs itself when Play mode starts (`RuntimeInitializeOnLoadMethod`, before the first scene loads). |
+| `PlayMidiRequest`, `StopMidiRequest`, `PauseMidiRequest`, `FadeMidiChannelRequest`, `MuteMidiChannelRequest`, `JumpMidiRequest` | Every `MidiPlayerEventBridge` whose **Player Id** matches | Add **Component > Sonority > Events > MIDI Player Event Bridge** to each `MidiPlayer` you want to control. |
+
+The listener plays sounds through `SoundManager.Instance`, which finds the Sound Manager in your scene or creates a default one on first use, exactly as a direct `soundEvent.Play()` call would. Handling a request doesn't allocate.
+
+<Note>
+  Requests are handled **synchronously** inside `EventBus.Raise` on the main thread, unless you raise one from inside another event handler: then the bus queues it and delivers it right after the current event has reached every subscriber.
+</Note>
+
+## Playing sounds
+
+### PlaySoundRequest
+
+<ResponseField name="Sound" type="SoundEvent" required>
+  The sound event to play. A request with no sound is ignored.
+</ResponseField>
+<ResponseField name="Position" type="Vector3">
+  World position, used when `HasPosition` is true and `Follow` is null.
+</ResponseField>
+<ResponseField name="HasPosition" type="bool">
+  True to play at `Position`. False (with no `Follow`) plays non-positionally.
+</ResponseField>
+<ResponseField name="Follow" type="Transform">
+  A transform the sound stays attached to while it plays. Overrides `Position`.
+</ResponseField>
+<ResponseField name="UI" type="bool">
+  Play as a UI sound: always 2D, on the Sound Manager's **UI Bus** (unless the sound event names its own bus), and unaffected when the listener is paused. Overrides everything above.
+</ResponseField>
+<ResponseField name="Volume" type="float">
+  Volume multiplier on top of the event's own randomized volume. **0 means 1**, so a request built by hand plays at full volume.
+</ResponseField>
+<ResponseField name="Pitch" type="float">
+  Pitch multiplier. **0 means 1**.
+</ResponseField>
+<ResponseField name="Id" type="int">
+  Optional non-zero id that lets you stop or look up the sound later. 0 means none.
+</ResponseField>
+
+The listener picks the playback mode in this order: `UI`, then `Follow`, then `HasPosition`, otherwise 2D.
+
+### Factory methods
+
+The factories set the right combination of fields for you, and set `Volume` and `Pitch` to real values:
+
+```csharp
+EventBus.Raise(PlaySoundRequest.At(explosion, transform.position));          // 3D, at a point
+EventBus.Raise(PlaySoundRequest.Following(engineLoop, car));                  // 3D, follows a transform
+EventBus.Raise(PlaySoundRequest.TwoD(stinger, volume: 0.8f));                 // non-positional
+EventBus.Raise(PlaySoundRequest.ForUI(click));                                // UI bus, ignores pause
+EventBus.Raise(PlaySoundRequest.At(explosion, transform.position, 1f, 0.8f)); // pitched down
+```
+
+| Factory | Equivalent fields |
+| --- | --- |
+| `At(sound, position, volume = 1, pitch = 1)` | `Position = position`, `HasPosition = true` |
+| `Following(sound, follow, volume = 1, pitch = 1)` | `Follow = follow` |
+| `TwoD(sound, volume = 1, pitch = 1)` | neither |
+| `ForUI(sound, volume = 1, pitch = 1)` | `UI = true` |
+| `request.WithId(id)` | returns a copy with `Id = id` |
+
+Building one by hand works too:
+
+```csharp
+EventBus.Raise(new PlaySoundRequest
+{
+    Sound = explosion,
+    Position = transform.position,
+    HasPosition = true,
+    Volume = 0.5f,
+    // Pitch left at 0, which means 1.
+});
+```
+
+<Info>
+  A request goes through the same rules as any other play call: the sound event's cooldown, instance limit and priority, and the voice pool. A rejected request simply doesn't play. See [Voices and priorities](/sound-effects/voices-and-priorities).
+</Info>
+
+### Controlling a sound you requested
+
+Give the request an `Id` and you can stop it later with a `StopSoundRequest`, or fetch its `SoundHandle` from the listener for full control:
+
+```csharp Car.cs
+using StefanWebb.Events;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class Car : MonoBehaviour
+{
+    [SerializeField] private SoundEvent engineLoop;
+    [SerializeField] private Rigidbody body;
+
+    // Any non-zero int that's unique among the sounds you want to address.
+    private static int s_nextRequestId = 1000;
+    private int _engineRequestId;
+
+    private void Awake() => _engineRequestId = ++s_nextRequestId;
+
+    private void OnEnable()
+    {
+        EventBus.Raise(PlaySoundRequest.Following(engineLoop, transform).WithId(_engineRequestId));
+    }
+
+    private void OnDisable()
+    {
+        EventBus.Raise(StopSoundRequest.ById(_engineRequestId, fadeOut: 0.5f));
+    }
+
+    private void Update()
+    {
+        // Need more control? Look up the handle the request produced.
+        SoundHandle engine = SoundEventBusListener.GetHandle(_engineRequestId);
+        if (engine.IsValid) engine.SetPitch(1f + body.linearVelocity.magnitude * 0.02f);
+    }
+}
+```
+
+- Ids are yours to choose. Reusing an id that's still playing re-points it at the new sound; the old one keeps playing but can no longer be addressed by id.
+- The id is forgotten when its sound finishes, is stopped or is stolen, after which `GetHandle` returns `SoundHandle.None`.
+- If the request was rejected (cooldown, instance limit, no free voice), no id is recorded.
+
+## Stopping sounds
+
+### StopSoundRequest
+
+Each field selects sounds to stop; set as many as you like and all of them apply.
+
+<ResponseField name="Id" type="int">
+  Stop the sound started by the `PlaySoundRequest` with this id. 0 means not used.
+</ResponseField>
+<ResponseField name="Sound" type="SoundEvent">
+  Stop every playing instance of this sound event.
+</ResponseField>
+<ResponseField name="Bus" type="SoundBus">
+  Stop everything on this bus and its child buses.
+</ResponseField>
+<ResponseField name="All" type="bool">
+  Stop every sound. When set, the other selectors are ignored.
+</ResponseField>
+<ResponseField name="FadeOut" type="float">
+  Fade-out in seconds. **0 uses each sound event's own fade-out time.**
+</ResponseField>
+
+```csharp
+EventBus.Raise(StopSoundRequest.ById(42));                        // one sound, by request id
+EventBus.Raise(StopSoundRequest.AllOf(alarm, fadeOut: 1f));       // every instance of an event
+EventBus.Raise(StopSoundRequest.OnBus(ambienceBus, fadeOut: 2f)); // a bus and its children
+EventBus.Raise(StopSoundRequest.Everything());                    // the lot
+```
+
+A stop request is ignored if no Sound Manager exists yet: there's nothing to stop.
+
+## Controlling buses
+
+Bus requests identify the bus either by reference (`Bus`) or by asset name (`BusName`, used when `Bus` is null). Names are matched **case-sensitively** against the bus assets that are currently loaded.
+
+<Warning>
+  A bus asset is "loaded" once something in memory references it: a sound event routed to it, the Sound Manager's **Default Bus**, **UI Bus** or **Buses** list, or a parent link from a loaded child. For name lookups from an options menu, list every bus in the Sound Manager's **Buses** field so they're loaded at startup.
+</Warning>
+
+### SetBusVolumeRequest
+
+Sets or fades a bus's **live** volume, linear 0 to 1. The live volume never modifies the asset; if the bus has **Persist Volume** on, it's saved to `PlayerPrefs` and restored next session.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Bus` | `SoundBus` | The bus, or null to use `BusName`. |
+| `BusName` | `string` | Asset name of a loaded bus. |
+| `Volume` | `float` | Linear volume, 0 to 1. |
+| `FadeTime` | `float` | Seconds to fade (unscaled time). 0 sets it immediately. |
+
+### MuteBusRequest
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Bus` | `SoundBus` | The bus, or null to use `BusName`. |
+| `BusName` | `string` | Asset name of a loaded bus. |
+| `Mute` | `bool` | True to mute, false to unmute. |
+
+```csharp AudioOptions.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class AudioOptions : MonoBehaviour
+{
+    // Called by your slider's OnValueChanged (0..1).
+    public void SetMusicVolume(float value) => EventBus.Raise(SetBusVolumeRequest.For("Music", value));
+
+    public void SetSfxVolume(float value) => EventBus.Raise(SetBusVolumeRequest.For("SFX", value));
+
+    public void SetMuted(bool muted) => EventBus.Raise(new MuteBusRequest { BusName = "Master", Mute = muted });
+
+    public void FadeOutForMenu() => EventBus.Raise(SetBusVolumeRequest.For("SFX", 0.2f, fadeTime: 0.5f));
+}
+```
+
+### DuckBusRequest
+
+Temporarily lowers a bus by a number of decibels, on top of any ducking rules, for a cutscene line, a big explosion or a pause menu.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Bus` / `BusName` | `SoundBus` / `string` | The bus to duck. |
+| `AmountDb` | `float` | Attenuation in dB (negative, e.g. `-12`). Positive values are treated as 0. |
+| `Attack` | `float` | Seconds to reach the full duck. |
+| `Hold` | `float` | Seconds to stay ducked. `float.PositiveInfinity` stays ducked until a release request. |
+| `ReleaseTime` | `float` | Seconds to recover. |
+| `Release` | `bool` | If true, ends the current duck (it recovers over its release time) instead of starting one. |
+
+```csharp Cutscene.cs
+using StefanWebb.Events;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class Cutscene : MonoBehaviour
+{
+    [SerializeField] private SoundBus musicBus;
+
+    public void OnLineStarted(float lineSeconds) =>
+        EventBus.Raise(DuckBusRequest.For(musicBus, -12f, hold: lineSeconds, attack: 0.2f, releaseTime: 1f));
+
+    public void OnCutsceneStarted() =>
+        EventBus.Raise(DuckBusRequest.For(musicBus, -9f, hold: float.PositiveInfinity)); // until released
+
+    public void OnCutsceneEnded() =>
+        EventBus.Raise(DuckBusRequest.ReleaseFor(musicBus));
+}
+```
+
+- Raising another duck while one is active **replaces** its amount and times and restarts the hold, so repeated requests (one per dialogue line) keep the bus down.
+- `ReleaseFor` ends only this manual duck. Ducking rules on other buses (for example Voice ducking Music) keep working independently.
+
+<Warning>
+  Prefer `DuckBusRequest.For(...)`. A request built by hand starts with `Attack`, `Hold` and `ReleaseTime` at 0, which gives an instant duck that ends immediately. `For` defaults to `hold: 1`, `attack: 0.1`, `releaseTime: 0.5`.
+</Warning>
+
+## Sound notifications
+
+The listener can also raise two notifications, so other systems can react to what the sound system does (subtitles, debugging overlays, analytics). They're off by default because they fire for every sound: tick **Raise Sound Notifications** on the Sound Manager (it only appears when Zero-Alloc Events is installed), or set `SoundManager.Instance.RaiseSoundNotifications = true`.
+
+| Event | Fields | Raised when |
+| --- | --- | --- |
+| `SoundStarted` | `Handle`, `Sound` (null for plain clips), `Position` | A voice starts playing. |
+| `SoundFinished` | `Handle` (no longer valid), `Sound` | A voice finishes, is stopped or is stolen. |
+
+```csharp SoundLogger.cs
+using StefanWebb.Events;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class SoundLogger : MonoBehaviour
+{
+    private void OnEnable()
+    {
+        SoundManager.Instance.RaiseSoundNotifications = true;
+        EventBus.SubscribeTo<SoundStarted>(OnStarted);
+        EventBus.SubscribeTo<SoundFinished>(OnFinished);
+    }
+
+    private void OnDisable()
+    {
+        EventBus.UnsubscribeFrom<SoundStarted>(OnStarted);
+        EventBus.UnsubscribeFrom<SoundFinished>(OnFinished);
+    }
+
+    private void OnStarted(ref SoundStarted e) => Debug.Log($"{e.Handle} started: {(e.Sound != null ? e.Sound.name : "clip")} at {e.Position}");
+
+    private void OnFinished(ref SoundFinished e) => Debug.Log($"{e.Handle} finished");
+}
+```
+
+## MIDI requests
+
+MIDI requests are handled by `MidiPlayerEventBridge` components, so you can drive the music from anywhere. Every MIDI request has a `PlayerId`: a bridge handles the request if the id equals its **Player Id** (which defaults to its GameObject's name), and **every** bridge handles it if the id is null or empty.
+
+| Request | Fields | What the bridge does |
+| --- | --- | --- |
+| `PlayMidiRequest` | `PlayerId`, `Song` (`MidiFileAsset`), `Timing` (`TransitionTiming`) | `Song` null: `Play()` the current song. Otherwise, if `Timing` isn't `Immediate` and the player is playing, `QueueSong(Song, Timing)` for a seamless switch; else `Play(Song)` from the start. |
+| `StopMidiRequest` | `PlayerId`, `Immediate` | `Stop(Immediate)`. `Immediate` also cuts the release tails. |
+| `PauseMidiRequest` | `PlayerId`, `Paused` | `Pause()` if true, `Resume()` if false. |
+| `FadeMidiChannelRequest` | `PlayerId`, `Channel` (0–15), `TargetVolume` (0–1), `Seconds` | `FadeChannel(Channel, TargetVolume, Seconds)`: fades the channel's volume multiplier, on top of the song's own CC 7. 0 seconds is immediate. |
+| `MuteMidiChannelRequest` | `PlayerId`, `Channel` (0–15), `Muted` | `SetChannelMute(Channel, Muted)`. |
+| `JumpMidiRequest` | `PlayerId`, `Marker`, `Timing` | Finds the marker or cue point by name (case-insensitive); jumps now if `Timing` is `Immediate`, otherwise schedules a sample-accurate jump at that musical moment. Unknown markers are ignored. |
+
+```csharp
+// Switch songs at the next bar (or start right away if nothing is playing).
+EventBus.Raise(new PlayMidiRequest { PlayerId = "Music", Song = battleTheme, Timing = TransitionTiming.NextBar });
+
+// Restart the player's current song.
+EventBus.Raise(new PlayMidiRequest { PlayerId = "Music" });
+
+// Bring in the drums (channel 9 = MIDI channel 10) over two seconds.
+EventBus.Raise(new FadeMidiChannelRequest { PlayerId = "Music", Channel = 9, TargetVolume = 1f, Seconds = 2f });
+
+// Mute the lead.
+EventBus.Raise(new MuteMidiChannelRequest { PlayerId = "Music", Channel = 0, Muted = true });
+
+// Jump to the "chorus" marker on the next bar.
+EventBus.Raise(new JumpMidiRequest { PlayerId = "Music", Marker = "chorus", Timing = TransitionTiming.NextBar });
+
+// Pause every player (empty id), then resume.
+EventBus.Raise(new PauseMidiRequest { Paused = true });
+EventBus.Raise(new PauseMidiRequest { Paused = false });
+
+// Stop and cut the release tails.
+EventBus.Raise(new StopMidiRequest { PlayerId = "Music", Immediate = true });
+```
+
+<Warning>
+  **Channels are zero-based** in every request: `Channel = 9` is MIDI channel 10, the General MIDI drum channel. The `MidiPlayer` Inspector shows channels as 1 to 16.
+</Warning>
+
+`Timing` accepts `Immediate`, `NextBeat`, `NextBar`, `NextMarker` and `SongEnd`. `AtTick` needs a tick that requests can't carry, so a request with `AtTick` is dropped; call `MidiPlayer.QueueSong` or `MidiPlaybackEngine.ScheduleJump` directly for that. See [The sequencer](/midi/sequencer) for what each timing means, and [Music notifications](/events/music-events) for the bridge's settings and the events it raises.
+
+## Installing and removing the listener
+
+You normally never touch `SoundEventBusListener`. It installs itself before the first scene loads in every Play session and player build, and resets with the event bus when Play mode starts, so it works with domain reload disabled. It also activates the Sound Manager's **Global Event Sound Maps** (see [Designer event sounds](/events/designer-event-sounds#mapping-many-events-in-one-table)).
+
+| Member | Description |
+| --- | --- |
+| `SoundEventBusListener.IsInstalled` | True while the listener is subscribed. |
+| `SoundEventBusListener.Install()` | Subscribes to the request events. Idempotent. |
+| `SoundEventBusListener.Uninstall()` | Unsubscribes and deactivates global maps. Use it if you want to handle `PlaySoundRequest` yourself. |
+| `SoundEventBusListener.GetHandle(requestId)` | The `SoundHandle` started by the request with that id, or `SoundHandle.None`. |
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="SoundOnEvent&lt;TEvent&gt;" icon="code-xml" href="/events/sound-on-event">
+    Make your own game events audible with a one-line component.
+  </Card>
+  <Card title="Buses and ducking" icon="sliders-horizontal" href="/sound-effects/buses-and-ducking">
+    The bus hierarchy behind volume, mute and duck requests.
+  </Card>
+</Columns>

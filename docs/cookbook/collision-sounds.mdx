@@ -5,12 +5,164 @@ description: "Play impact sounds scaled by collision force, with per-material va
 icon: "hammer"
 ---
 
-Physics objects should sound as heavy as they look. This recipe plays an impact sound event on collision, scales volume and pitch by impulse, and relies on cooldowns so a rolling barrel does not machine-gun.
+Physics objects should sound as heavy as they look. This recipe plays an impact sound event on collision, scales volume and pitch by impulse, picks the sound by the surface that was hit, and relies on cooldowns and instance limits so a rolling barrel doesn't machine-gun.
 
-## On this page
+<Info>
+  **You'll use:** [SoundEvent](/sound-effects/sound-events), [SurfaceSoundMap](/sound-effects/footsteps#the-surface-map), `SoundManager.Play` with per-play volume and pitch. **Time:** 10 minutes.
+</Info>
 
-- Scaling volume by impulse
-- Choosing sounds by physics material
-- Cooldowns and instance limits
+## The no-code version
 
-{/* TODO(phase2) */}
+For a single sound, a [Sound Emitter](/sound-effects/emitters) already does impact scaling. On the physics object, add **Component > Sonority > Sound Emitter**, assign an impact sound event and set:
+
+| Field | Value |
+| --- | --- |
+| **Triggers** | `CollisionEnter` (or `CollisionEnter2D`) |
+| **Min Impact Speed** | `1` |
+| **Impact Speed Range** | `(1, 8)`: silent at 1 m/s, full volume at 8 m/s |
+
+The sound plays at the contact point. Read on for impulse-based scaling, pitch and per-surface sounds.
+
+## The full version
+
+<Steps>
+  <Step title="Make impact sound events">
+    One event per surface you care about: `Impact Wood`, `Impact Metal`, `Impact Stone`, plus a generic `Impact Default`. For each:
+
+    - 4 to 8 clips, **Playback Mode** `RandomNoRepeat` or `Shuffle`
+    - **Semitones** −1 to +1, **Volume** 0.85 to 1
+    - **Mode** 3D, **Min Distance** 1, **Max Distance** 30
+    - **Priority** 40 (impacts are rarely critical)
+    - **Max Instances** 4, **When Limit Reached** `Quietest`
+    - **Cooldown** 0.03 s
+  </Step>
+  <Step title="Map surfaces to impacts">
+    Create a **Surface Sound Map** (**Create > Sonority > Surface Sound Map**). Add a surface per physics material (or tag, or terrain layer) and fill in its **Impact** sound. If you already use the map for [footsteps](/sound-effects/footsteps), reuse it: impacts fall back to the footstep sound when a surface has no impact sound.
+  </Step>
+  <Step title="Add the ImpactSound script">
+    Add this component to every dynamic object that should make a sound when it hits something:
+
+    ```csharp ImpactSound.cs
+    using StefanWebb.Sound;
+    using UnityEngine;
+
+    /// <summary>Plays an impact sound scaled by collision impulse, chosen by the surface that was hit.</summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public class ImpactSound : MonoBehaviour
+    {
+        [Tooltip("Sounds per surface; uses each surface's Impact sound (falls back to its footstep).")]
+        [SerializeField] SurfaceSoundMap surfaces;
+
+        [Tooltip("Used when the map is empty or nothing matches.")]
+        [SerializeField] SoundEvent defaultImpact;
+
+        [Tooltip("Impulse (N·s) below which nothing plays, and at which the sound reaches full volume.")]
+        [SerializeField] Vector2 impulseRange = new Vector2(0.5f, 12f);
+
+        [Tooltip("Pitch at a light hit (x) and at a heavy hit (y). Heavy hits sound lower.")]
+        [SerializeField] Vector2 pitchRange = new Vector2(1.1f, 0.85f);
+
+        [Tooltip("Minimum seconds between impacts from this object.")]
+        [SerializeField] float cooldown = 0.08f;
+
+        float _nextAllowed;
+
+        void OnCollisionEnter(Collision collision)
+        {
+            if (Time.time < _nextAllowed) return;
+
+            // Impulse already accounts for both masses and the impact speed.
+            float impulse = collision.impulse.magnitude;
+            if (impulse < impulseRange.x) return;
+            float t = Mathf.InverseLerp(impulseRange.x, impulseRange.y, impulse);
+
+            Vector3 point = collision.contactCount > 0 ? collision.GetContact(0).point : transform.position;
+            SoundEvent sound = surfaces != null
+                ? surfaces.Resolve(collision.collider, point, SurfaceSoundType.Impact)
+                : null;
+            if (sound == null) sound = defaultImpact;
+            if (sound == null) return;
+
+            // Perceptual volume: a squared curve keeps light taps quiet.
+            float volume = Mathf.Lerp(0.15f, 1f, t * t);
+            float pitch = Mathf.Lerp(pitchRange.x, pitchRange.y, t);
+
+            SoundManager.Instance.Play(sound, point, volume, pitch);
+            _nextAllowed = Time.time + cooldown;
+        }
+    }
+    ```
+  </Step>
+  <Step title="Tune the impulse range">
+    Drop objects in Play mode and watch the [Voice Monitor](/sound-effects/voice-monitor): its **Volume** column shows each impact's level. If gentle taps are too loud, raise **Impulse Range** x; if hard hits never reach full volume, lower y. Heavier objects produce larger impulses, so a crate and a pebble can share the script with different ranges.
+  </Step>
+</Steps>
+
+## How it works
+
+<AccordionGroup>
+  <Accordion title="Scaling volume by impulse" icon="gauge" defaultOpen>
+    `Collision.impulse` is the total impulse the physics engine applied to resolve the contact. Unlike `relativeVelocity`, it accounts for mass: a feather hitting a wall at 10 m/s is quiet, a safe at 2 m/s isn't. The script maps impulse into 0 to 1 and squares it, because loudness is perceived logarithmically; a linear map makes medium hits sound almost as loud as heavy ones.
+
+    The volume and pitch are **per-play multipliers**. The sound event's own randomization still applies on top, so repeated hits of the same strength still vary.
+  </Accordion>
+  <Accordion title="Choosing sounds by physics material" icon="layers">
+    `SurfaceSoundMap.Resolve` looks at the collider that was hit (`collision.collider`, the *other* object): its physics material first, then its tag, then the dominant terrain layer under the contact point. The `Impact` type returns the surface's Impact sound, or its footstep when it has none, or the map's default footstep.
+
+    To also consider the *falling* object's material (a metal can on wood sounds different from a wooden box on wood), keep one map per object material and assign the right one to each prefab.
+  </Accordion>
+  <Accordion title="Cooldowns and instance limits" icon="timer">
+    Three layers of spam protection work together:
+
+    | Layer | Where | What it prevents |
+    | --- | --- | --- |
+    | Script cooldown (0.08 s) | Per object | One object re-triggering while it bounces or jitters in contact. |
+    | Event cooldown (0.03 s) | Per sound event | Fifty crates landing on the same frame playing fifty identical sounds. |
+    | Max Instances 4, `Quietest` | Per sound event | Impacts eating the voice pool; the quietest one makes room for a new hit. |
+
+    A low **Priority** (40) means impacts give up their voices to gunfire, dialogue and UI when the pool is full.
+  </Accordion>
+</AccordionGroup>
+
+## Variations
+
+<Tabs>
+  <Tab title="2D physics">
+    `Collision2D` has no total impulse; sum the contacts' normal impulses instead:
+
+    ```csharp
+    void OnCollisionEnter2D(Collision2D collision)
+    {
+        // Collision2D has no total impulse; sum the contacts' normal impulses.
+        float impulse = 0f;
+        for (int i = 0; i < collision.contactCount; i++)
+            impulse += collision.GetContact(i).normalImpulse;
+        if (impulse < impulseRange.x) return;
+
+        float t = Mathf.InverseLerp(impulseRange.x, impulseRange.y, impulse);
+        Vector3 point = collision.GetContact(0).point;
+        SoundManager.Instance.Play(impact, point, Mathf.Lerp(0.15f, 1f, t * t));
+    }
+    ```
+    For a side-view 2D game, consider making impact events **2D** with a little **Stereo Pan** variation, or 3D with a large **Spread**, so far-away hits don't sound oddly panned.
+  </Tab>
+  <Tab title="Pitch by object size">
+    Smaller objects ring higher. Derive the pitch from the Rigidbody's mass instead of, or as well as, the impulse:
+
+    ```csharp
+    void OnCollisionEnter(Collision collision)
+    {
+        var h = SoundManager.Instance.Play(rattle, transform.position);
+        var mass = GetComponent<Rigidbody>().mass;
+        h.SetPitch(Mathf.Clamp(1.6f - mass * 0.05f, 0.6f, 1.6f));
+    }
+    ```
+    Handles are safe even if the play was rejected: `SetPitch` on an invalid handle does nothing.
+  </Tab>
+  <Tab title="Scrapes and rolls">
+    For continuous contact (a barrel rolling, a crate sliding), use a looping sound event with **Max Instances** 1, start it in `OnCollisionEnter`, set its volume and pitch every frame from `Rigidbody.linearVelocity` in `OnCollisionStay`, and stop it with a short fade in `OnCollisionExit`. See [handles](/sound-effects/playing-sounds#handles).
+  </Tab>
+  <Tab title="Through the event bus">
+    With Zero-Alloc Events, raise `PlaySoundRequest.At(sound, point, volume, pitch)` instead of calling the Sound Manager, or raise your own `ImpactEvent` and let a [Sound on event](/events/sound-on-event) binding pick the sound.
+  </Tab>
+</Tabs>

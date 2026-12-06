@@ -8,7 +8,7 @@ icon: "radio-tower"
 Gameplay code shouldn't need to know how audio works. A door shouldn't hold a reference to a voice manager; a health system shouldn't care which bus the heartbeat plays on. Sonority's event-bus integration lets each side talk through **events** instead of references, using [Zero-Alloc Events](https://github.com/stefanwebb/unity-events), a global publish/subscribe bus that doesn't allocate when you raise or deliver an event.
 
 <Info>
-  The integration lives in its own assembly, `StefanWebb.Sound.Events`, and compiles **only when `com.stefanwebb.events` is installed**. Without it, the rest of Sonority works exactly the same. See [Installation](/get-started/installation#add-the-event-bus-optional).
+  The integration lives in its own assembly, `StefanWebb.Sound.Events`, and compiles **only when `com.stefanwebb.events` 1.0.0 or later is installed** (a version define sets `SONORITY_EVENTS`, and the assembly has that symbol as a define constraint). Without the package, the rest of Sonority works exactly the same. See [Installation](/get-started/installation#add-the-event-bus-optional).
 </Info>
 
 ## Zero-Alloc Events in 30 seconds
@@ -29,12 +29,14 @@ void OnDisable() => EventBus.UnsubscribeFrom<DoorOpened>(OnDoorOpened);
 void OnDoorOpened(ref DoorOpened e) { /* ... */ }
 ```
 
+`SubscribeTo` also returns an `IDisposable`; dispose it to remove exactly that subscription. That's the way to unsubscribe a lambda.
+
 A few properties of the bus matter for audio:
 
 - Subscribers run **in subscription order**, synchronously, on the thread that raised the event (for gameplay, the main thread).
 - Events raised **inside a handler are queued** and delivered after the current event reaches every subscriber, so a sound triggered by a sound-related event never re-enters itself.
 - An exception in one handler is logged and **doesn't stop delivery** to the others.
-- The bus **resets when Play mode starts**, so it works with domain reload disabled.
+- The bus **resets when Play mode starts**, so it works with domain reload disabled. Sonority re-installs its own subscriptions at the same moment.
 - **Window > Analysis > Event Bus Debugger** shows every event type, its subscribers and how often it was raised. It's the fastest way to see whether your sound requests are actually going out.
 
 ## Three ways to connect sound to events
@@ -49,32 +51,33 @@ flowchart LR
     B(("EventBus"))
   end
   subgraph Sonority["Sonority"]
-    L["Request listener"]
+    L["SoundEventBusListener<br/><small>installed automatically</small>"]
     T["SoundOnEvent&lt;TEvent&gt;"]
-    D["Designer event sound<br/><small>type picked from a dropdown</small>"]
-    M["Music systems<br/><small>sequencer · beat clock · LA display</small>"]
+    D["SoundEventTrigger · EventSoundMap<br/><small>type picked from a dropdown</small>"]
+    M["MidiPlayerEventBridge<br/><small>beats · bars · markers · lyrics</small>"]
   end
   G1 -- "PlaySoundRequest" --> B
   G2 --> B
   B --> L
   B --> T
   B --> D
-  M -- "beats · bars · markers" --> B
+  M -- "notifications" --> B
+  B -- "MIDI requests" --> M
   B -- "notifications" --> G1
 ```
 
 <Columns cols={2}>
   <Card title="1. Request events" icon="send" href="/events/request-events">
-    Gameplay raises a `PlaySoundRequest` (or a stop, volume or music request). A listener in the scene plays it. The caller needs no reference to anything audio-related.
+    Gameplay raises a `PlaySoundRequest` (or a stop, bus volume, duck or MIDI request). Sonority's listener, installed automatically when Play mode starts, plays it. The caller needs no reference to anything audio-related.
   </Card>
   <Card title="2. SoundOnEvent&lt;TEvent&gt;" icon="code-xml" href="/events/sound-on-event">
-    A typed, generic component base: derive a one-line class and a sound plays whenever `TEvent` is raised, optionally positioned from the event's data.
+    A typed, generic component base: derive a one-line class and a sound plays whenever `TEvent` is raised, positioned from the event's data, with hooks to filter or pick the sound.
   </Card>
   <Card title="3. Designer event sounds" icon="mouse-pointer-click" href="/events/designer-event-sounds">
-    A component that lists every `IEvent` type in your project in a dropdown. Designers pick an event and a sound event: no code, no programmer.
+    `SoundEventTrigger` and `EventSoundMap` list every `IEvent` struct in your project in a searchable dropdown. Designers pick an event, a sound and optional field filters: no code, no programmer.
   </Card>
   <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
-    The other direction: the music systems raise events for beats, bars, markers, loops, transitions and MT-32 display messages, so gameplay can follow the score.
+    The other direction: a `MidiPlayerEventBridge` raises events for beats, bars, markers, lyrics, loops and song changes, and answers MIDI requests, so gameplay can follow (and steer) the score.
   </Card>
 </Columns>
 
@@ -82,27 +85,157 @@ flowchart LR
 
 <AccordionGroup>
   <Accordion title="Gameplay code wants to play a specific sound" icon="send">
-    Use a **request event**. The code says what to play and where; the sound system decides how. It's also the easiest way to call into audio from code that lives in an assembly that mustn't reference Sonority.
+    Use a **request event**. The code says what to play and where; the sound system decides how. It's also the easiest way to call into audio from code that lives in an assembly that mustn't reference the sound system's components.
   </Accordion>
   <Accordion title="An existing game event should always make a sound" icon="code-xml">
-    Use **`SoundOnEvent<TEvent>`** if you're comfortable writing a two-line class and want type safety and access to the event's fields. Use a **designer event sound** if a designer should be able to wire it up, or if there are many such events.
+    Use **`SoundOnEvent<TEvent>`** if you're comfortable writing a one-line class and want type safety and access to the event's fields in code. Use a **`SoundEventTrigger`** (or a shared **`EventSoundMap`** asset) if a designer should be able to wire it up, or if there are many such events.
   </Accordion>
   <Accordion title="Gameplay should react to the music" icon="bell-ring">
-    Subscribe to **music notifications**: pulse lights on the beat, spawn waves on bar 1, open a door when the music reaches a marker.
+    Add a **`MidiPlayerEventBridge`** to your `MidiPlayer` and subscribe to its **notifications**: pulse lights on the beat, spawn waves on bar 1, open a door when the music reaches a marker.
   </Accordion>
 </AccordionGroup>
 
 ## Threading
 
-Everything the integration does with the event bus happens on the **main thread**. Requests are handled synchronously when they're raised. Notifications that originate on the audio thread (a marker passing in the sequencer, a beat in the beat clock) are queued lock-free and raised during `Update`, so your handlers can safely touch GameObjects. See [Architecture: Two threads](/get-started/architecture#two-threads).
+Everything the integration does with the event bus happens on the **main thread**. Requests are handled synchronously, inside `EventBus.Raise`. Notifications that originate on the audio thread (a marker or beat passing in the sequencer) are queued lock-free, drained by `MidiPlayer.Update` and raised from there, so your handlers can safely touch GameObjects. See [Architecture: Two threads](/get-started/architecture#two-threads).
 
 ## A complete example
 
-{/* TODO(phase2) */}
+A door that, when it opens, creaks at its own position, switches the music to a boss theme on the next bar line if it's the boss door, and from then on flashes the arena light on every downbeat. Four small scripts, and none of them references another.
+
+<Steps>
+  <Step title="Declare the event">
+    Implementing `IPositionalEvent` tells Sonority where sounds bound to this event should play.
+
+    ```csharp DoorOpened.cs
+    using StefanWebb.Events;
+    using StefanWebb.Sound.Events;
+    using UnityEngine;
+
+    public struct DoorOpened : IEvent, IPositionalEvent
+    {
+        public int DoorId;
+        public bool IsBossDoor;
+        public Vector3 Where;
+
+        // IPositionalEvent: sounds bound to this event play here.
+        public Vector3 Position => Where;
+    }
+    ```
+  </Step>
+  <Step title="Raise it from gameplay">
+    The door knows nothing about audio or music.
+
+    ```csharp Door.cs
+    using StefanWebb.Events;
+    using UnityEngine;
+
+    public sealed class Door : MonoBehaviour
+    {
+        [SerializeField] private int doorId;
+        [SerializeField] private bool isBossDoor;
+
+        public void Open()
+        {
+            // ...animate the door...
+            EventBus.Raise(new DoorOpened { DoorId = doorId, IsBossDoor = isBossDoor, Where = transform.position });
+        }
+    }
+    ```
+  </Step>
+  <Step title="Make it audible">
+    One line. Add `DoorOpenedSound` to any GameObject in the scene (a "Level Audio" object works well) and assign a creak `SoundEvent` in the Inspector. **Position** defaults to **Event Position**, so the creak plays at the door that opened.
+
+    ```csharp DoorOpenedSound.cs
+    using StefanWebb.Sound.Events;
+
+    public sealed class DoorOpenedSound : SoundOnEvent<DoorOpened> { }
+    ```
+
+    <Callout icon="lightbulb">
+      No code at all? Add a **Sound Event Trigger** instead, pick `DoorOpened` from its dropdown, assign the creak and you're done. See [Designer event sounds](/events/designer-event-sounds).
+    </Callout>
+  </Step>
+  <Step title="Steer and follow the music">
+    Give your music `MidiPlayer` a **MIDI Player Event Bridge** with **Player Id** `Music`. This script asks it to switch songs on the next bar, and listens to its beats.
+
+    ```csharp BossArena.cs
+    using StefanWebb.Events;
+    using StefanWebb.Sound;
+    using StefanWebb.Sound.Events;
+    using StefanWebb.Sound.Midi;
+    using UnityEngine;
+
+    public sealed class BossArena : MonoBehaviour
+    {
+        [SerializeField] private MidiFileAsset bossTheme;
+        [SerializeField] private Light arenaLight;
+
+        private void OnEnable()
+        {
+            EventBus.SubscribeTo<DoorOpened>(OnDoorOpened);
+            EventBus.SubscribeTo<MidiBeat>(OnBeat);
+        }
+
+        private void OnDisable()
+        {
+            EventBus.UnsubscribeFrom<DoorOpened>(OnDoorOpened);
+            EventBus.UnsubscribeFrom<MidiBeat>(OnBeat);
+        }
+
+        private void OnDoorOpened(ref DoorOpened e)
+        {
+            if (!e.IsBossDoor) return;
+
+            // Switch the "Music" player to the boss theme on the next bar line.
+            EventBus.Raise(new PlayMidiRequest { PlayerId = "Music", Song = bossTheme, Timing = TransitionTiming.NextBar });
+        }
+
+        private void OnBeat(ref MidiBeat e)
+        {
+            if (e.PlayerId != "Music") return;
+
+            // Flash on the downbeat (beats are zero-based), glow on the other beats.
+            arenaLight.intensity = e.Beat == 0 ? 3f : 1f;
+        }
+    }
+    ```
+  </Step>
+</Steps>
+
+Here's what happens when the boss door opens:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant D as Door
+  participant B as EventBus
+  participant S as DoorOpenedSound
+  participant A as BossArena
+  participant M as MidiPlayerEventBridge
+  D->>B: Raise(DoorOpened)
+  B->>S: OnEvent → SoundManager.Play(creak, door position)
+  B->>A: OnDoorOpened
+  A->>B: Raise(PlayMidiRequest) (queued until DoorOpened is delivered)
+  B->>M: OnPlay → MidiPlayer.QueueSong(bossTheme, NextBar)
+  Note over M: next bar line: the song switches seamlessly
+  M->>B: Raise(MidiSongChanged), then MidiBarStarted / MidiBeat every beat
+  B->>A: OnBeat → flash the light
+```
 
 ## Next steps
 
 <Columns cols={2}>
-  <Card title="Request events" icon="send" href="/events/request-events" />
-  <Card title="Music notifications" icon="bell-ring" href="/events/music-events" />
+  <Card title="Request events" icon="send" href="/events/request-events">
+    Every request type, its fields and factories.
+  </Card>
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
+    Beats, bars, markers and lyrics from MIDI players.
+  </Card>
+  <Card title="API reference" icon="code" href="/api-reference/unity/events">
+    Every public type in `StefanWebb.Sound.Events`.
+  </Card>
+  <Card title="Troubleshooting" icon="life-buoy" href="/resources/troubleshooting">
+    When an event doesn't make a sound.
+  </Card>
 </Columns>

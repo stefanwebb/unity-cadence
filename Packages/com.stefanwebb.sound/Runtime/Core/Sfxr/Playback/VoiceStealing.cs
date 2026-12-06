@@ -90,6 +90,45 @@ namespace StefanWebb.Sound.Sfxr
             return best;
         }
 
+        /// <summary>
+        /// Decides, without changing anything, how to make room for a new sound of <paramref name="group"/> and
+        /// <paramref name="newPriority"/>. Returns false if the sound cannot play: then nothing may be stopped.
+        /// <list type="bullet">
+        /// <item>Not at the instance limit: <paramref name="voice"/> is a free voice, else the voice to steal
+        /// (see <see cref="FindVoice"/>); <paramref name="instanceVictim"/> is −1.</item>
+        /// <item>At the instance limit (<paramref name="atInstanceLimit"/>): an instance of the group must go
+        /// (see <see cref="FindInstanceVictim"/>; none stealable = false). If a voice is free, the new sound uses
+        /// it and <paramref name="instanceVictim"/> is the instance to fade out. If the pool is full, the new sound
+        /// takes over the victim's own voice (<paramref name="voice"/> = victim, <paramref name="instanceVictim"/>
+        /// = −1), so exactly one sound stops for the one that starts.</item>
+        /// </list>
+        /// The caller releases <paramref name="voice"/> first if it is active.
+        /// </summary>
+        public static bool TryAllocate(ReadOnlySpan<VoiceCandidate> voices, int group, bool atInstanceLimit, VoiceStealPolicy instancePolicy,
+            int newPriority, VoiceStealPolicy stealPolicy, out int voice, out int instanceVictim)
+        {
+            voice = -1;
+            instanceVictim = -1;
+            var free = -1;
+            for (var i = 0; i < voices.Length; i++) if (!voices[i].Active) { free = i; break; }
+
+            if (atInstanceLimit)
+            {
+                var victim = FindInstanceVictim(voices, group, instancePolicy);
+                if (victim < 0) return false;
+                if (free >= 0)
+                {
+                    voice = free;
+                    instanceVictim = victim;
+                }
+                else voice = victim;
+                return true;
+            }
+
+            voice = free >= 0 ? free : FindVoice(voices, newPriority, stealPolicy);
+            return voice >= 0;
+        }
+
         // True if a is a better victim than b under the policy.
         private static bool Better(in VoiceCandidate a, in VoiceCandidate b, VoiceStealPolicy policy)
         {

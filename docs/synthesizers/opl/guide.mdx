@@ -1,17 +1,563 @@
 ---
 title: "Using the OPL synth"
 sidebarTitle: "OPL synth guide"
-description: "Play MIDI through the OPL2/OPL3-style two- and four-operator FM synthesizer with its original General MIDI bank."
+description: "Play MIDI through the OPL2/OPL3-style two- and four-operator FM synthesizer: create the asset, choose chip and render modes, manage the channel budget, and get to know the built-in Sonority FM-AdLib GM bank."
 icon: "cpu"
 ---
 
-The OPL synthesizer brings back the sound of AdLib and Sound Blaster FM: two-operator (and OPL3 four-operator) voices with the chip's characteristic waveforms, envelopes and limited polyphony.
+The OPL synthesizer brings back the sound of AdLib and Sound Blaster FM: two-operator (and OPL3 four-operator) voices with the chip's characteristic waveforms, envelopes and limited polyphony. It is a complete General MIDI synth in the spirit of the DOS-era MIDI drivers, so any `.mid` file plays immediately, and it is cheap enough to run several at once.
 
-## On this page
+<Info>
+New to OPL? [How OPL FM works](/synthesizers/opl/adlib-and-opl) explains operators, waveforms, envelopes and why the chip sounds the way it does. This page is about using Sonority's synth.
+</Info>
 
-- Creating an OPL synthesizer asset
-- OPL2 versus OPL3 modes
-- The built-in General MIDI bank
-- Percussion mode and voice allocation
+## Quick start
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the synthesizer asset">
+    In the Project window choose **Assets > Create > Sonority > Synthesizers > OPL FM (AdLib)**. You get an asset called **OPL FM Synth**. Its defaults (OPL3, authentic rendering, 18 channels, the built-in bank) are a good starting point.
+  </Step>
+  <Step title="Audition it">
+    Select the asset. Below the settings, the Inspector's **Audition** section has **Play demo phrase** (a short original groove on bass, lead, strings and drums) and a program list with **Play program** (an arpeggio on any of the 128 programs). Both render offline and play in Edit Mode, so you can tweak settings and listen without entering Play Mode. **Stop** cuts the preview.
+  </Step>
+  <Step title="Play a song">
+    Add a **MIDI Player** component (**Add Component > Sonority > MIDI Player**), assign a MIDI file asset to **Song** and your OPL asset to **Synthesizer**, and press Play. For live notes from scripts, use a [Synthesizer Source](/midi/synthesizer-source) instead.
+  </Step>
+</Steps>
+
+```mermaid
+flowchart LR
+  A["OPLSynthesizerAsset<br/><small>settings · optional OPLBankAsset</small>"] -- "CreateSynthesizer()" --> S["OPLSynthesizer<br/><small>one per player</small>"]
+  B["OPLBankAsset<br/><small>.op2 · .wopl · .ibk · .sbi</small>"] -. "deep copy" .-> S
+  S --> P["MidiPlayer / SynthesizerSource<br/><small>OnAudioFilterRead</small>"]
+```
+
+Each `MidiPlayer` or `SynthesizerSource` calls `CreateSynthesizer()` when it is enabled and gets its own `OPLSynthesizer` with a private copy of the bank. Editing the asset afterwards does not affect a synth that is already running: disable and re-enable the component, or call `SynthesizerSource.Rebuild()`.
+
+## Inspector settings
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Bank** | `OPLBankAsset` | none | Instrument bank. Empty uses the built-in **Sonority FM-AdLib GM** bank. See [Instrument banks](/synthesizers/opl/instrument-banks). |
+| **Chip Mode** | `OPLChipMode` | `OPL3` | `OPL2`: YM3812-style, 9 channels, waveforms 0–3, mono. `OPL3`: YMF262-style, 18 channels, all 8 waveforms, four-operator voices, stereo. |
+| **Render Mode** | `OPLRenderMode` | `Authentic` | `Authentic` runs the engine at the chip's native ≈49716 Hz with 10-bit F-number pitch and 16-bit output clipping, then resamples. `Clean` renders directly at the output rate with exact pitch and no clipping. |
+| **Voice Budget** | `OPLChannelBudget` | `Authentic` | How many chip channels MIDI notes may use: the real chip's 9 or 18, a **Custom** count, or **Unlimited**. See [Channel budget](#channel-budget-and-voice-stealing). |
+| **Custom Channels** | `int` (1–128) | `18` | Two-operator channels available when **Voice Budget** is `Custom`. |
+| **Pan Mode** | `OPLPanMode` | `Smooth` | `Hardware`: OPL3-style left/both/right routing. `Smooth`: equal-power panning from CC 10. `Mono`: no panning. OPL2 is always mono (the Inspector reminds you). |
+| **Use Bank Lfo Depth** | `bool` | `true` | Take the deep tremolo / deep vibrato flags from the bank (WOPL banks store them; the built-in bank requests both). Off: use the two toggles below. |
+| **Deep Tremolo** | `bool` | `true` | Tremolo (AM) depth of 4.8 dB instead of 1 dB, when not taken from the bank. |
+| **Deep Vibrato** | `bool` | `true` | Vibrato (VIB) depth of 14 cents instead of 7 cents, when not taken from the bank. |
+| **Velocity Sensitivity** | `float` (0–1) | `1` | How strongly MIDI velocity attenuates the carriers. 1 follows a 30·log10 curve (velocity 64 ≈ −9 dB); 0 ignores velocity. |
+| **Mod Wheel Vibrato Cents** | `float` (0–200) | `50` | Depth of the modulation-wheel (CC 1) vibrato at full wheel. |
+| **Master Volume** | `float` (0–2) | `1` | Output gain of the synthesizer (`ISynthesizer.MasterVolume`). |
+
+## OPL2 or OPL3?
+
+<Tabs>
+  <Tab title="OPL2 (AdLib)">
+    The original AdLib and Sound Blaster sound: **9 channels**, the **four OPL2 waveforms** (sine, half-sine, abs-sine, quarter-sine), **mono** output.
+
+    - Four-operator patches don't exist on an OPL2, so the synth folds them into two-operator voices: connection mode 0 (1→2→3→4) keeps the final FM pair, the other modes play their two halves as two 2-op voices.
+    - Operators set to waveforms 4–7 play the OPL2 equivalent (the waveform number is masked to 0–3, as on the chip).
+    - Pan Mode is ignored.
+
+    Pick OPL2 for late-80s PC games, or when you want the thinnest, grittiest version of the sound.
+  </Tab>
+  <Tab title="OPL3 (Sound Blaster 16)">
+    The later, richer chip: **18 channels**, **eight waveforms** (adds alternating sine, camel sine, square and log-saw), **stereo**, and **four-operator voices** that pair two channels.
+
+    - Four-op patches in the bank play as true four-operator voices with all four connection modes.
+    - With the `Authentic` budget at most **6 four-op voices** sound at once, like the chip's six pairable channel pairs.
+    - Pan Mode applies.
+
+    OPL3 is the default, and the right choice for most early-90s DOS flavour.
+  </Tab>
+</Tabs>
+
+## Authentic or clean rendering?
+
+<Columns cols={2}>
+  <Card title="Authentic" icon="cpu">
+    The engine runs at the chip's own rate (14.31818 MHz / 288 ≈ **49716 Hz**). Pitches are quantised to a 10-bit **F-number** and 3-bit **block**, exactly as a driver would have to program them, velocity steps snap to whole 0.75 dB total-level steps, and the mix clips at 16 bits like the chip's DAC. A linear resampler converts to the output rate. Slightly gritty, slightly out of tune at the extremes: authentic.
+  </Card>
+  <Card title="Clean" icon="sparkles">
+    The same operators, envelopes and waveforms, computed directly at the output sample rate with exact pitch and no output clipping. Use it when the music needs to sit in tune with sampled instruments, or when you simply prefer a polished sound.
+  </Card>
+</Columns>
+
+Both modes use the same logarithmic sine and exponent tables, envelope generator and LFOs; both finish with a gentle DC blocker. The difference in CPU cost is small.
+
+## The built-in bank
+
+**Sonority FM-AdLib GM** is an original General MIDI bank designed from scratch for this synth: all 128 melodic programs, mostly classic two-operator patches in the AdLib tradition, plus layered **double-voice** patches and a few OPL3 **four-operator** patches, and a drum kit covering GM keys 35–81. It contains no data from commercial banks.
+
+<Note>
+  Program names follow General MIDI. Double-voice patches play two 2-op voices per note (slightly detuned for width) and cost two channels; four-op patches cost two channels on OPL3 and are folded to 2-op voices on OPL2.
+</Note>
+
+<AccordionGroup>
+<Accordion title="0–7 · Piano">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 0 | Acoustic Grand Piano | 2-op |
+| 1 | Bright Acoustic Piano | 2-op |
+| 2 | Electric Grand Piano | 2-op |
+| 3 | Honky-tonk Piano | Double voice |
+| 4 | Electric Piano 1 | 4-op (OPL3) |
+| 5 | Electric Piano 2 | 2-op |
+| 6 | Harpsichord | 2-op |
+| 7 | Clavinet | 2-op |
+
+</Accordion>
+<Accordion title="8–15 · Chromatic Percussion">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 8 | Celesta | 2-op |
+| 9 | Glockenspiel | 2-op |
+| 10 | Music Box | 2-op |
+| 11 | Vibraphone | 2-op |
+| 12 | Marimba | 2-op |
+| 13 | Xylophone | 2-op |
+| 14 | Tubular Bells | 2-op |
+| 15 | Dulcimer | 2-op |
+
+</Accordion>
+<Accordion title="16–23 · Organ">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 16 | Drawbar Organ | 2-op |
+| 17 | Percussive Organ | 2-op |
+| 18 | Rock Organ | 2-op |
+| 19 | Church Organ | Double voice |
+| 20 | Reed Organ | 2-op |
+| 21 | Accordion | Double voice |
+| 22 | Harmonica | 2-op |
+| 23 | Tango Accordion | Double voice |
+
+</Accordion>
+<Accordion title="24–31 · Guitar">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 24 | Acoustic Guitar (nylon) | 2-op |
+| 25 | Acoustic Guitar (steel) | 2-op |
+| 26 | Electric Guitar (jazz) | 2-op |
+| 27 | Electric Guitar (clean) | 2-op |
+| 28 | Electric Guitar (muted) | 2-op |
+| 29 | Overdriven Guitar | 2-op |
+| 30 | Distortion Guitar | 2-op |
+| 31 | Guitar Harmonics | 2-op |
+
+</Accordion>
+<Accordion title="32–39 · Bass">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 32 | Acoustic Bass | 2-op |
+| 33 | Electric Bass (finger) | 2-op |
+| 34 | Electric Bass (pick) | 2-op |
+| 35 | Fretless Bass | 2-op |
+| 36 | Slap Bass 1 | 2-op |
+| 37 | Slap Bass 2 | 2-op |
+| 38 | Synth Bass 1 | 2-op |
+| 39 | Synth Bass 2 | 2-op |
+
+</Accordion>
+<Accordion title="40–47 · Strings">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 40 | Violin | 2-op |
+| 41 | Viola | 2-op |
+| 42 | Cello | 2-op |
+| 43 | Contrabass | 2-op |
+| 44 | Tremolo Strings | 2-op |
+| 45 | Pizzicato Strings | 2-op |
+| 46 | Orchestral Harp | 2-op |
+| 47 | Timpani | 2-op |
+
+</Accordion>
+<Accordion title="48–55 · Ensemble">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 48 | String Ensemble 1 | Double voice |
+| 49 | String Ensemble 2 | Double voice |
+| 50 | Synth Strings 1 | 2-op |
+| 51 | Synth Strings 2 | Double voice |
+| 52 | Choir Aahs | 2-op |
+| 53 | Voice Oohs | 2-op |
+| 54 | Synth Voice | 2-op |
+| 55 | Orchestra Hit | Double voice |
+
+</Accordion>
+<Accordion title="56–63 · Brass">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 56 | Trumpet | 2-op |
+| 57 | Trombone | 2-op |
+| 58 | Tuba | 2-op |
+| 59 | Muted Trumpet | 2-op |
+| 60 | French Horn | 2-op |
+| 61 | Brass Section | Double voice |
+| 62 | Synth Brass 1 | 2-op |
+| 63 | Synth Brass 2 | Double voice |
+
+</Accordion>
+<Accordion title="64–71 · Reed">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 64 | Soprano Sax | 2-op |
+| 65 | Alto Sax | 2-op |
+| 66 | Tenor Sax | 2-op |
+| 67 | Baritone Sax | 2-op |
+| 68 | Oboe | 2-op |
+| 69 | English Horn | 2-op |
+| 70 | Bassoon | 2-op |
+| 71 | Clarinet | 2-op |
+
+</Accordion>
+<Accordion title="72–79 · Pipe">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 72 | Piccolo | 2-op |
+| 73 | Flute | 2-op |
+| 74 | Recorder | 2-op |
+| 75 | Pan Flute | 2-op |
+| 76 | Blown Bottle | 2-op |
+| 77 | Shakuhachi | 2-op |
+| 78 | Whistle | 2-op |
+| 79 | Ocarina | 2-op |
+
+</Accordion>
+<Accordion title="80–87 · Synth Lead">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 80 | Lead 1 (square) | 2-op |
+| 81 | Lead 2 (sawtooth) | 2-op |
+| 82 | Lead 3 (calliope) | 2-op |
+| 83 | Lead 4 (chiff) | 2-op |
+| 84 | Lead 5 (charang) | 2-op |
+| 85 | Lead 6 (voice) | 2-op |
+| 86 | Lead 7 (fifths) | Double voice |
+| 87 | Lead 8 (bass + lead) | Double voice |
+
+</Accordion>
+<Accordion title="88–95 · Synth Pad">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 88 | Pad 1 (new age) | 4-op (OPL3) |
+| 89 | Pad 2 (warm) | Double voice |
+| 90 | Pad 3 (polysynth) | Double voice |
+| 91 | Pad 4 (choir) | 2-op |
+| 92 | Pad 5 (bowed) | 2-op |
+| 93 | Pad 6 (metallic) | 2-op |
+| 94 | Pad 7 (halo) | 4-op (OPL3) |
+| 95 | Pad 8 (sweep) | 2-op |
+
+</Accordion>
+<Accordion title="96–103 · Synth Effects">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 96 | FX 1 (rain) | 2-op |
+| 97 | FX 2 (soundtrack) | 2-op |
+| 98 | FX 3 (crystal) | 2-op |
+| 99 | FX 4 (atmosphere) | Double voice |
+| 100 | FX 5 (brightness) | 2-op |
+| 101 | FX 6 (goblins) | 2-op |
+| 102 | FX 7 (echoes) | 2-op |
+| 103 | FX 8 (sci-fi) | 2-op |
+
+</Accordion>
+<Accordion title="104–111 · Ethnic">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 104 | Sitar | 2-op |
+| 105 | Banjo | 2-op |
+| 106 | Shamisen | 2-op |
+| 107 | Koto | 2-op |
+| 108 | Kalimba | 2-op |
+| 109 | Bagpipe | 2-op |
+| 110 | Fiddle | 2-op |
+| 111 | Shanai | 2-op |
+
+</Accordion>
+<Accordion title="112–119 · Percussive">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 112 | Tinkle Bell | 2-op |
+| 113 | Agogo | 2-op |
+| 114 | Steel Drums | 2-op |
+| 115 | Woodblock | 2-op |
+| 116 | Taiko Drum | 2-op |
+| 117 | Melodic Tom | 2-op |
+| 118 | Synth Drum | 2-op |
+| 119 | Reverse Cymbal | 2-op |
+
+</Accordion>
+<Accordion title="120–127 · Sound Effects">
+
+| # | Instrument | Voice |
+| --- | --- | --- |
+| 120 | Guitar Fret Noise | 2-op |
+| 121 | Breath Noise | 2-op |
+| 122 | Seashore | 2-op |
+| 123 | Bird Tweet | 2-op |
+| 124 | Telephone Ring | 2-op |
+| 125 | Helicopter | 2-op |
+| 126 | Applause | 2-op |
+| 127 | Gunshot | 2-op |
+
+</Accordion>
+</AccordionGroup>
+
+### The drum kit
+
+On the percussion channel each MIDI key picks its own **fixed-pitch** two-operator patch: the key chooses the drum, and the patch plays at its own fixed note regardless of the key's pitch. The kit covers the 47 GM percussion keys **35–81**; other keys are silent. Drums are built from a handful of recipes (kick, snare, tom, noise-like cymbal, metallic, bell and wood patches made with high multipliers and feedback) plus a few custom patches.
+
+<Accordion title="Drum key map (GM keys 35–81)" icon="drum">
+
+| Key | Drum | Fixed note | Recipe |
+| --- | --- | --- | --- |
+| 35 (B1) | Acoustic Bass Drum | F#1 | Kick |
+| 36 (C2) | Bass Drum 1 | A1 | Kick |
+| 37 (C#2) | Side Stick | C5 | custom |
+| 38 (D2) | Acoustic Snare | C4 | Snare |
+| 39 (D#2) | Hand Clap | A#4 | custom |
+| 40 (E2) | Electric Snare | E4 | Snare |
+| 41 (F2) | Low Floor Tom | F2 | Tom |
+| 42 (F#2) | Closed Hi-Hat | C7 | Noise |
+| 43 (G2) | High Floor Tom | G#2 | Tom |
+| 44 (G#2) | Pedal Hi-Hat | A#6 | Noise |
+| 45 (A2) | Low Tom | B2 | Tom |
+| 46 (A#2) | Open Hi-Hat | C7 | Noise |
+| 47 (B2) | Low-Mid Tom | D3 | Tom |
+| 48 (C3) | Hi-Mid Tom | F3 | Tom |
+| 49 (C#3) | Crash Cymbal 1 | F#6 | Noise |
+| 50 (D3) | High Tom | A3 | Tom |
+| 51 (D#3) | Ride Cymbal 1 | C6 | Metal |
+| 52 (E3) | Chinese Cymbal | D6 | Noise |
+| 53 (F3) | Ride Bell | C6 | Bell |
+| 54 (F#3) | Tambourine | E7 | Noise |
+| 55 (G3) | Splash Cymbal | G#6 | Noise |
+| 56 (G#3) | Cowbell | C4 | custom |
+| 57 (A3) | Crash Cymbal 2 | A6 | Noise |
+| 58 (A#3) | Vibraslap | E5 | custom |
+| 59 (B3) | Ride Cymbal 2 | D6 | Metal |
+| 60 (C4) | Hi Bongo | C5 | Wood |
+| 61 (C#4) | Low Bongo | G4 | Wood |
+| 62 (D4) | Mute Hi Conga | A4 | Wood |
+| 63 (D#4) | Open Hi Conga | A4 | Wood |
+| 64 (E4) | Low Conga | D4 | Wood |
+| 65 (F4) | High Timbale | D5 | Metal |
+| 66 (F#4) | Low Timbale | G4 | Metal |
+| 67 (G4) | High Agogo | C6 | Bell |
+| 68 (G#4) | Low Agogo | G5 | Bell |
+| 69 (A4) | Cabasa | E7 | Noise |
+| 70 (A#4) | Maracas | F#7 | Noise |
+| 71 (B4) | Short Whistle | C6 | custom |
+| 72 (C5) | Long Whistle | C6 | custom |
+| 73 (C#5) | Short Guiro | E6 | Noise |
+| 74 (D5) | Long Guiro | D6 | Noise |
+| 75 (D#5) | Claves | G6 | Wood |
+| 76 (E5) | Hi Wood Block | C6 | Wood |
+| 77 (F5) | Low Wood Block | F5 | Wood |
+| 78 (F#5) | Mute Cuica | G5 | custom |
+| 79 (G5) | Open Cuica | D5 | custom |
+| 80 (G#5) | Mute Triangle | C7 | Bell |
+| 81 (A5) | Open Triangle | C7 | Bell |
+
+</Accordion>
+
+## MIDI implementation
+
+The synth derives from `SynthesizerBase`, so the common MIDI behaviour (sustain pedal, RPN pitch-bend range and tuning, reset messages, GM/GS/XG resets, master volume SysEx) works as on every Sonority synth. On top of that:
+
+| Message | What the OPL synth does |
+| --- | --- |
+| **Note On / Off** | Allocates one chip channel per 2-op note, two for double-voice and OPL3 four-op notes. Velocity attenuates the carriers (and the modulators by a quarter as much, so soft notes are also a little darker). Note Off starts every operator's release. |
+| **Program Change** | Selects the bank's melodic program for the channel's next notes. Notes already sounding keep their patch. Empty programs fall back to the first non-empty program in the bank. **Bank Select (CC 0/32) is ignored.** |
+| **Percussion channel** | MIDI channel 10 (index **9** in C#; the Inspector shows channels 1–16) plays the bank's percussion slot for the key. Empty slots are silent. Drums don't follow pitch bend. |
+| **Pitch bend, RPN 0/1/2** | Retunes every sounding note on the channel at control rate (every 64 samples). |
+| **CC 1 Modulation** | Adds a 5.5 Hz vibrato up to **Mod Wheel Vibrato Cents** deep. Independent of the chip's own VIB LFO. |
+| **CC 7 Volume, CC 11 Expression** | Applied as a smooth gain per voice. |
+| **CC 10 Pan** | Per **Pan Mode**: `Hardware` sends pan < 43 left, > 84 right and anything between to both sides; `Smooth` uses equal-power panning. |
+| **CC 120 / 123** | All sound off (cut) and all notes off (release). |
+
+<Callout icon="lightbulb">
+  `SynthesizerBase.Channels[i].IsPercussion` is a public field. Set `synth.Channels[10].IsPercussion = true` on a synth you create in code to make MIDI channel 11 a second drum channel, as some GS songs expect.
+</Callout>
+
+## Channel budget and voice stealing
+
+A real OPL has 9 or 18 channels, and General MIDI songs routinely ask for more. The synth does what the better DOS drivers did: it allocates channels per note, and **steals** a note when it runs out.
+
+```mermaid
+flowchart TD
+  N["Note On"] --> C{"Enough free channels<br/>(and four-op slots)?"}
+  C -- yes --> P["Start the voice(s)"]
+  C -- no --> S["Steal a whole note:<br/>released notes first (quietest),<br/>then the oldest held note"]
+  S --> G["The stolen voice fades out<br/>over ~4 ms as a 'ghost'"]
+  S --> C
+```
+
+| Budget | Two-operator channels | Notes |
+| --- | --- | --- |
+| `Authentic` | 9 (OPL2) or 18 (OPL3) | Double-voice and four-op notes count twice. At most 6 four-op voices on OPL3. |
+| `Custom` | **Custom Channels** (1–128) | No separate four-op limit. Handy for "OPL with more polyphony". |
+| `Unlimited` | as many as needed | Up to an internal pool of 128 voices. |
+
+A stolen note never clicks: it keeps sounding for three 64-sample control blocks (about 4 ms) as a fading ghost outside the budget, while its channel is handed to the new note.
+
+<Warning>
+  With the `Authentic` budget on OPL2, a dense GM file can lose notes quickly: nine channels go fast when pads are double voices. If a song sounds sparse, switch to OPL3, use a `Custom` budget, or write the music for nine voices like the composers of the time did.
+</Warning>
+
+## Using it from code
+
+The engine lives in the engine-free core (`StefanWebb.Sound.Synths.OPL`), so you can create and render it anywhere: tests, editor tools, command-line renderers.
+
+<CodeGroup>
+```csharp Render a song to WAV
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.OPL;
+
+public static class RenderAdLibDemo
+{
+    public static void Run()
+    {
+        var song = new MidiBuilder()
+            .Tempo(132)
+            .Track("Bass", channel: 0, GeneralMidiProgram.ElectricBassFinger)
+                .Melody(0, "C2:0.5 C3 G2 C3 Bb1 Bb2 F2 Bb2")
+            .Track("Lead", channel: 1, GeneralMidiProgram.LeadSawtooth)
+                .Melody(0, "E5:1 G5 C6:2")
+            .DrumTrack()
+                .Drums("x...x...x...x...", GeneralMidiDrum.BassDrum1)
+                .Drums("....x.......x...", GeneralMidiDrum.AcousticSnare)
+                .Drums("x.x.x.x.x.x.x.x.", GeneralMidiDrum.ClosedHiHat)
+            .Build();
+
+        var synth = new OPLSynthesizer(new OPLSynthesizerSettings
+        {
+            ChipMode = OPLChipMode.OPL2,          // nine channels, mono, four waveforms
+            RenderMode = OPLRenderMode.Authentic, // 49716 Hz engine, 10-bit F-numbers
+        });
+
+        var result = MidiOfflineRenderer.Render(song, synth, new OfflineRenderOptions { SampleRate = 48000 });
+        result.SaveWav("adlib-demo.wav");
+    }
+}
+```
+
+```csharp Live notes in a scene
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+[RequireComponent(typeof(SynthesizerSource))]
+public sealed class AdLibJingle : MonoBehaviour
+{
+    [SerializeField] private OPLSynthesizerAsset opl;
+
+    private SynthesizerSource _source;
+
+    private void Awake()
+    {
+        _source = GetComponent<SynthesizerSource>();
+        _source.Synthesizer = opl;
+    }
+
+    public void PlayFanfare()
+    {
+        _source.ProgramChange(0, (int)GeneralMidiProgram.Trumpet);
+        _source.NoteOn(0, 72, 110);
+        _source.NoteOn(0, 76, 100);
+        _source.NoteOn(0, 79, 100);
+        _source.NoteOn(GeneralMidi.PercussionChannel, (int)GeneralMidiDrum.CrashCymbal1, 120);
+        Invoke(nameof(Release), 0.6f);
+    }
+
+    private void Release() => _source.AllNotesOff();
+}
+```
+
+```csharp Custom settings
+using StefanWebb.Sound.Synths.OPL;
+
+public static class Tweaks
+{
+    public static OPLSynthesizer Make()
+    {
+        var settings = new OPLSynthesizerSettings
+        {
+            ChipMode = OPLChipMode.OPL3,
+            Budget = OPLChannelBudget.Custom,
+            CustomChannels = 32,
+            PanMode = OPLPanMode.Hardware,
+            VelocitySensitivity = 0.6f,
+        };
+        var synth = new OPLSynthesizer(settings) { MasterVolume = 0.8f };
+        synth.Channels[10].IsPercussion = true; // MIDI channel 11 also plays drums
+        return synth;
+    }
+}
+```
+</CodeGroup>
+
+`new OPLSynthesizer(settings, bank)` copies the settings; a `null` bank means the shared built-in bank. Like every synth it must be initialized (`Initialize(sampleRate)`) before rendering; `MidiOfflineRenderer` and the Unity components do that for you. `OPLSynthesizer.ChannelsInUse` and `ChannelBudget` are handy for a debug meter.
+
+## Differences from the hardware
+
+Sonority's OPL is an original implementation written from public descriptions of the YM3812 and YMF262. It follows the chip closely where it matters for the sound, and deliberately departs from it where a MIDI synth in a modern game needs to.
+
+<AccordionGroup>
+  <Accordion title="What is modelled" icon="check-check" defaultOpen>
+    - Logarithmic sine and exponent tables (computed, no ROM), a 10-bit phase, attenuation in 1/256-octave log units.
+    - The four-stage envelope generator in 0.1875 dB steps with 4-bit rates, key scale rate and key scale level, sustaining and percussive envelope types.
+    - All eight waveforms (four on OPL2), the multiplier table including the ×10/×12/×15 quirk, operator-1 feedback, FM and additive connections, the four OPL3 four-operator connection modes.
+    - The chip-wide tremolo and vibrato LFOs with their shallow and deep settings.
+    - In `Authentic` mode: the native 49716 Hz rate, F-number/block pitch quantisation, whole 0.75 dB velocity steps and 16-bit output clipping.
+  </Accordion>
+  <Accordion title="Deliberate differences" icon="git-compare">
+    - **No rhythm mode.** The chip's five-drum percussion mode is not emulated. Drums are ordinary fixed-note patches on the percussion channel, as most DOS General MIDI drivers did it.
+    - **Channel volume, expression and pan are smooth gains** applied after the operators, not total-level writes or 1-bit pan switches (except in `Hardware` pan mode). `Smooth` panning isn't possible on a real chip.
+    - **Dynamic allocation with click-free stealing.** Notes, not MIDI channels, own chip channels; stolen notes fade over ~4 ms instead of cutting.
+    - **More channels on demand** with the `Custom` and `Unlimited` budgets.
+    - **Mod-wheel vibrato** is a separate smooth 5.5 Hz LFO, on top of the chip's VIB.
+    - **OPL2 can play four-op patches** (folded to two-op voices) so OPL3 banks don't go silent.
+    - **Linear resampling** from the chip rate to the output rate, and a DC blocker on the output.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  Need register-level control, for example to play back a captured register dump? `OPLChip` exposes the same engine as a chip you write registers to. See the [OPL engine reference](/api-reference/core/synths#oplchip).
+</Note>
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Instrument banks" icon="folder-open" href="/synthesizers/opl/instrument-banks">
+    Import SBI, IBK, OP2 and WOPL banks, inspect and export them, and mix them with the built-in instruments.
+  </Card>
+  <Card title="Channel routing" icon="split" href="/midi/channel-routing">
+    Keep the OPL on melody and bass and send the drums to another synth.
+  </Card>
+  <Card title="How OPL FM works" icon="graduation-cap" href="/synthesizers/opl/adlib-and-opl">
+    Operators, waveforms, envelopes and the register map.
+  </Card>
+  <Card title="Engine reference" icon="code" href="/api-reference/core/synths#opl-engine">
+    Every public type in `StefanWebb.Sound.Synths.OPL`.
+  </Card>
+</Columns>

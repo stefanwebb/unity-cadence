@@ -22,12 +22,18 @@ namespace StefanWebb.Sound
     [CreateAssetMenu(menuName = "Sonority/Synthesizers/DX7 FM", fileName = "DX7 FM Synth", order = 20)]
     public sealed class DX7SynthesizerAsset : SynthesizerAsset
     {
-        /// <summary>Voice banks (.syx files with DX7 32-voice bulk dumps). Empty = the built-in Sonority FM banks.</summary>
+        /// <summary>Voice banks (.syx files with DX7 32-voice bulk dumps). Empty = the built-in Sonority FM banks. When set, programs select from these banks even with <see cref="generalMidiMapping"/> on.</summary>
         [Tooltip("DX7 voice banks (.syx 32-voice bulk dumps). Programs 0-31 play the first bank, 32-63 the second, and so on. Leave empty to use the built-in Sonority FM 1 and 2 banks.")]
         public List<SysExAsset> banks = new List<SysExAsset>();
 
-        /// <summary>Map GM program numbers to the closest built-in patch and play channel 10 as an FM drum kit.</summary>
-        [Tooltip("Map General MIDI program numbers to the closest built-in patch (ignoring the banks above) and play channel 10 as an FM drum kit. Turn off to select patches from your banks by program number.")]
+        /// <summary>
+        /// Play channel 10 as an FM drum kit and, while no user banks are in use, map General MIDI program numbers to
+        /// the closest built-in patch. If <see cref="banks"/> contains DX7 voice data (or the synth receives a 32-voice
+        /// bulk dump) melodic programs select from those banks by number instead, so your banks are always heard.
+        /// See <see cref="DX7Synthesizer.GeneralMidiMapping"/>.
+        /// </summary>
+        [Tooltip("Channel 10 plays an FM drum kit, and while no banks are assigned above (and no bulk dump was received) GM program numbers map to the closest built-in patch. " +
+                 "With banks assigned, programs select from your banks by number (0-31 first bank, 32-63 second...). Turn off to also play channel 10 melodically.")]
         public bool generalMidiMapping = true;
 
         /// <summary>Program selected on each MIDI channel at start and after a reset (index = channel 0–15).</summary>
@@ -61,6 +67,14 @@ namespace StefanWebb.Sound
         /// <summary>Decodes DX7 banks from SysEx assets; returns the built-in banks if none are found.</summary>
         public static List<DX7Bank> LoadBanks(IEnumerable<SysExAsset> assets)
         {
+            var result = DecodeBanks(assets);
+            if (result.Count == 0) result.AddRange(DX7BuiltInBanks.CreateAll());
+            return result;
+        }
+
+        /// <summary>Decodes DX7 banks from SysEx assets (warning about files without voice data); empty if none are found.</summary>
+        private static List<DX7Bank> DecodeBanks(IEnumerable<SysExAsset> assets)
+        {
             var result = new List<DX7Bank>();
             if (assets != null)
             {
@@ -72,7 +86,6 @@ namespace StefanWebb.Sound
                     result.AddRange(found);
                 }
             }
-            if (result.Count == 0) result.AddRange(DX7BuiltInBanks.CreateAll());
             return result;
         }
 
@@ -88,7 +101,12 @@ namespace StefanWebb.Sound
             if (initialPrograms != null)
                 for (var i = 0; i < Math.Min(16, initialPrograms.Length); i++)
                     synth.InitialPrograms[i] = Mathf.Clamp(initialPrograms[i], 0, 127);
-            if (banks != null && banks.Count > 0) synth.SetBanks(LoadBanks());
+            if (banks != null && banks.Count > 0)
+            {
+                // Only real user data counts as user banks (files without voice data keep the built-in banks and GM mapping).
+                var user = DecodeBanks(banks);
+                if (user.Count > 0) synth.SetBanks(user);
+            }
             lock (_instances)
             {
                 _instances.RemoveAll(w => !w.TryGetTarget(out _));

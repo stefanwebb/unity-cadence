@@ -140,6 +140,11 @@ namespace StefanWebb.Sound.Events
         /// seamlessly at that musical moment if something is already playing.
         /// </summary>
         public TransitionTiming Timing;
+        /// <summary>
+        /// With <see cref="TransitionTiming.AtTick"/>: the position, in ticks of the song <i>currently playing</i>,
+        /// at which to switch (must be ≥ 0; a negative value is rejected with a warning). Ignored for other timings.
+        /// </summary>
+        public long Tick;
     }
 
     /// <summary>Asks a player to stop.</summary>
@@ -191,7 +196,12 @@ namespace StefanWebb.Sound.Events
         public string PlayerId;
         /// <summary>Destination marker name (case-insensitive).</summary>
         public string Marker;
-        /// <summary>When to jump (Immediate, NextBeat, NextBar, NextMarker...).</summary>
+        /// <summary>When to jump (Immediate, NextBeat, NextBar, NextMarker, AtTick...).</summary>
         public TransitionTiming Timing;
+        /// <summary>
+        /// With <see cref="TransitionTiming.AtTick"/>: the song position in ticks at which to jump (must be ≥ 0; a
+        /// negative value is rejected with a warning). Ignored for other timings.
+        /// </summary>
+        public long Tick;
     }
 }

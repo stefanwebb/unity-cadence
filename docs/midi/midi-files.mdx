@@ -1,18 +1,274 @@
 ---
 title: "Reading and writing MIDI files"
 sidebarTitle: "MIDI files"
-description: "Load Standard MIDI Files (type 0 and 1), inspect tracks, events and tempo maps, and write your own .mid files."
+description: "Load Standard MIDI Files (format 0, 1 and 2, plus RIFF .rmi), inspect tracks, events and tempo maps, and write your own .mid files."
 icon: "file-music"
 ---
 
-Sonority includes a complete Standard MIDI File reader and writer in the engine-free core. You can load any type 0 or type 1 file, walk its tracks and events, query its tempo map, and save sequences you generate back to disk.
+Sonority includes a complete Standard MIDI File reader and writer in the engine-free core. You can load any format 0, 1 or 2 file, walk its tracks and events, query its tempo map, and save sequences you generate back to disk. Everything on this page lives in `StefanWebb.Sound.Midi` and works in plain .NET as well as in Unity.
 
-## On this page
+```mermaid
+flowchart LR
+  BYTES[".mid · .midi · .kar · .rmi<br/><small>bytes, stream or path</small>"] -->|"MidiFile.Read / Load"| FILE["MidiFile<br/><small>Format · TicksPerQuarterNote · Tracks · Warnings</small>"]
+  FILE -->|"ToBytes / Save"| BYTES
+  FILE -->|"CreateTempoMap()"| MAP["TempoMap<br/><small>ticks ⇄ seconds ⇄ bars</small>"]
+  FILE -->|"ToSequence()"| SEQ["MidiSequence<br/><small>immutable · merged · ready to play</small>"]
+  BUILD["MidiBuilder"] -->|"Build()"| FILE
+```
 
-- Loading a `.mid` from an imported asset, bytes or a stream
-- Tracks, delta times, PPQN and the tempo map
-- Meta events: tempo, time signature, markers, lyrics, track names
-- Writing files, including from `MidiBuilder`
-- Robustness: running status, malformed files, SysEx
+| Type | What it is |
+| --- | --- |
+| `MidiFile` | A file in memory: format, timing division (PPQN), a list of `MidiTrack`s and the reader's warnings. Mutable. |
+| `MidiTrack` | One `MTrk` chunk: a list of `MidiEvent`s sorted by tick. |
+| `MidiEvent` | One event at an **absolute** tick: a channel message, a meta event or a SysEx packet. |
+| `TempoMap` | Converts between ticks, seconds, sample frames and bars/beats, across tempo and time-signature changes. |
+| `MidiSequence` | An immutable, playback-ready compilation of a file. This is what players and the sequencer consume. |
 
-{/* TODO(phase2) */}
+## Loading a file
+
+<Tabs>
+  <Tab title="Imported asset">
+    Any `.mid`, `.midi`, `.kar` or `.rmi` file in your project imports as a [`MidiFileAsset`](/midi/importer). It stores the raw bytes and parses them the first time you ask:
+
+    ```csharp
+    [SerializeField] private MidiFileAsset songAsset;
+
+    void Inspect()
+    {
+        MidiFile file = songAsset.File;             // parsed lazily, cached
+        if (file == null) { Debug.LogError(songAsset.ParseError); return; }
+        MidiSequence sequence = songAsset.Sequence; // compiled once, cached
+        Debug.Log($"{file.Name}: {file.Tracks.Count} tracks, {sequence.DurationSeconds:0.0} s");
+    }
+    ```
+
+    Treat `asset.File` as read-only: `asset.Sequence` is compiled from it once and cached. To edit, work on `asset.File.Clone()`.
+  </Tab>
+  <Tab title="Bytes">
+    For downloads, mod folders, AssetBundles or `StreamingAssets`, parse the bytes yourself. `TryRead` never throws:
+
+    ```csharp
+    byte[] bytes = File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "Music/theme.mid"));
+    if (!MidiFile.TryRead(bytes, out MidiFile file, out string error))
+    {
+        Debug.LogError("Not a MIDI file: " + error);
+        return;
+    }
+    foreach (string warning in file.Warnings) Debug.LogWarning(warning);
+    ```
+
+    `MidiFile.Read(byte[])` does the same but throws `InvalidDataException` when there's no MIDI data at all.
+  </Tab>
+  <Tab title="Path or stream">
+    ```csharp
+    MidiFile fromDisk = MidiFile.Load("/path/to/song.mid");   // File.ReadAllBytes + Read
+
+    using (var stream = File.OpenRead("/path/to/song.rmi"))
+    {
+        MidiFile rmi = MidiFile.Read(stream);                 // reads the stream to the end
+    }
+    ```
+
+    On platforms where `StreamingAssets` is not a real folder (Android, WebGL), fetch the bytes with `UnityWebRequest` first and use the **Bytes** tab.
+  </Tab>
+  <Tab title="Into a player">
+    A `MidiPlayer` accepts a `MidiFileAsset`, a `MidiFile` or a `MidiSequence`. Wrap a runtime-loaded file in an asset when you want to assign it like an imported one:
+
+    ```csharp
+    MidiFileAsset runtimeAsset = MidiFileAsset.Create(file, "Downloaded song");
+    player.Play(runtimeAsset);
+
+    // or skip the asset:
+    player.Play(file.ToSequence());
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+  Parsing allocates. Do it on the main thread (or a worker thread) and keep the result; never parse on the audio thread. A compiled `MidiSequence` is immutable, so one instance can be shared by any number of players.
+</Note>
+
+## What's in a file
+
+### Format, division and tracks
+
+<ResponseField name="Format" type="int">
+  `0`: one track holding all channels. `1`: several simultaneous tracks; track 0 is conventionally the "conductor" with tempo, time signature and markers. `2`: independent patterns, which Sonority plays one after another.
+</ResponseField>
+
+<ResponseField name="TicksPerQuarterNote" type="int">
+  The timing division (PPQN), 1–32767. New files and `MidiBuilder` default to `MidiFile.DefaultTicksPerQuarterNote` (480).
+</ResponseField>
+
+<ResponseField name="Tracks" type="List<MidiTrack>">
+  The tracks in file order. Each `MidiTrack` has `Events`, `Name` (first Track Name meta event), `InstrumentName`, `EndTick`, `NoteCount` and `ChannelMask` (bit 0 = channel 1).
+</ResponseField>
+
+<ResponseField name="LengthTicks · DurationSeconds · NoteCount · Name" type="properties">
+  Song length in ticks (sum of tracks for format 2), length in seconds at the file's own tempo (builds a tempo map, so cache it), total note count, and the first track's name, which is the song title by convention.
+</ResponseField>
+
+<Info>
+  **SMPTE files.** A few files time events in SMPTE frames instead of beats. The reader converts them on load to an equivalent PPQN with a fixed tempo of one quarter note per second and drops their tempo events, so the rest of Sonority never has to care. `SmpteFramesPerSecond` (24, 25, 29.97 or 30) and `SmpteTicksPerFrame` remember the original timing; both are 0 for ordinary files.
+</Info>
+
+### Events use absolute ticks
+
+On disk every event is preceded by a *delta time*. In memory Sonority stores the **absolute** tick instead, which makes editing, merging and searching trivial. Events at the same tick keep their order, which matters (a Note Off before a Note On of the same key).
+
+```csharp WalkTracks.cs
+Debug.Log($"Format {file.Format}, {file.TicksPerQuarterNote} PPQ, {file.LengthTicks} ticks");
+for (int t = 0; t < file.Tracks.Count; t++)
+{
+    MidiTrack track = file.Tracks[t];
+    Debug.Log($"Track {t}: \"{track.Name}\", {track.NoteCount} notes, channel mask {track.ChannelMask:X4}");
+    foreach (MidiEvent e in track.Events)
+    {
+        switch (e.Kind)
+        {
+            case MidiEventKind.Channel:
+                if (e.IsNoteOn) Debug.Log($"{e.Tick}: {MidiNote.ToName(e.Message.Data1)} on channel {e.Message.Channel}");
+                break;
+            case MidiEventKind.Meta:
+                if (e.IsMeta(MetaEventType.Tempo)) Debug.Log($"{e.Tick}: tempo {60000000.0 / e.TempoMicroseconds:0.#} BPM");
+                else if (e.IsMeta(MetaEventType.Marker)) Debug.Log($"{e.Tick}: marker \"{e.Text}\"");
+                else if (e.IsMeta(MetaEventType.TimeSignature)) Debug.Log($"{e.Tick}: {e.TimeSignatureNumerator}/{e.TimeSignatureDenominator}");
+                break;
+            case MidiEventKind.SysEx:
+                Debug.Log($"{e.Tick}: SysEx {SysEx.ToHex(e.Data)}");
+                break;
+        }
+    }
+}
+```
+
+| `MidiEventKind` | Payload |
+| --- | --- |
+| `Channel` | `Message`: a [`MidiMessage`](/api-reference/core/midi#midimessage) (note, controller, program, bend, pressure). `Message.Channel` is zero-based. |
+| `Meta` | `MetaType` (see below) plus `Data`, the raw bytes. Accessors decode the common ones. |
+| `SysEx` | `Data`: the complete message, starting with `0xF0`. |
+| `SysExEscape` | `Data`: an SMF `F7` packet, either the continuation of a divided SysEx message or raw bytes to send verbatim. |
+
+`GetMergedEvents()` returns every event of every track in one time-ordered array, ordered by tick, then track index, then position in the track, so conductor events come before notes at the same tick. Each event's `Track` field names its source track.
+
+### Meta events
+
+Meta events never reach a synthesizer; they tell the player how to play. `MetaEventType` has a constant for each, and `MidiEvent` has factories and accessors for the ones you'll use:
+
+| Meta | `MetaEventType` | Create with | Read with |
+| --- | --- | --- | --- |
+| Set Tempo | `Tempo` (`0x51`) | `MidiEvent.Tempo(tick, µsPerQuarter)`, `MidiEvent.TempoBpm(tick, bpm)` | `TempoMicroseconds` |
+| Time Signature | `TimeSignature` (`0x58`) | `MidiEvent.TimeSignature(tick, 6, 8)` | `TimeSignatureNumerator`, `TimeSignatureDenominator` |
+| Key Signature | `KeySignature` (`0x59`) | `MidiEvent.KeySignature(tick, -3, minor: true)` | `KeySharpsOrFlats`, `KeyIsMinor` |
+| Marker | `Marker` (`0x06`) | `MidiEvent.TextMeta(tick, MetaEventType.Marker, "chorus")` | `Text` |
+| Cue Point | `CuePoint` (`0x07`) | `TextMeta(..., MetaEventType.CuePoint, ...)` | `Text` |
+| Lyric | `Lyric` (`0x05`) | `TextMeta(..., MetaEventType.Lyric, ...)` | `Text` |
+| Text, Copyright, Track Name, Instrument Name, Program Name, Device Name | `Text`, `Copyright`, `TrackName`, `InstrumentName`, `ProgramName`, `DeviceName` | `TextMeta(...)` | `Text` |
+| End of Track | `EndOfTrack` (`0x2F`) | `MidiEvent.EndOfTrack(tick)` | `IsEndOfTrack` |
+| Anything else | `SequenceNumber`, `ChannelPrefix`, `Port`, `SmpteOffset`, `SequencerSpecific` | `MidiEvent.Meta(tick, type, bytes)` | `Data` |
+
+<Accordion title="Text encoding" icon="languages">
+  SMF text has no declared encoding. When reading, `MidiEvent.Text` decodes valid UTF-8 that contains non-ASCII bytes as UTF-8 and everything else as Latin-1 (one byte, one character), and drops trailing NULs. When writing, `TextMeta` stores ASCII as-is and anything else as UTF-8. `Text` allocates a string; `MidiSequence` decodes every text event once at compile time so playback never has to.
+</Accordion>
+
+## The tempo map
+
+Converting ticks to time needs every tempo change before them. `TempoMap` precomputes that once and is immutable afterwards, so it's safe to read from any thread. Without tempo events the MIDI default of 120 BPM applies; without time signatures, 4/4.
+
+```csharp TempoMapExample.cs
+TempoMap map = file.CreateTempoMap();                 // allocates: cache it (MidiSequence.TempoMap is cached for you)
+long tick = 1920;
+double seconds = map.TicksToSeconds(tick);
+MusicalPosition pos = map.TicksToMusicalPosition(tick); // zero-based bar/beat/tick
+Debug.Log($"tick {tick} = {seconds:0.000} s = bar {pos}"); // "bar 2.1.000" in 4/4 at 480 PPQ
+long bar8 = map.BarToTicks(7);                        // the 8th bar
+double bpm = map.BpmAt(bar8);
+long frame = map.TicksToFrame(bar8, 48000);           // the exact frame the sequencer plays it at
+```
+
+| Member | Returns |
+| --- | --- |
+| `TicksToSeconds(tick)` / `SecondsToTicks(seconds)` | Time ⇄ fractional ticks. |
+| `TicksToFrame(tick, sampleRate)` | The sample frame at which an event at that tick plays: the first frame at or after its time. This is exactly the frame `MidiSequencer` uses at tempo scale 1. |
+| `BpmAt(tick)`, `MicrosecondsPerQuarterAt(tick)`, `InitialBpm` | Tempo. |
+| `TimeSignatureAt(tick)`, `TicksPerBeatAt(tick)`, `TicksPerBarAt(tick)` | Meter. A beat follows the denominator: an eighth note in 6/8. |
+| `TicksToMusicalPosition(tick)` / `MusicalPositionToTicks(bar, beat, tick)` / `BarToTicks(bar)` | Ticks ⇄ zero-based bar/beat/tick. |
+| `NextBarTick`, `CeilingBarTick`, `NextBeatTick`, `CeilingBeatTick` | Quantize a position to the next bar or beat (what `TransitionTiming.NextBar` uses). |
+| `BarCount(lengthTicks)` | Bars needed to hold a length; a partial last bar counts. |
+| `TempoCount`, `GetTempoTick(i)`, `GetTempoMicroseconds(i)`, `TimeSignatureCount`, `GetTimeSignatureTick(i)`, `GetTimeSignature(i)` | Walk the segments. |
+
+<Warning>
+  `MusicalPosition` fields are **zero-based**: `new MusicalPosition(0, 0, 0)` is the very first beat. Its `ToString()` prints the one-based form, `"1.1.000"`, so what you log matches what a sequencer app shows. A meter change in the middle of a bar starts a new bar.
+</Warning>
+
+## Compiling for playback
+
+`MidiFile` is an editable document. Players want something faster and safer, so `file.ToSequence()` compiles it into a `MidiSequence`:
+
+- all tracks merged into one time-ordered array, End of Track events dropped except one final one at `LengthTicks`;
+- SysEx messages divided across `F0`/`F7` packets joined back together;
+- every text event decoded in advance, so the audio thread never allocates a string;
+- the tempo map, markers (`Markers`, `FindMarker`, `NextMarkerTick`) and loop points (`LoopStartTick`, `LoopEndTick`, `Cc111Tick`, `HasLoopPoints`) extracted;
+- statistics: `DurationSeconds`, `BarCount`, `NoteCount`, `FirstNoteTick`, `ChannelMask`.
+
+A sequence never changes after it's built, and later edits to the source `MidiFile` don't affect it. Loop-point rules are covered in [The sequencer](/midi/sequencer#loop-points).
+
+## Writing files
+
+Build tracks by hand, or let [`MidiBuilder`](/midi/midi-builder) do the bookkeeping. `MidiTrack.Add` keeps events sorted and keeps End of Track last, and the writer sorts any unsorted track and always ends each track with exactly one End of Track (at its last event), so the bookkeeping is forgiving.
+
+```csharp WriteFile.cs
+var file = new MidiFile(ticksPerQuarterNote: 480);
+
+var conductor = new MidiTrack("My Song");                       // name = Track Name meta at tick 0
+conductor.Add(MidiEvent.TempoBpm(0, 140));
+conductor.Add(MidiEvent.TimeSignature(0, 3, 4));
+conductor.Add(MidiEvent.TextMeta(0, MetaEventType.Marker, "loopStart"));
+
+var melody = new MidiTrack("Melody");
+melody.Add(0, MidiMessage.ProgramChange(0, (int)GeneralMidiProgram.Flute));
+melody.Add(0, MidiMessage.NoteOn(0, 72, 100));
+melody.Add(480, MidiMessage.NoteOff(0, 72));
+
+file.Tracks.Add(conductor);
+file.Tracks.Add(melody);
+foreach (var t in file.Tracks) t.NormalizeEndOfTrack(1440);     // optional: pad every track to one 3/4 bar
+
+file.Save(Path.Combine(Application.persistentDataPath, "my-song.mid"));
+byte[] smf = file.ToBytes(useRunningStatus: true);
+
+MidiFile copy = file.Clone();
+copy.ConvertToFormat0();                                         // one merged track, for format-0-only players
+```
+
+| Member | Does |
+| --- | --- |
+| `ToBytes(useRunningStatus = true)` | Serializes to SMF bytes. Running status makes files smaller; turn it off for picky hardware. |
+| `Write(stream, useRunningStatus)` / `Save(path, useRunningStatus)` | Writes to a stream or a file. |
+| `ConvertToFormat0()` | Merges all tracks into one, in place. |
+| `Clone()` | New track lists (event payload arrays are shared and treated as immutable). |
+| `MidiTrack.Sort()` | Stable sort by tick, if you added to `Events` directly out of order. |
+| `MidiTrack.NormalizeEndOfTrack(minTick)` | Removes stray End of Track events and adds one at the end. |
+
+From a builder it's one line: `new MidiBuilder()...ToBytes()` or `builder.Build().Save(path)`.
+
+## Robustness
+
+Real-world MIDI files are often slightly broken: written by old trackers, truncated by downloads, or wrapped in Windows RIFF containers. The reader recovers from everything it can and records each repair in `file.Warnings` (capped at 50 messages):
+
+<Columns cols={2}>
+  <Card title="Containers and headers" icon="package-open">
+    RIFF RMID (`.rmi`) wrappers, junk before the `MThd` header, unusual header lengths, a track count that doesn't match the header, unknown formats (treated as format 1), format 0 files with several tracks.
+  </Card>
+  <Card title="Chunks" icon="layers">
+    Unknown chunks are skipped. Chunk lengths that are too short or too long are detected and the reader resynchronizes on the next `MTrk`. Truncated tracks and missing End of Track events are repaired.
+  </Card>
+  <Card title="Messages" icon="binary">
+    Running status, Note On with velocity 0 as Note Off, illegal system real-time bytes inside tracks (skipped), data bytes without a status, messages missing data bytes (dropped), over-long variable-length numbers.
+  </Card>
+  <Card title="SysEx" icon="cpu">
+    `F0` events become complete `F0 … F7` messages. `F7` escape packets are kept, and divided SysEx messages are joined when the file is compiled to a `MidiSequence`.
+  </Card>
+</Columns>
+
+Only data with no `MThd` header at all, a truncated header or no tracks throws `InvalidDataException` (or makes `TryRead` return false). The [importer](/midi/importer) shows every warning in the Console and in the Inspector's **Reader warnings** foldout.

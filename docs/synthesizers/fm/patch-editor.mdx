@@ -1,17 +1,207 @@
 ---
 title: "FM patch editor"
 sidebarTitle: "Patch editor"
-description: "Design FM patches visually: algorithm diagram, operator envelopes, ratios, levels and keyboard scaling, with live preview."
+description: "Design DX7 patches visually in the Unity Editor: algorithm diagram, operator envelopes, ratios, levels and keyboard scaling, with live auditioning, Undo, and saving to .syx."
 icon: "sliders-vertical"
 ---
 
-The FM patch editor window makes FM programming approachable: see the algorithm as a diagram, drag operator levels and ratios, shape envelopes, and audition every change from an on-screen keyboard.
+The **DX7 Patch Editor** window makes FM programming approachable. It draws the current algorithm, plots every envelope for the note you're playing, puts all 155 voice parameters on sliders, and auditions each change a moment after you make it, without entering Play Mode. Banks are saved as standard DX7 `.syx` files.
 
-## On this page
+<Frame caption="The window's layout: toolbar, voice list, voice panel with algorithm and pitch envelope, six operator columns and an on-screen keyboard.">
+  <div style={{fontFamily: "Inter, sans-serif", fontSize: "11px", background: "#1e1b2e", color: "#d8d4f0", borderRadius: "10px", padding: "10px", lineHeight: 1.35}}>
+    <div style={{display: "flex", gap: "6px", flexWrap: "wrap", background: "#2a2640", borderRadius: "6px", padding: "6px 8px", marginBottom: "4px"}}>
+      <span style={{background: "#3b3560", borderRadius: "4px", padding: "1px 8px"}}>Sonority FM 1 (built-in) ▾</span>
+      <span style={{background: "#3b3560", borderRadius: "4px", padding: "1px 8px"}}>SysEx asset ◎</span>
+      <span>Import…</span><span>New Bank</span><span>Save…</span><span>Save As…</span><span>Export Voice…</span><span>Revert</span>
+      <span style={{marginLeft: "auto", color: "#ffb547"}}>● modified</span>
+    </div>
+    <div style={{display: "flex", gap: "8px", flexWrap: "wrap", background: "#2a2640", borderRadius: "6px", padding: "6px 8px", marginBottom: "8px"}}>
+      <span>▶ Play</span><span>■ Stop</span><span style={{background: "#3b3560", borderRadius: "4px", padding: "0 6px"}}>Vintage</span><span style={{background: "#3b3560", borderRadius: "4px", padding: "0 6px"}}>Chord</span><span style={{background: "#6D3AE8", borderRadius: "4px", padding: "0 6px", color: "#fff"}}>Play on edit</span>
+      <span>Velocity ━━━●━ 100</span><span>Hold (s) ━●━━━ 1.2</span><span>Mod wheel ●━━━━ 0</span>
+    </div>
+    <div style={{display: "flex", gap: "8px"}}>
+      <div style={{width: "18%", minWidth: "90px", background: "#24203a", borderRadius: "6px", padding: "6px"}}>
+        <div style={{fontWeight: 700, marginBottom: "4px"}}>Sonority FM 1</div>
+        <div style={{background: "#3d7be6", color: "#fff", borderRadius: "3px", padding: "1px 4px"}}>01 TINE EP</div>
+        <div style={{padding: "1px 4px"}}>02 BELL EP</div>
+        <div style={{padding: "1px 4px"}}>03 FM PIANO</div>
+        <div style={{padding: "1px 4px"}}>04 HARPSICHRD</div>
+        <div style={{padding: "1px 4px", opacity: 0.6}}>…</div>
+        <div style={{marginTop: "6px", opacity: 0.8}}>Copy · Paste · Init</div>
+      </div>
+      <div style={{flex: 1, display: "flex", flexDirection: "column", gap: "8px"}}>
+        <div style={{display: "flex", gap: "8px", flexWrap: "wrap"}}>
+          <div style={{flex: "1 1 120px", background: "#24203a", borderRadius: "6px", padding: "6px"}}>
+            <div style={{fontWeight: 700}}>Voice 1</div>
+            <div>Name · Algorithm · Feedback</div><div>Osc Key Sync · Transpose</div>
+            <div style={{fontWeight: 700, marginTop: "4px"}}>LFO</div><div>Wave · Speed (Hz) · Delay (s)</div><div>Depths · Key Sync · Pitch Mod Sens</div>
+          </div>
+          <div style={{flex: "1 1 120px", background: "#24203a", borderRadius: "6px", padding: "6px", textAlign: "center"}}>
+            <div style={{fontWeight: 700, textAlign: "left"}}>Algorithm 5</div>
+            <div style={{display: "flex", justifyContent: "center", gap: "10px", marginTop: "4px"}}>
+              <div><div style={{background: "#e08a3c", borderRadius: "3px", padding: "1px 6px", marginBottom: "4px"}}>2</div><div style={{background: "#3d7be6", borderRadius: "3px", padding: "1px 6px"}}>1</div></div>
+              <div><div style={{background: "#e08a3c", borderRadius: "3px", padding: "1px 6px", marginBottom: "4px"}}>4</div><div style={{background: "#3d7be6", borderRadius: "3px", padding: "1px 6px"}}>3</div></div>
+              <div><div style={{background: "#e08a3c", borderRadius: "3px", padding: "1px 6px", marginBottom: "4px", outline: "2px solid #e04a4a"}}>6</div><div style={{background: "#3d7be6", borderRadius: "3px", padding: "1px 6px"}}>5</div></div>
+            </div>
+            <div style={{fontSize: "9px", opacity: 0.7, marginTop: "4px"}}>blue = carrier · orange = modulator · red = feedback</div>
+          </div>
+          <div style={{flex: "1 1 140px", background: "#24203a", borderRadius: "6px", padding: "6px"}}>
+            <div style={{fontWeight: 700}}>Pitch EG</div>
+            <svg viewBox="0 0 120 30" style={{width: "100%", height: "34px"}}><polyline points="0,8 15,15 60,15 100,15 120,15" fill="none" stroke="#8fe07a" strokeWidth="1.5" /></svg>
+            <div>Rate 1–4 · Level 1–4</div>
+          </div>
+        </div>
+        <div style={{display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "4px"}}>
+          {["OP1 carrier", "OP2 mod", "OP3 carrier", "OP4 mod", "OP5 carrier", "OP6 mod"].map((t, i) => (
+            <div key={t} style={{background: "#24203a", borderRadius: "6px", padding: "4px"}}>
+              <div style={{fontWeight: 700, color: i % 2 === 0 ? "#7fb0ff" : "#f2a35e"}}>■ {t}</div>
+              <svg viewBox="0 0 60 20" style={{width: "100%", height: "20px"}}><polyline points="0,20 3,2 20,8 45,12 60,20" fill="none" stroke={i % 2 === 0 ? "#7fb0ff" : "#f2a35e"} strokeWidth="1.3" /></svg>
+              <div style={{fontSize: "9px", opacity: 0.75}}>Mode · Coarse · Fine · Detune · Level · Rates · Levels · Vel · AMS · Scaling</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div style={{marginTop: "8px", height: "26px", borderRadius: "4px", background: "repeating-linear-gradient(90deg, #f4f2ff 0 10px, #9a96b8 10px 11px)", position: "relative"}}>
+      <span style={{position: "absolute", left: "38%", top: 0, width: "10px", height: "26px", background: "#6D3AE8"}} />
+    </div>
+  </div>
+</Frame>
 
-- Opening the editor
-- Algorithm and feedback
-- Operator frequency, level, envelope and scaling controls
-- Saving patches and banks
+## Opening the editor
 
-{/* TODO(phase2) */}
+<Columns cols={2}>
+  <Card title="From the menu" icon="app-window">
+    **Window > Sonority > DX7 Patch Editor** opens the window on the built-in **Sonority FM 1** bank.
+  </Card>
+  <Card title="From a DX7 FM asset" icon="mouse-pointer-click">
+    In a `DX7SynthesizerAsset`'s Inspector, **double-click** any patch to open it in the editor, or press **Open Patch Editor**.
+  </Card>
+</Columns>
+
+The window needs a fair amount of room (at least 1180 × 720 pixels); dock it on a wide monitor or float it.
+
+## The toolbar
+
+<Tabs>
+  <Tab title="Bank row">
+    | Control | What it does |
+    | --- | --- |
+    | **Bank menu** | Switch between the built-in *Sonority FM 1* and *Sonority FM 2*, or show the asset or file you're editing. |
+    | **SysEx asset field** | Drop a `.syx` `SysExAsset` here to edit it. If the file holds several banks, the first is edited. |
+    | **Import…** | Load a `.syx` file from anywhere on disk. |
+    | **New Bank** | Start a fresh bank of 32 *INIT VOICE*s. |
+    | **Save** / **Save…** | Save an asset in place. Built-in banks, imported files and new banks show **Save…** and are saved as a new `.syx` in your `Assets` folder. |
+    | **Save As…** | Save the bank as a new 32-voice bulk dump `.syx`. |
+    | **Export Voice…** | Save just the current voice as a single-voice dump `.syx`. |
+    | **Revert** | Discard unsaved changes. |
+    | **● modified** | Shown while there are unsaved changes. Switching banks asks before discarding them. |
+  </Tab>
+  <Tab title="Audition row">
+    | Control | What it does |
+    | --- | --- |
+    | **▶ Play** / **■ Stop** | Play the audition note with the current voice, or stop. |
+    | **Vintage** | Audition through the lo-fi DX7 output stage (12-bit converter, output filter, noise floor). |
+    | **Chord** | Audition a major triad instead of a single note. |
+    | **Play on edit** | Re-audition automatically a moment after each change (on by default). |
+    | **Velocity** | Note velocity, 1–127: try soft and hard to hear velocity sensitivity. |
+    | **Hold (s)** | How long the note is held before its release, 0.1–6 seconds. |
+    | **Mod wheel** | Mod wheel position during the audition, to hear vibrato and the other mod-wheel routings. |
+  </Tab>
+</Tabs>
+
+Auditions are rendered offline through a private synth and played back in the Editor, so they work without entering Play Mode and never disturb your scene.
+
+## Voice list
+
+The left column lists the bank's 32 voices. **Click** to select, **double-click** to audition, **right-click** for *Copy*, *Paste*, *Init Voice* and *Audition*. The **Copy · Paste · Init** buttons below the list act on the selected voice; the clipboard survives switching banks, so it's the way to move a voice from one bank to another.
+
+Every edit in the window supports **Undo** and **Redo**.
+
+## Voice: algorithm, feedback and LFO
+
+The top panel holds the parameters that apply to the whole voice.
+
+<Columns cols={3}>
+  <Card title="Voice" icon="settings-2">
+    **Name** (10 characters; press Enter to apply), **Algorithm** 1–32, **Feedback** 0–7, **Osc Key Sync** (restart every operator's phase on each note) and **Transpose** ±24 semitones.
+  </Card>
+  <Card title="Algorithm diagram" icon="git-fork">
+    The current algorithm drawn as operator boxes: **blue** carriers, **orange** modulators and a **red** feedback loop. It redraws as you change the algorithm, and dims operators you've muted.
+  </Card>
+  <Card title="Pitch EG" icon="activity">
+    The pitch envelope plotted in semitones, with its four rates and levels. Level 50 means no pitch change; each level shows its offset in semitones.
+  </Card>
+</Columns>
+
+The **LFO** section has the waveform (*Triangle*, *Saw Down*, *Saw Up*, *Square*, *Sine*, *S&H*), **Speed** (shown in Hz), **Delay** (shown in seconds), **Pitch Mod Depth**, **Amp Mod Depth**, **Key Sync** and **Pitch Mod Sens**. The LFO's pitch depth sets constant vibrato; the mod wheel adds more on top, scaled by **Pitch Mod Sens**.
+
+<Callout icon="lightbulb">
+  Changing the algorithm keeps every operator's settings, so you can flip through algorithms to hear the same six operators wired differently. Operators that turn from modulators into carriers can suddenly be loud: turn their **Level** down first.
+</Callout>
+
+## Operators
+
+Six columns, OP1 to OP6, each headed **carrier** or **mod** for the current algorithm. Every column shows the operator's frequency (×ratio or Hz) and output level, and a plot of its **envelope as it will behave on the audition note**, including keyboard rate scaling.
+
+The checkbox in each header **mutes the operator for auditioning only**. Solo a modulator's carrier to hear the pure tone, then unmute the modulator to hear what it adds. Mutes are not saved with the patch.
+
+| Group | Controls | Range | What it does |
+| --- | --- | --- | --- |
+| **Frequency** | Mode | Ratio / Fixed | *Ratio* tracks the key; *Fixed* plays the same frequency on every key (for drums and noises). |
+| | Coarse | 0–31 | Ratio mode: 0 = ×0.5, n = ×n. Fixed mode: 1, 10, 100 or 1000 Hz. |
+| | Fine | 0–99 | Ratio mode: +1% of the coarse value per step. Fixed mode: ×10^(fine/100). |
+| | Detune | −7–+7 | A small offset for chorusing between operators. |
+| **Level** | Level | 0–99 | Output level, about 0.75 dB per step. On a modulator this is the modulation index: its brightness. |
+| **Envelope** | Rate 1–4, Level 1–4 | 0–99 | The four-rate, four-level envelope (see [How FM synthesis works](/synthesizers/fm/how-fm-works#the-dx7-envelope-four-rates-four-levels)). |
+| **Sensitivity** | Vel Sens | 0–7 | How much velocity affects the operator's level. |
+| | AMS | 0–3 | Amplitude-modulation sensitivity: how much LFO tremolo (and EG bias) the operator receives. |
+| | Rate Scl | 0–7 | Keyboard rate scaling: envelopes get faster for higher keys. |
+| **Level scaling** | Break Pt | A-1 to C8 | The key where level scaling starts (shown as a note name; C3 = middle C, MIDI 60). |
+| | L Depth, R Depth | 0–99 | How strongly level changes below and above the break point. |
+| | L Curve, R Curve | −LIN, −EXP, +EXP, +LIN | Whether level falls (−) or rises (+), linearly or exponentially, away from the break point. |
+
+Hover over any slider to see the parameter's full DX7 name, such as *OP3 Output Level*.
+
+## The keyboard
+
+A four-octave keyboard runs along the bottom of the window. **Click a key** to audition it; it becomes the new audition note, and every envelope plot redraws for that key. The **◀ ▶** buttons shift the keyboard by an octave.
+
+## Your first patch: a two-pair electric piano
+
+A quick tour of the workflow, building a tine-style electric piano from scratch on algorithm 5 (three modulator–carrier pairs; we use two).
+
+<Steps>
+  <Step title="Start clean">
+    Press **New Bank**, or select a voice you don't need and press **Init**. Name it `MY EP`.
+  </Step>
+  <Step title="Choose the algorithm">
+    Set **Algorithm** to 5. The diagram shows three pairs: 2 → 1, 4 → 3 and 6 → 5.
+  </Step>
+  <Step title="Body pair: OP1 and OP2">
+    OP1 (carrier): Coarse 1, Level 99, Rates `95 30 20 50`, Levels `99 75 0 0`, Rate Scl 3, so the tone decays like a struck tine, faster on high notes.
+
+    OP2 (modulator): Coarse 1, Level 70, Rates `95 50 30 50`, Levels `99 40 0 0`, **Vel Sens 6**. Play soft and hard: the attack barks only when you dig in.
+  </Step>
+  <Step title="Tine pair: OP3 and OP4">
+    OP3 (carrier): Coarse 1, Level 80, the same envelope as OP1, Detune +2.
+
+    OP4 (modulator): **Coarse 14**, Level 60, Rates `99 75 50 50`, Levels `99 0 0 0`. That very short, high-ratio burst is the metallic "ping" of the tine.
+  </Step>
+  <Step title="Finish and save">
+    Leave OP5 and OP6 at level 0. Add a gentle tremolo with LFO **Wave** Triangle, **Speed** 30 and **Amp Mod Depth** 10, and set **AMS** to 1 on OP1 and OP3. Turn on **Chord**, try different velocities, then **Save…** the bank into your project.
+  </Step>
+</Steps>
+
+## Using your patches
+
+A saved bank is an ordinary `.syx` `SysExAsset`. Add it to a DX7 FM asset's **Voice Banks** list with **General MIDI Mapping** off, and its voices answer program numbers 0–31 (see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks)). An exported single voice can also be sent at runtime as SysEx, or decoded into a `DX7Patch` and applied with `QueuePatch`.
+
+<Columns cols={2}>
+  <Card title="How FM synthesis works" icon="graduation-cap" href="/synthesizers/fm/how-fm-works">
+    Recipes for pianos, basses, bells, brass and organs.
+  </Card>
+  <Card title="Sonority FM patch list" icon="list-music" href="/synthesizers/fm/patch-list">
+    64 patches to open, study and remix.
+  </Card>
+</Columns>

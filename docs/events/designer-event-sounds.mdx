@@ -1,16 +1,219 @@
 ---
 title: "Designer event sounds"
-description: "Let designers pick any IEvent type from a dropdown and assign a sound to it, with no code at all."
+description: "Let designers pick any IEvent type from a searchable dropdown, add field filters and assign a sound to it, with no code at all: SoundEventTrigger and EventSoundMap."
 icon: "mouse-pointer-click"
 ---
 
-Designers should not need a programmer to make an event audible. The designer-driven event sound component lists every `IEvent` type in your project in a searchable dropdown; pick one, pick a sound event, done.
+Designers shouldn't need a programmer to make an event audible. The **Sound Event Trigger** component lists every `IEvent` struct in your project in a searchable dropdown: pick one, pick a sound event, optionally add a condition like `Headshot == true`, done. For rules you want to reuse across scenes, put them in an **Event Sound Map** asset.
 
-## On this page
+## Your first trigger
 
-- Adding the component and choosing an event type from the dropdown
-- Mapping many events to sounds in one table
-- How the type is stored so renames do not silently break it
-- Limitations compared to the typed version
+<Steps>
+  <Step title="Add the component">
+    Select a GameObject (a "Level Audio" object, or the object the sounds belong to) and choose **Add Component > Sonority > Sound Event Trigger**.
+  </Step>
+  <Step title="Add a binding">
+    Click **+** under **Bindings**. Each binding is one rule: *when this event is raised (and the filters match), play this sound*.
+  </Step>
+  <Step title="Pick the event type">
+    Click the **Event Type** button (it says **(none)**). A searchable dropdown titled **IEvent types** opens, listing every struct that implements `StefanWebb.Events.IEvent`, grouped by namespace. Type a few letters to filter, then pick your event.
+  </Step>
+  <Step title="Assign the sound">
+    Drag a `SoundEvent` into **Sound**. Leave **Position** on **Event Position** to play the sound where the event happened.
+  </Step>
+  <Step title="Play">
+    Enter Play mode and raise the event from anywhere. The trigger subscribes while it's enabled.
+  </Step>
+</Steps>
 
-{/* TODO(phase2) */}
+### Binding fields
+
+Every binding, whether it's on a Sound Event Trigger or in an Event Sound Map, has the same fields (`EventSoundBinding`):
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Event Type** | `EventTypeReference` | (none) | The game event that triggers the sound. Picked from a dropdown of every `IEvent` struct. |
+| **Sound** | `SoundEvent` | none | The sound to play. |
+| **Position** | `SoundPositionMode` | Event Position | Where the sound plays (see below). |
+| **Volume** | `float` (0–2) | 1 | Volume multiplier. |
+| **Pitch** | `float` (0.1–3) | 1 | Pitch multiplier. |
+| **Filters** | list of `EventFieldFilter` | empty | Conditions on the event's fields. **All** must match. |
+
+| Position | Plays… |
+| --- | --- |
+| **Event Position** | At the event's position (`IPositionalEvent`, or a public `Vector3` named `Position`, `WorldPosition` or `Point`); else at the owner's transform; else 2D. |
+| **At This Transform** | At the owner's position when the event is raised. |
+| **Follow This Transform** | Attached to the owner while it plays. |
+| **Non Positional** | 2D. |
+| **UI** | As a UI sound: 2D, UI bus, unaffected by listener pause. |
+
+The "owner" is the Sound Event Trigger's GameObject. Bindings activated without an owner (global maps) fall back to 2D for the transform modes.
+
+### Sound Event Trigger fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| **Bindings** | list of `EventSoundBinding` | Inline rules, active while the component is enabled. |
+| **Maps** | list of `EventSoundMap` | Shared map assets to activate while the component is enabled. Their transform-based modes use this GameObject. |
+
+## Filters
+
+Filters make a binding conditional on the event's data: play the "player 1 hurt" grunt only when `PlayerIndex == 0`, the big explosion only when `Damage >= 50`.
+
+Each filter is one line in the Inspector: **member**, **operator**, **value**.
+
+- **Member** is a dropdown of the event's public fields and properties of supported types, shown as `Name : type`. (Pick the event type first; until then it's a text box.)
+- **Operator** offers `==`, `!=`, `<`, `<=`, `>`, `>=` for numbers and enums, and `==`, `!=` for everything else.
+- **Value** adapts to the member's type: a toggle for `bool`, a dropdown of names for an enum, an object field for object references, and a text box for numbers and strings.
+
+| Member type | Operators | Compared how |
+| --- | --- | --- |
+| `int`, `float`, `double`, `long`, `uint`, `short`, `byte` | all six | Numerically. Type numbers with a `.` decimal point (parsed with the invariant culture). |
+| `bool` | `==`, `!=` | `true` or `false`. |
+| enums | all six | By the enum's underlying value, so `<` and `>` follow declaration order for default enums. |
+| `string` | `==`, `!=` | Exact, case-sensitive match. A null string counts as empty. |
+| `UnityEngine.Object` references (`GameObject`, components, assets) | `==`, `!=` | By reference. A `GameObject` matches any of its components and vice versa. An empty value matches null. |
+
+Other member types (`Vector3`, custom structs, arrays…) aren't listed. Filters are compiled once, when the binding subscribes, into typed readers, so evaluating them doesn't allocate (see [Limitations](#limitations-compared-to-the-typed-version) for the one exception).
+
+<Warning>
+  If a filter can't be compiled (the member was renamed, or the value doesn't parse as the member's type), Sonority logs a warning like `[Sonority] Filter on 'EnemyKilled.Combo': 'lots' is not a number; filter ignored.` and **drops that filter**: the binding then plays **without** that condition. Watch the Console after renaming event fields.
+</Warning>
+
+<Info>
+  Scene objects can be used as filter values only on a Sound Event Trigger in the same scene. Event Sound Map assets, like all assets, can only reference other assets.
+</Info>
+
+## Mapping many events in one table
+
+An **Event Sound Map** is a ScriptableObject holding a list of bindings, the same rows as a trigger's **Bindings**. Create one with **Assets > Create > Sonority > Event Sound Map**.
+
+Use maps for rules that are the same everywhere ("every `EnemyKilled` plays the kill confirm"), so you can edit them in one place and reuse them across scenes. A map does nothing on its own; activate it in one of three ways:
+
+<Tabs>
+  <Tab title="On a trigger">
+    Add the map to a Sound Event Trigger's **Maps** list. It's active while that component is enabled, and **Follow / At This Transform** use the trigger's GameObject. Good for per-level or per-character sound sets.
+  </Tab>
+  <Tab title="Globally">
+    Add the map to the Sound Manager's **Global Event Sound Maps** list (in the scene's Sound Manager Inspector, visible when Zero-Alloc Events is installed). It's activated as soon as the Sound Manager initializes and stays active for the session. There's no owner transform, so transform-based position modes fall back to 2D.
+  </Tab>
+  <Tab title="From code">
+    Call `Activate(owner)` and keep the returned `IDisposable`; dispose it to deactivate.
+
+    ```csharp LevelSounds.cs
+    using System;
+    using StefanWebb.Sound.Events;
+    using UnityEngine;
+
+    public sealed class LevelSounds : MonoBehaviour
+    {
+        [SerializeField] private EventSoundMap levelMap;
+        private IDisposable _active;
+
+        private void OnEnable() => _active = levelMap.Activate(transform);
+
+        private void OnDisable()
+        {
+            _active?.Dispose();
+            _active = null;
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Bindings and maps are read when they subscribe. If you change them at runtime, call `SoundEventTrigger.Resubscribe()` (or disable and re-enable the component):
+
+```csharp RuntimeBindings.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class RuntimeBindings : MonoBehaviour
+{
+    [SerializeField] private SoundEventTrigger trigger;
+    [SerializeField] private SoundEvent headshotDing;
+
+    private void Start()
+    {
+        var binding = new EventSoundBinding
+        {
+            eventType = EventTypeReference.Of<MyGame.EnemyKilled>(),
+            sound = headshotDing,
+            position = SoundPositionMode.UI,
+        };
+        binding.filters.Add(new EventFieldFilter { member = "Headshot", op = FilterOperator.Equal, value = "true" });
+
+        trigger.Bindings.Add(binding);
+        trigger.Resubscribe(); // apply now (otherwise on the next enable)
+    }
+}
+```
+
+## How the type is stored
+
+The event type is an `EventTypeReference`, a serializable class that stores the type's **assembly-qualified name without version**:
+
+```yaml In the .unity / .prefab / .asset file
+eventType:
+  typeName: MyGame.EnemyKilled, Assembly-CSharp
+```
+
+When the component subscribes, the name is resolved with `Type.GetType` (once, then cached). That has consequences worth knowing:
+
+<AccordionGroup>
+  <Accordion title="Renaming or moving the struct breaks the reference" icon="unlink" defaultOpen>
+    Renaming the struct, changing its namespace, or moving it into another assembly (a new `.asmdef`) changes the stored name. Nothing breaks *silently*, though:
+
+    - In the Inspector, the Event Type button turns **red** and reads **EnemyKilled (missing)**; hover it to see the full stored name.
+    - At runtime the binding is skipped with a warning: `[Sonority] Event type 'MyGame.EnemyKilled, Assembly-CSharp' was not found or is not an IEvent struct; binding ignored.`
+
+    **To fix it**, pick the event again from the dropdown. For many references, search your project's `.unity`, `.prefab` and `.asset` files (with Asset Serialization set to Force Text) for the old `typeName` and replace it. Unity's `[MovedFrom]` attribute does **not** apply here.
+  </Accordion>
+  <Accordion title="Only non-generic structs implementing IEvent are offered" icon="filter">
+    The dropdown lists value types that implement `StefanWebb.Events.IEvent`, skipping generic and compiler-generated types. Nested structs appear as `Outer.Inner`. If the list says **No matching types found**, check that your event is a `struct` (not a class) and that its assembly compiles.
+  </Accordion>
+  <Accordion title="Player builds, IL2CPP and code stripping" icon="package">
+    - **Type names resolve in builds.** An event type you raise from code is compiled into the build, so `Type.GetType` finds it. An event that no code ever raises can't trigger anything anyway.
+    - **Generic subscriptions are created at runtime.** For each binding, Sonority builds a typed handler (`EventSoundRelay<TEvent>`, plus typed filter readers) with `MakeGenericType`, so raising the event never boxes it. These types are marked `[Preserve]`, and Unity 6's IL2CPP runs generic instances created at runtime through shared generic code, so this works on every platform. That shared code is a little slower than a closed type; for very hot events, prefer [`SoundOnEvent<TEvent>`](/events/sound-on-event).
+    - **Filtered properties.** With **Managed Stripping Level** set to High, a property getter that nothing but a filter reads can be stripped. Add `[UnityEngine.Scripting.Preserve]` to such properties, or filter on fields instead. No `link.xml` entries are needed for Sonority itself.
+  </Accordion>
+</AccordionGroup>
+
+You can use `EventTypeReference` in your own components too; it gets the same dropdown:
+
+| Member | Description |
+| --- | --- |
+| `EventTypeReference.Of<T>()` | A reference to event type `T`. |
+| `new EventTypeReference(Type)` | A reference to any type. |
+| `TypeName` | The stored `"Namespace.Type, Assembly"` string. |
+| `Type` | The resolved type, or null if it can't be found. |
+| `IsValidEventType` | True if the type resolves to a non-generic struct implementing `IEvent`. |
+| `DisplayName` | `"EnemyKilled"`, `"EnemyKilled (missing)"` or `"(none)"`. |
+
+## Limitations compared to the typed version
+
+| | Sound Event Trigger / map | [`SoundOnEvent<TEvent>`](/events/sound-on-event) |
+| --- | --- | --- |
+| Code | None | One line, plus any overrides |
+| Conditions | Field filters, all must match | Any C# in `ShouldPlay` |
+| Sound choice, volume | Fixed per binding (add one binding per variant, with filters) | Computed from the event |
+| Positions | `IPositionalEvent` or a `Position`/`WorldPosition`/`Point` member | Anything, via `GetPosition` |
+| Renames | Break the stored reference (shown as missing) | Compiler-checked |
+| Setup cost | Reflection and filter compilation once per binding when enabled | None |
+| Per-event cost | No allocation, except fields of structs that contain references (boxed) | No allocation |
+
+<Note>
+  The boxing exception is the same one described in [Zero allocations](/events/sound-on-event#zero-allocations): a filter or position that reads a **field** of an event struct that also contains reference-type fields (strings, GameObjects…) boxes the event on every raise, and Sonority logs a one-time warning. Expose those members as properties, or implement `IPositionalEvent`, to stay allocation-free.
+</Note>
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="SoundOnEvent&lt;TEvent&gt;" icon="code-xml" href="/events/sound-on-event">
+    The typed version, for logic designers can't express with filters.
+  </Card>
+  <Card title="Events API" icon="code" href="/api-reference/unity/events">
+    `EventSoundBinding`, `EventSoundMap`, `EventFilter` and friends.
+  </Card>
+</Columns>

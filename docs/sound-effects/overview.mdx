@@ -20,7 +20,7 @@ Sonority's sound effects system replaces "add an AudioSource and call `Play`" wi
     A `SoundBus` hierarchy (Master, Music, SFX, UI, Voice, Ambience) with ducking rules and player volumes that persist between sessions.
   </Card>
   <Card title="Emitters" icon="speaker" href="/sound-effects/emitters">
-    Components that play sounds from GameObjects on start, enable, collision or animation events, with no code.
+    Components that play sounds from GameObjects on enable, start, collision, trigger, UnityEvents or animation events, with no code.
   </Card>
   <Card title="Ambient zones" icon="trees" href="/sound-effects/ambient-zones">
     Looping beds plus randomly timed, randomly placed one-shots that blend as the listener moves between areas.
@@ -32,10 +32,10 @@ Sonority's sound effects system replaces "add an AudioSource and call `Play`" wi
     Raycast occlusion that muffles and attenuates sounds behind geometry, smoothed over time.
   </Card>
   <Card title="SFX generator" icon="wand-sparkles" href="/sound-effects/sfx-generator">
-    An sfxr-style Editor window for instant retro coins, jumps, lasers and explosions, saved as AudioClips.
+    An sfxr-style Editor window for instant retro coins, jumps, lasers and explosions, saved as WAV files or tiny Sfxr Clip assets.
   </Card>
   <Card title="Voice monitor" icon="activity" href="/sound-effects/voice-monitor">
-    An Editor window showing every voice, steal, rejection and bus level live while the game runs.
+    An Editor window showing every active voice, bus level and duck live while the game runs.
   </Card>
   <Card title="Game audio mixing" icon="graduation-cap" href="/sound-effects/game-audio-mixing">
     The concepts behind it all: buses, ducking, priorities, voice limits, variation and loudness.
@@ -58,19 +58,18 @@ flowchart TD
     B --> SE
     subgraph SE["2. SoundEvent rules"]
         CD{"Cooldown<br/>elapsed?"}
+        CS["Select clip<br/>(random / no-repeat / sequential / shuffle)"]
         IL{"Under instance<br/>limit?"}
-        CS["Select clip<br/>(random / sequential / shuffle)"]
-        RZ["Randomize pitch and volume"]
-        CD -- yes --> IL
-        IL -- yes --> CS --> RZ
+        CD -- yes --> CS --> IL
     end
-    CD -- no --> X["Skipped"]
-    IL -- "no (reject or stop oldest)" --> X
-    RZ --> VM{"3. Voice manager:<br/>free voice?"}
-    VM -- yes --> V["Pooled AudioSource"]
-    VM -- "no: steal lower priority,<br/>quieter or older voice" --> V
+    CD -- no --> X["Skipped<br/>(invalid handle)"]
+    IL -- "no, policy None" --> X
+    IL -- "no: fade out the oldest,<br/>quietest or furthest instance" --> VM
+    IL -- yes --> VM{"3. Voice manager:<br/>free voice?"}
+    VM -- yes --> V["Pooled AudioSource<br/>(random volume and pitch)"]
+    VM -- "no: steal a voice of lower or equal<br/>priority (quietest by default)" --> V
     VM -- "nothing to steal" --> X
-    V --> BUS["4. SoundBus<br/>(volume, mute, ducking)"]
+    V --> BUS["4. SoundBus<br/>(volume, mute, solo, ducking)"]
     BUS --> MIX["5. AudioMixer group<br/>(optional)"]
     MIX --> OUT["Speakers"]
 ```
@@ -80,13 +79,13 @@ flowchart TD
     A script calls the sound system directly, a component such as an emitter or ambient zone fires, or another system raises a request event on the [event bus](/events/overview). All three routes end up in the same place.
   </Step>
   <Step title="The SoundEvent applies its rules">
-    The sound event checks its **cooldown** and **instance limit**, then **selects a clip** using its selection mode and **randomizes** pitch and volume within its ranges. A request that breaks a rule is skipped cheaply, before any voice is touched.
+    The sound event checks its **cooldown**, **selects a clip** using its selection mode and applies its **instance limit**: either it fades out one of its own instances to make room, or it rejects the request. Pitch and volume are **randomized** within the event's ranges. A request that breaks a rule is skipped cheaply and returns an invalid handle.
   </Step>
   <Step title="The voice manager finds a voice">
-    If a pooled voice is free, the sound gets it. If not, the manager compares **priorities** and steals the least important voice (lower priority first, then quieter, then older), or rejects the newcomer if it is the least important of all.
+    If a pooled voice is free, the sound gets it. If not, the manager steals the voice with the **lowest priority** that is no higher than the newcomer's, breaking ties with its steal policy (the **quietest** voice by default). If everything playing outranks the newcomer, the newcomer is rejected.
   </Step>
   <Step title="The bus shapes the level">
-    The voice plays on its event's **bus**. Bus volumes multiply down the hierarchy, mutes apply, and **ducking** rules lower other buses while this one is active.
+    The voice plays on its event's **bus**. Bus volumes multiply down the hierarchy, mute and solo apply, and **ducking** rules lower other buses while this one is active.
   </Step>
   <Step title="Unity's mixer and the speakers">
     Buses can route to **AudioMixer groups**, so you can keep using Unity's mixer effects and snapshots on top. From there it is ordinary Unity audio.
@@ -94,14 +93,66 @@ flowchart TD
 </Steps>
 
 <Callout icon="lightbulb">
-  When a sound does not play, open the [voice monitor](/sound-effects/voice-monitor). It shows which step stopped it: a cooldown, an instance limit, a lost steal, or a muted bus.
+  When a sound does not play, open the [voice monitor](/sound-effects/voice-monitor). If the sound shows up there, look at its volume and its bus (muted, solo-muted or ducked). If it never shows up, one of the rules above rejected it: the voice monitor page has a checklist.
 </Callout>
 
 ## Playing your first sound
 
 Create a sound event from a few AudioClips, then play it from a script, an emitter or the event bus.
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create a sound event">
+    Select a few variations of a sound in the Project window (say `jump_01` to `jump_04`), right-click and choose **Create > Sonority > Sound Event From Selected Clips**. You get one `SoundEvent` asset with every clip as an entry and a small pitch range already set. Press **Play** at the top of its Inspector a few times to hear the variation.
+  </Step>
+  <Step title="(Optional) Create buses">
+    Right-click a folder and choose **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)**, then add **Component > Sonority > Sound Manager** to a GameObject in your first scene and assign **Master**, **SFX** (as Default Bus) and **UI**. You can skip this step at first: Sonority creates a Sound Manager automatically the first time a sound plays.
+  </Step>
+  <Step title="Play it">
+    <Tabs>
+      <Tab title="From a script">
+        ```csharp
+        using StefanWebb.Sound;
+        using UnityEngine;
+
+        public class Player : MonoBehaviour
+        {
+            [SerializeField] SoundEvent jumpSound;
+
+            public void Jump()
+            {
+                jumpSound.Play(transform.position); // 3D, at the player
+            }
+        }
+        ```
+        Assign the sound event to **Jump Sound** in the Inspector. `Play()` without arguments plays in 2D, and `Play(transform)` attaches the sound to a moving object. See [Playing sounds from code](/sound-effects/playing-sounds).
+      </Tab>
+      <Tab title="With an emitter">
+        Add **Component > Sonority > Sound Emitter** to a GameObject, assign the sound event and tick a trigger such as **Start**, **Collision Enter** or **Trigger Enter**. To play it from a UI Button, add the emitter to the button's **On Click ()** list and choose **SoundEmitter > Play ()**. See [Sound emitters](/sound-effects/emitters).
+      </Tab>
+      <Tab title="From the event bus">
+        With [Zero-Alloc Events](/events/overview) installed, any script can raise a request without a reference to the Sound Manager:
+
+        ```csharp
+        using StefanWebb.Events;
+        using StefanWebb.Sound;
+        using StefanWebb.Sound.Events;
+        using UnityEngine;
+
+        public class Explosive : MonoBehaviour
+        {
+            [SerializeField] SoundEvent boom;
+
+            public void Explode()
+            {
+                EventBus.Raise(PlaySoundRequest.At(boom, transform.position));
+            }
+        }
+        ```
+        Or bind your own game events to sounds with no playback code at all: see [Sound on event](/events/sound-on-event).
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
 
 ## Design principles
 

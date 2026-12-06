@@ -143,7 +143,11 @@ namespace StefanWebb.Sound.Events
             var bus = Resolve(e.Bus, e.BusName);
             if (bus == null) return;
             if (e.Release) bus.ReleaseDuck();
-            else bus.Duck(e.AmountDb, e.Attack, e.Hold, e.ReleaseTime);
+            else
+                bus.Duck(e.AmountDb,
+                    e.Attack == 0f ? DuckBusRequest.DefaultAttack : e.Attack,
+                    e.Hold == 0f ? DuckBusRequest.DefaultHold : e.Hold,
+                    e.ReleaseTime == 0f ? DuckBusRequest.DefaultReleaseTime : e.ReleaseTime);
         }
 
         private static void OnSoundStarted(SoundHandle handle, SoundEvent sound, Vector3 position)

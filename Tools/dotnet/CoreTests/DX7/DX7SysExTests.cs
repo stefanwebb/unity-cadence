@@ -211,6 +211,48 @@ namespace StefanWebb.Sound.Tests.DX7
         }
 
         [Fact]
+        public void Synth_GmMapping_BulkDumpIsHeard_AndDrumKitStays()
+        {
+            var s = DX7TestHelpers.CreateSynth();
+            s.GeneralMidiMapping = true;
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(0, 3));
+            s.GetChannelProgram(0, out _, out _, out var builtIn);
+            Assert.True(builtIn); // GM-mapped built-in patch
+            Assert.False(s.UserBanksLoaded);
+
+            var bank = RandomBank(78);
+            bank.Voices[3].Name = "DUMPED";
+            s.ProcessSysEx(bank.ToSysEx());
+            Assert.True(s.UserBanksLoaded);
+            // The channel that was on a GM-mapped patch now plays the received voice for its program number.
+            Assert.Equal("DUMPED", s.GetChannelPatch(0).Name);
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(1, 3));
+            Assert.Equal("DUMPED", s.GetChannelPatch(1).Name);
+        }
+
+        [Fact]
+        public void Synth_GmMapping_UserBanksFromSetBanksAreUsed()
+        {
+            var s = new DX7Synthesizer { GeneralMidiMapping = true };
+            var bank = RandomBank(79);
+            bank.Voices[5].Name = "USERBANK";
+            s.SetBanks(new[] { bank });
+            s.Initialize(48000);
+            Assert.True(s.UserBanksLoaded);
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(2, 5));
+            Assert.Equal("USERBANK", s.GetChannelPatch(2).Name);
+            s.GetChannelProgram(2, out _, out _, out var builtIn);
+            Assert.False(builtIn);
+
+            // Without user banks GM mapping still picks built-in patches.
+            var gm = new DX7Synthesizer { GeneralMidiMapping = true };
+            gm.Initialize(48000);
+            gm.ProcessMidiMessage(MidiMessage.ProgramChange(2, 5));
+            gm.GetChannelProgram(2, out _, out _, out builtIn);
+            Assert.True(builtIn);
+        }
+
+        [Fact]
         public void PatchName_IsPaddedAndSanitized()
         {
             var p = new DX7Patch { Name = "Hiéthere-too-long" };

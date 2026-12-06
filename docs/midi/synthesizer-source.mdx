@@ -1,18 +1,215 @@
 ---
 title: "SynthesizerSource component"
 sidebarTitle: "SynthesizerSource"
-description: "Host any ISynthesizer on Unity's audio thread through OnAudioFilterRead, position it in 3D and route it to an AudioMixer group."
+description: "Host any synthesizer on Unity's audio thread through OnAudioFilterRead, play it live from scripts, position it in 3D and route it to an AudioMixer group."
 icon: "speaker"
 ---
 
-`SynthesizerSource` is the bridge between a synthesizer and Unity's audio engine. It creates the synth from a `SynthesizerAsset`, renders it on the audio thread in `OnAudioFilterRead`, and lets you send it MIDI from any thread.
+`SynthesizerSource` is the bridge between a synthesizer and Unity's audio engine. It creates the synth from a `SynthesizerAsset`, renders it on the audio thread in `OnAudioFilterRead`, and gives you a thread-safe API to play it: notes, controllers, programs, pitch bend and SysEx. Use it for in-game instruments, procedural music, musical UI sounds and anything else that plays notes live rather than from a file. To play a `.mid` file, use [`MidiPlayer`](/midi/midi-player), which is the same machinery plus a song and its events.
 
-## On this page
+## Set up a source
 
-- How the component drives an AudioSource
-- 3D positioning and spatial blend for a synth
-- Routing to AudioMixer groups and effects
-- Sending MIDI and SysEx from the main thread
-- Live playing from input devices or code
+<Steps>
+  <Step title="Add the component">
+    Select a GameObject and choose **Add Component > Sonority > Synthesizer Source**. Unity adds an `AudioSource` alongside it.
+  </Step>
+  <Step title="Pick a synthesizer">
+    Assign a synthesizer asset (**Assets > Create > Sonority > Synthesizers > ...**), for example **OPL FM (AdLib)** or **Chiptune PSG**. Leave it empty for the built-in sine synth.
+  </Step>
+  <Step title="Try it in Play mode">
+    Enter Play mode and look at the Inspector. A panel shows the synth's name, sample rate, active voices and output peak (for example `OPL FM @ 48000 Hz   voices 3   peak 0.41`), a **Test channel** slider (1–16), a **Program** slider with a **Set** button and the General MIDI name of the program, **Play C major chord** / **Release chord**, and **All notes off**. No code needed to hear your patch.
+  </Step>
+</Steps>
 
-{/* TODO(phase2) */}
+### Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Synthesizer** | `SynthesizerAsset` | none (sine) | The synthesizer to host. If the asset fails to create a synth, the component logs why and falls back to the sine synth. |
+| **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's volume, 3D rolloff, spatial blend and panning apply. See [below](#2d-or-3d-the-spatialize-switch). |
+| **Volume** | `float` 0–2 | 1 | Output gain applied to the synth. |
+| **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synth every time it's created (for example a patch setup). |
+
+## How it drives the AudioSource
+
+Unity only calls `OnAudioFilterRead` on a GameObject whose AudioSource is playing. So when the component is enabled it gives the AudioSource a generated looping clip of constant 1.0 (the "Sonority Synth Carrier"), turns the source's own Play On Awake off and Loop on, and starts it. On every audio buffer it then renders the synth and writes it into Unity's buffer.
+
+```mermaid
+flowchart LR
+  subgraph Main["Main thread"]
+    API["NoteOn · ControlChange · ProgramChange<br/>PitchBend · Send · SendSysEx"]
+  end
+  subgraph Audio["Audio thread · OnAudioFilterRead"]
+    Q["Command queue<br/><small>drained at block start</small>"]
+    SYN["Synthesizer<br/><small>renders stereo</small>"]
+    MIX{"Spatialize?"}
+  end
+  CAR["AudioSource<br/><small>carrier clip = 1.0</small>"]
+  OUT["AudioMixer group → Listener"]
+  API -- lock-free --> Q --> SYN --> MIX
+  CAR -- "1.0 × volume × 3D gain/pan" --> MIX
+  MIX -- "on: multiply" --> OUT
+  MIX -- "off: overwrite" --> OUT
+```
+
+Don't assign your own clip to that AudioSource; the component replaces it. When the component is disabled it stops the source and destroys the carrier clip.
+
+### 2D or 3D: the Spatialize switch
+
+<Columns cols={2}>
+  <Card title="Spatialize off (default)" icon="headphones">
+    The synth's stereo output **overwrites** the buffer. You hear the synth exactly as rendered, with its own MIDI panning, at full level. The AudioSource's volume, spatial blend, rolloff and panning are ignored. Best for music, UI and anything 2D.
+  </Card>
+  <Card title="Spatialize on" icon="locate-fixed">
+    The synth's output is **multiplied** by the AudioSource's signal, a constant 1.0 that Unity has already scaled by the source's volume and 3D attenuation and panned. So the synth inherits volume, 3D rolloff, spatial blend and stereo pan (Doppler has no effect: a constant has no pitch to shift). Best for a jukebox in the corner of a room or an instrument a character plays.
+  </Card>
+</Columns>
+
+```csharp SpatialSynth.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class SpatialSynth : MonoBehaviour
+{
+    private void Start()
+    {
+        var audioSource = gameObject.AddComponent<AudioSource>();
+        audioSource.spatialBlend = 1f;                     // full 3D
+        audioSource.rolloffMode = AudioRolloffMode.Linear;
+        audioSource.maxDistance = 30f;
+
+        var synth = gameObject.AddComponent<SynthesizerSource>();
+        synth.Spatialize = true;                           // multiply by the AudioSource's signal
+        synth.Volume = 0.8f;
+        synth.NoteOn(0, 60, 100);                          // AddComponent ran OnEnable, so the synth is ready
+    }
+}
+```
+
+<Note>
+  With a mono output device the synth's left and right channels are averaged. Output channels beyond the first two (surround setups) are silenced when **Spatialize** is off, and receive Unity's panned carrier times the synth when it's on. Samples that come out of a synth as NaN or infinity are replaced with silence before they reach Unity.
+</Note>
+
+## Routing to mixer groups and effects
+
+Set the AudioSource's **Output** to an AudioMixer group, exactly as for any other sound. That works with **Spatialize** on or off, and it's how you put synths on a Music bus, add mixer effects, or duck them under dialogue (see [Buses and ducking](/sound-effects/buses-and-ducking)).
+
+Unity's audio filter components (Audio Low Pass Filter, Audio Echo Filter, Audio Reverb Filter...) process the buffer in component order, so place them **below** the Synthesizer Source in the Inspector to filter its output.
+
+## Playing it from code
+
+All MIDI methods are **thread-safe** and normally called from the main thread. Messages are queued lock-free to the audio thread and applied at the start of the next audio block, typically 5–20 ms later. Channels and programs are zero-based.
+
+```csharp ChimeInstrument.cs
+using System.Collections;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+[RequireComponent(typeof(SynthesizerSource))]
+public class ChimeInstrument : MonoBehaviour
+{
+    private SynthesizerSource _synth;
+    private static readonly int[] Arpeggio = { 72, 76, 79, 84 };
+
+    private void Awake() => _synth = GetComponent<SynthesizerSource>();
+
+    private void Start()
+    {
+        _synth.ProgramChange(0, (int)GeneralMidiProgram.Celesta);   // channel 1
+        _synth.ControlChange(0, MidiController.ReverbSend, 80);
+        _synth.ControlChange(0, MidiController.Pan, 40);
+    }
+
+    public void PlayChime() => StartCoroutine(Arp());
+
+    private IEnumerator Arp()
+    {
+        foreach (int note in Arpeggio)
+        {
+            _synth.NoteOn(0, note, 100);
+            yield return new WaitForSeconds(0.08f);
+            _synth.NoteOff(0, note);
+        }
+    }
+
+    public void Bend(float semitones) =>
+        _synth.PitchBend(0, 8192 + Mathf.RoundToInt(semitones / 2f * 8191f)); // default range ±2 semitones
+
+    private void OnDisable() => _synth.AllNotesOff();
+}
+```
+
+| Method | Sends |
+| --- | --- |
+| `NoteOn(channel, note, velocity = 100)` · `NoteOff(channel, note, velocity = 0)` | Note On / Note Off. |
+| `ControlChange(channel, controller, value)` | A controller; use the `MidiController` constants. |
+| `ProgramChange(channel, program)` | Choose an instrument (zero-based, General MIDI numbering for GM synths). |
+| `PitchBend(channel, value14)` | 14-bit bend, 0–16383, centre 8192. |
+| `Send(MidiMessage)` | Any short message. |
+| `SendSysEx(byte[])` | A complete `F0 … F7` message. Don't modify the array afterwards; it's handed to the audio thread as-is. |
+| `AllNotesOff()` | Releases every sounding note; release tails continue. |
+| `Panic()` | Releases notes, lifts pedals and cuts all sound immediately. |
+| `ResetSynthesizer()` | Back to power-on state. |
+
+<Warning>
+  Calls made while the component is disabled (or before it's been enabled) are silently ignored: there's no synth to receive them. Check `IsReady` if in doubt. Don't call methods on `SynthesizerInstance` from the main thread; it's the live, single-threaded synth that the audio thread is rendering.
+</Warning>
+
+### Timing
+
+Live messages are **block-accurate**: everything sent during a frame lands at the start of the same audio buffer. That's perfect for responding to players and for UI, but two notes queued 10 ms apart in `Update` can still sound together. When rhythm matters, write the notes into a sequence and let the sequencer place them on the exact sample:
+
+```csharp
+// A SynthesizerSource's engine can play sequences too, sample-accurately.
+source.Engine?.Play(jingle.Sequence);
+```
+
+A source's engine doesn't raise beat events, and nothing reads its song-event queue; for songs with markers and events, use a `MidiPlayer`.
+
+### Live input from devices or other code
+
+Sonority doesn't read hardware MIDI ports itself, but anything that can produce MIDI bytes can play a `SynthesizerSource`: a MIDI input plugin, the Input System mapping keys to notes, a network stream, a rhythm-game chart. Turn each incoming message into a `MidiMessage` and call `Send`:
+
+```csharp
+void OnMidiBytes(byte status, byte data1, byte data2) => synth.Send(new MidiMessage(status, data1, data2));
+void OnMidiSysEx(byte[] message) => synth.SendSysEx(message);
+```
+
+`Send` is thread-safe, so plugins that deliver MIDI on their own thread can call it directly.
+
+## Lifecycle and audio configuration changes
+
+| When | What happens |
+| --- | --- |
+| Component enabled | Creates the synth from the asset, initializes it at `AudioSettings.outputSampleRate`, sends **Startup Sys Ex**, starts the AudioSource, raises `SynthesizerCreated`. |
+| Component disabled | Stops the AudioSource and drops the synth. Sounding notes are gone. |
+| `Synthesizer` assigned | Recreates the synth. Sounding notes stop. |
+| Output device or sample rate changes | `AudioSettings.OnAudioConfigurationChanged` triggers a rebuild at the new sample rate. Program changes and controllers you sent are lost with the old synth. |
+| `Rebuild()` called | Recreates the synth. Call it after changing the synthesizer asset's settings at runtime; synths copy their settings when they're created. |
+
+Because a rebuild produces a fresh synth at power-on defaults, re-send your setup in `SynthesizerCreated`:
+
+```csharp SourceSetup.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class SourceSetup : MonoBehaviour
+{
+    [SerializeField] private SynthesizerSource source;
+    private void OnEnable() => source.SynthesizerCreated += Setup;
+    private void OnDisable() => source.SynthesizerCreated -= Setup;
+    private void Setup() => source.ProgramChange(0, 11);    // vibraphone, after every (re)build
+}
+```
+
+## Monitoring
+
+| Property | Meaning |
+| --- | --- |
+| `IsReady` | True once the synth is created and rendering. |
+| `ActiveVoiceCount` | Voices sounding, as of the last audio block. |
+| `SampleRate` | The rate the synth runs at. |
+| `Activity` · `GetActivity(MidiActivitySnapshot)` | Per-channel notes on, decaying levels, programs, voice count and output peak, for meters and visualizers. Reading never allocates. |
+| `Engine` | The thread-safe [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine) wrapping the synth (null while disabled). |
+| `SynthesizerInstance` | The live `ISynthesizer`. Audio-thread object; read-only use from the main thread. |

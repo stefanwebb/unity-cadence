@@ -9,7 +9,8 @@ namespace StefanWebb.Sound
     /// An OPL instrument bank stored as an asset. Created by importing a <c>.op2</c>, <c>.wopl</c>,
     /// <c>.ibk</c> or <c>.sbi</c> file (read-only), or with
     /// <c>Assets/Create/Sonority/Synthesizers/OPL Bank</c> as an editable copy of the built-in
-    /// "Sonority FM-AdLib GM" bank. Assign it to an <see cref="OPLSynthesizerAsset"/>.
+    /// "Sonority FM-AdLib GM" bank. An imported bank's Inspector has a <b>Make Editable Copy</b> button (also in its
+    /// context menu) that saves an editable copy next to the file. Assign it to an <see cref="OPLSynthesizerAsset"/>.
     /// </summary>
     [CreateAssetMenu(menuName = "Sonority/Synthesizers/OPL Bank (editable copy of built-in)", fileName = "OPL Bank", order = 121)]
     public sealed class OPLBankAsset : ScriptableObject

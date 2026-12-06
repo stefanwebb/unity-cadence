@@ -1,17 +1,316 @@
 ---
 title: "Using the DX7-compatible FM synth"
 sidebarTitle: "FM synth guide"
-description: "Play MIDI through the six-operator FM synthesizer, choose patches from the built-in Sonority FM 1 bank or your own banks, and tune its response."
+description: "Play MIDI through the six-operator FM synthesizer: create the asset, play General MIDI files with the built-in Sonority FM banks or select patches from your own banks, and edit patches live from code."
 icon: "atom"
 ---
 
-The FM synthesizer recreates the six-operator, 32-algorithm architecture of the classic DX7 family. It ships with Sonority FM 1, an original bank of patches, and can load DX7 voice banks you own.
+The FM synthesizer recreates the six-operator, 32-algorithm architecture of the classic DX7 family, and makes it **16-part multitimbral**: every MIDI channel has its own patch. It ships with two original 32-voice banks, **Sonority FM 1** and **Sonority FM 2**, plays General MIDI files out of the box by mapping GM programs onto them, and loads DX7 voice banks you own. New to FM? Start with [How FM synthesis works](/synthesizers/fm/how-fm-works).
 
-## On this page
+<Columns cols={3}>
+  <Card title="64 original patches" icon="sparkles" href="/synthesizers/fm/patch-list">
+    Electric pianos, basses, bells, brass, pads, an FM drum kit and game sound effects.
+  </Card>
+  <Card title="Real DX7 data" icon="hard-drive-download" href="/synthesizers/fm/syx-banks">
+    Reads 32-voice bulk dumps, single-voice dumps and parameter-change SysEx.
+  </Card>
+  <Card title="Live editing" icon="sliders-vertical" href="#editing-patches-live-from-code">
+    Change any of the 155 voice parameters from game code, lock-free, while notes play.
+  </Card>
+</Columns>
 
-- Creating an FM synthesizer asset
-- The Sonority FM 1 bank
-- Mapping patches to MIDI programs and channels
-- Polyphony, velocity and controller response
+## Set it up in a minute
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the asset">
+    In the Project window choose **Create > Sonority > Synthesizers > DX7 FM**. This creates a `DX7SynthesizerAsset` named *DX7 FM Synth*.
+  </Step>
+  <Step title="Assign it to a player">
+    Put the asset in the **Synthesizer** field of a [`MidiPlayer`](/midi/midi-player) (to play a `.mid` file) or a [`SynthesizerSource`](/midi/synthesizer-source) (to play notes from code).
+  </Step>
+  <Step title="Press Play">
+    With the defaults, any General MIDI file plays immediately: GM programs are mapped to the closest built-in patch, and channel 10 plays an FM drum kit.
+  </Step>
+  <Step title="Audition patches">
+    Select the asset. The Inspector lists every patch of the loaded banks: **click** one to hear it, **double-click** to open it in the [patch editor](/synthesizers/fm/patch-editor).
+  </Step>
+</Steps>
+
+## Inspector reference
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Voice Banks (.syx)** | `List<SysExAsset>` | empty | DX7 voice banks: imported `.syx` files with 32-voice bulk dumps (single-voice dumps are collected into extra banks). Programs 0–31 play the first bank, 32–63 the second, and so on. Empty = the built-in Sonority FM 1 and 2. |
+| **General MIDI Mapping** | `bool` | `true` | Map GM program numbers to the closest **built-in** patch and play channel 10 as an FM drum kit. While it's on, the banks above are not used for program selection. |
+| **Initial Programs** | `int[16]` | all `0` | The program each MIDI channel selects at start and after a reset. The Inspector shows the patch name next to each. |
+| **Polyphony / Channel** | `int` (1–64) | `16` | Maximum simultaneous notes on one MIDI channel. |
+| **Total Voices** | `int` (1–256) | `64` | The voice pool shared by all channels. |
+| **Vintage Mode** | `bool` | `false` | Emulate the original's lo-fi output: 12-bit floating-point DAC quantization, a gentle output low-pass and a faint noise floor. |
+| **Master Volume** | `float` (0–4) | `1` | Output gain of the synth. |
+
+Below the fields, the Inspector shows **Initial Programs** with patch names, an **Open Patch Editor** button, and a grid of every patch in every loaded bank.
+
+## Two ways to choose patches
+
+The single most important setting is **General MIDI Mapping**. It decides what a Program Change means.
+
+<Tabs>
+  <Tab title="GM mapping on (default)">
+    Program numbers are **General MIDI** programs. Each one is mapped to the closest patch in the built-in banks: program 0 (Acoustic Grand Piano) plays `FM PIANO`, program 4 (Electric Piano 1) plays `TINE EP`, program 33 (Electric Bass, finger) plays `ELEC BASS`, program 48 (String Ensemble 1) plays `STRINGS`, and so on. Channel 10 plays the FM drum kit.
+
+    Use this to play ordinary `.mid` files, or to write music in a DAW with a GM instrument list and hear it on FM.
+
+    The full mapping is in the last column of the [patch list](/synthesizers/fm/patch-list).
+  </Tab>
+  <Tab title="GM mapping off (bank mode)">
+    Program numbers select patches **from the loaded banks**, exactly like a DX7 with cartridges:
+
+    | Program | Plays |
+    | --- | --- |
+    | 0–31 | Voices 1–32 of the first bank |
+    | 32–63 | Voices 1–32 of the second bank |
+    | 64–95, 96–127 | The third and fourth banks, wrapping around if fewer are loaded |
+
+    **Bank Select** (CC 0, or CC 32 when CC 0 is 0) reaches further: the absolute patch number is `bank × 128 + program`, so each bank-select step moves four 32-voice banks along. Channel 10 is an ordinary channel.
+
+    Use this for your own `.syx` banks, or to pick specific built-in patches by number (with no banks assigned, programs 0–31 are Sonority FM 1 and 32–63 are Sonority FM 2).
+  </Tab>
+</Tabs>
+
+```mermaid
+flowchart LR
+  PC["Program Change<br/>on channel n"] --> GM{"General MIDI<br/>Mapping?"}
+  GM -- on --> DR{"channel 10?"}
+  DR -- yes --> KIT["FM drum kit<br/><small>per-key patches</small>"]
+  DR -- no --> MAP["DX7GmMap<br/><small>closest built-in patch</small>"]
+  GM -- off --> BANK["Your banks<br/><small>(bank × 128 + program) / 32<br/>→ bank, voice</small>"]
+  MAP --> EB["Channel's edit buffer"]
+  BANK --> EB
+```
+
+<Warning>
+  If you assign your own banks and hear the built-in sounds, **General MIDI Mapping** is still on. The Inspector reminds you: *"GM mapping selects built-in patches by GM program number; the banks above are only used when it is off."*
+</Warning>
+
+## The built-in banks
+
+Both banks were designed for Sonority from FM principles; they contain no factory data. They're embedded in the code (so the synth works with no assets at all) and also ship as files you can open in any DX7 editor: `Packages/com.stefanwebb.sound/SoundBanks/DX7/Sonority FM 1.syx` and `Sonority FM 2.syx`.
+
+<Columns cols={2}>
+  <Card title="Sonority FM 1" icon="piano">
+    Keys, mallets and bells, plucked strings, basses, brass, strings, pads, flute, reed and leads, plus a log drum, an FM kick, a metal hit and a laser zap.
+  </Card>
+  <Card title="Sonority FM 2" icon="gamepad-2">
+    Guitars, fretless, pizzicato, orchestra hit, accordion, pan flute, sax, timpani, music box, more leads and pads, sitar, six **game sound effects** and a ten-piece **FM drum kit**.
+  </Card>
+</Columns>
+
+See the [patch list](/synthesizers/fm/patch-list) for all 64 patches with their algorithms and descriptions.
+
+### The FM drum kit
+
+With General MIDI Mapping on, channel 10 plays the drum patches of Sonority FM 2. Each GM percussion key triggers a patch at a fixed pitch, re-striking a drum cuts its previous hit, and drum notes ignore note-off so every hit rings out naturally.
+
+| GM keys | Sound | Patch (pitch) |
+| --- | --- | --- |
+| 35, 36 | Kicks | `KICK` (C2) |
+| 37 | Side stick | `WOODBLOCK` (A5) |
+| 38, 40 / 39 | Snares / clap | `SNARE` / `CLAP` |
+| 41, 43, 45, 47, 48, 50 | Toms, low to high | `TOM`, tuned G2 to C4 |
+| 42, 44 / 46 | Closed and pedal hi-hat / open hi-hat | `CLOSED HAT` / `OPEN HAT` |
+| 49, 52, 55, 57 | Crashes, china, splash | `CRASH` |
+| 51, 53, 59 | Rides and ride bell | `RIDE` |
+| 54, 69, 70 | Tambourine, cabasa, maracas | `CLOSED HAT` |
+| 56 | Cowbell | `COWBELL` |
+| 60–66 | Bongos, congas, timbales | `TOM`, tuned higher |
+| 67, 68, 75, 76, 77 | Agogos, claves, wood blocks | `WOODBLOCK`, tuned |
+| 80, 81 | Triangles | `GLOCKEN` (C7) |
+
+Keys without an entry (whistles, guiros, cuicas and so on) are silent.
+
+## Voices and polyphony
+
+Every note takes one **voice** from a shared pool of **Total Voices**, and no channel may hold more than **Polyphony / Channel** at once.
+
+- When a channel is at its limit, the new note steals from **that channel**; otherwise, from the whole pool.
+- The voice stolen is one that's already fading, else a released one, else the oldest.
+- A stolen voice fades out over a few milliseconds before the new note starts, so stealing doesn't click.
+
+Each voice computes six operators, so FM costs more CPU per voice than the sampler or the chip synths. On low-end devices lower **Total Voices** (32 is plenty for most game music) rather than relying on stealing.
+
+## Controllers and performance
+
+| Message | Effect |
+| --- | --- |
+| Velocity | Per operator, set by each operator's **velocity sensitivity** (0–7): loudness on carriers, brightness on modulators. |
+| Pitch bend | Scaled by the channel's bend range: RPN 0, or the DX7 function parameter (0–12 semitones). |
+| CC 1 mod wheel | LFO pitch modulation (vibrato), range 99, by default. |
+| Channel aftertouch | LFO pitch modulation, range 50, by default. |
+| CC 2 breath, CC 4 foot | Unassigned by default; route them with function parameters (pitch, amplitude or EG bias). |
+| CC 5 + CC 65 | Portamento time and portamento on/off (override the channel's function setting). |
+| CC 126 / CC 127 | Mono / poly mode. In mono mode, legato notes retune one voice without restarting its envelopes. |
+| CC 7, CC 11, CC 10 | Channel volume, expression and pan. |
+| CC 64 and the usual resets | Sustain, all-notes-off, reset-all-controllers, GM/GS/XG reset, as on every Sonority synth. |
+
+These routings are the DX7's **function parameters**. On the original they were global; here every channel has its own set (`DX7FunctionSettings`), reset to the defaults above whenever the synth is reset. Change them with `QueueFunctionParameter` or with group-2 parameter-change SysEx (see [Sending patches over SysEx](/synthesizers/fm/syx-banks#sending-patches-over-sysex-at-runtime)).
+
+| Number | Function parameter | Range |
+| --- | --- | --- |
+| 64 | Mono mode | 0 poly, 1 mono |
+| 65 | Pitch-bend range | 0–12 semitones |
+| 67 | Portamento mode | 0 fingered (glide only between legato notes), 1 full time |
+| 69 | Portamento time | 0–99 (0 = off) |
+| 70 / 71 | Mod wheel range / assign | 0–99 / bit 0 pitch, bit 1 amplitude, bit 2 EG bias |
+| 72 / 73 | Foot controller range / assign | as above |
+| 74 / 75 | Breath controller range / assign | as above |
+| 76 / 77 | Aftertouch range / assign | as above |
+
+## Editing patches live from code
+
+Each MIDI channel plays from its own **edit buffer**, a copy of the selected patch. You can change any parameter of it while notes are sounding: the edits go through a lock-free queue and are applied on the audio thread at the start of the next block, so they're safe to call from `Update`, from a coroutine or from any thread.
+
+| Method | What it changes |
+| --- | --- |
+| `QueueOperatorParameter(channel, op, DX7OperatorParam, value)` | One operator parameter. `op` is 0 (OP1) to 5 (OP6). |
+| `QueueParameter(channel, parameter, value)` | Any voice parameter by its DX7 number 0–155 (see `DX7Parameters`). |
+| `QueueFunctionParameter(channel, parameter, value)` | A function parameter, 64–77. |
+| `QueuePatch(channel, DX7Patch)` | A whole patch (copied immediately, so you can keep editing yours). |
+
+You'll find these methods in two places:
+
+- On **`DX7SynthesizerAsset`**, where they edit every live synth created from that asset (every `MidiPlayer` and `SynthesizerSource` using it).
+- On **`DX7Synthesizer`**, where they edit one instance. Get it from `SynthesizerSource.SynthesizerInstance`; the `Queue...` methods are the only ones that are safe to call while it renders. The instance also has `QueueProgram(channel, program)` and `SetMonoMode(channel, mono)`.
+
+Edits last until the channel selects another program, which reloads the edit buffer from the bank.
+
+<CodeGroup>
+```csharp FmBrightness.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.DX7;
+using UnityEngine;
+
+// A "brightness" knob for an algorithm-5 patch such as TINE EP:
+// OP2 modulates OP1, so OP2's output level is that pair's modulation index.
+public sealed class FmBrightness : MonoBehaviour
+{
+    [SerializeField] private DX7SynthesizerAsset fm;
+    [SerializeField, Range(0, 99)] private int brightness = 70;
+    private int _sent = -1;
+
+    private void Update()
+    {
+        if (brightness == _sent) return;
+        _sent = brightness;
+        fm.QueueOperatorParameter(0, 1, DX7OperatorParam.OutputLevel, brightness); // channel 1, OP2
+    }
+}
+```
+
+```csharp BellDesigner.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.DX7;
+using UnityEngine;
+
+// Builds a two-operator bell in code and plays it on channel 1.
+public sealed class BellDesigner : MonoBehaviour
+{
+    [SerializeField] private SynthesizerSource source; // its Synthesizer is a DX7SynthesizerAsset
+
+    public void PlayBell()
+    {
+        var bell = new DX7Patch { Name = "MY BELL", AlgorithmNumber = 5 };
+
+        var carrier = bell.Operators[0];                     // OP1, a carrier in algorithm 5
+        carrier.Rates = new[] { 99, 30, 20, 40 };
+        carrier.Levels = new[] { 99, 70, 0, 0 };             // decays to silence even while held
+
+        var modulator = bell.Operators[1];                   // OP2 modulates OP1
+        modulator.FrequencyCoarse = 3;
+        modulator.FrequencyFine = 17;                        // ratio 3 × 1.17 ≈ 3.51: inharmonic, bell-like
+        modulator.OutputLevel = 78;
+        modulator.Rates = new[] { 99, 40, 25, 40 };
+        modulator.Levels = new[] { 99, 60, 0, 0 };           // the clang fades faster than the tone
+        modulator.VelocitySensitivity = 5;                   // harder hits are brighter
+
+        if (source.SynthesizerInstance is DX7Synthesizer dx7)
+        {
+            dx7.QueuePatch(0, bell);                         // thread-safe: applied on the audio thread
+            source.NoteOn(0, 72, 110);
+        }
+    }
+}
+```
+
+```csharp MonoLead.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.DX7;
+using UnityEngine;
+
+// Turns channel 1 into a gliding mono lead with a wide bend and mod-wheel vibrato plus tremolo.
+public sealed class MonoLead : MonoBehaviour
+{
+    [SerializeField] private SynthesizerSource source;
+
+    public void Configure()
+    {
+        if (!(source.SynthesizerInstance is DX7Synthesizer dx7)) return;
+        dx7.SetMonoMode(0, true);
+        dx7.QueueFunctionParameter(0, DX7Parameters.FunctionPortamentoTime, 40);
+        dx7.QueueFunctionParameter(0, DX7Parameters.FunctionPitchBendRange, 12);
+        dx7.QueueFunctionParameter(0, DX7Parameters.FunctionModWheelAssign,
+            (int)(DX7ControllerAssign.Pitch | DX7ControllerAssign.Amplitude));
+    }
+}
+```
+</CodeGroup>
+
+<Callout icon="lightbulb">
+  The [patch editor](/synthesizers/fm/patch-editor) shows every parameter's DX7 number in its tooltip, and `DX7Parameters.GetName(number)` returns names such as *"OP3 Output Level"*. Operator parameters are numbered OP6 first, as in DX7 SysEx: `DX7Parameters.OperatorParameter(op, param)` does the arithmetic for you.
+</Callout>
+
+## Vintage mode
+
+The original instrument's sound owed a lot to its output stage: a 12-bit DAC with a floating-point exponent, followed by analog filtering. **Vintage Mode** adds a model of that: sample values are quantized like a 12-bit floating-point converter, a gentle low-pass (around 11.5 kHz) rounds off the top, and a faint noise floor sits underneath. It's subtle on loud, bright patches and most noticeable on quiet decays. The patch editor's **Vintage** toggle lets you audition both.
+
+## Differences from the original hardware
+
+Sonority's FM engine is a re-creation from published behaviour and first principles, not an emulation of the chips. Its conversion tables (0.75 dB level steps, exponential envelope rates, a ±4-octave pitch envelope, a 0.06–47 Hz LFO) are the project's own approximations, not data copied from any ROM or emulator.
+
+<AccordionGroup>
+  <Accordion title="Deliberate extensions" icon="plus">
+    - **16-part multitimbral** with a shared voice pool (the original plays one patch at a time, 16 voices).
+    - **Per-channel function settings** (the original has one global set).
+    - **General MIDI mapping** and an FM drum kit on channel 10.
+    - **Live parameter editing** from code while notes sound.
+    - Mono/poly switching through CC 126 and CC 127, and portamento through CC 5 and CC 65.
+  </Accordion>
+  <Accordion title="Behaviour that differs" icon="git-compare">
+    - **Pitch-bend step** (function 66) and **portamento glissando** (function 68) are accepted but have no effect.
+    - A received 32-voice **bulk dump replaces the first loaded bank**, like loading the instrument's internal memory; it never touches the built-in data shared by other synths.
+    - Operator frequencies are clamped below the Nyquist frequency instead of aliasing freely; the sine is read from a 16,384-entry table.
+    - Output is clean by default; enable **Vintage Mode** for the lo-fi converter character.
+  </Accordion>
+  <Accordion title="What is faithful" icon="check">
+    - All **32 algorithms**, including the multi-operator feedback loops of algorithms 4 and 6.
+    - Four-rate/four-level operator and pitch envelopes, keyboard level scaling (four curves) and rate scaling, velocity and amplitude-modulation sensitivity, detune, fixed-frequency mode, oscillator and LFO key sync, six LFO waveforms.
+    - A full-scale modulator gives a modulation index of 4π, as on the hardware.
+    - Bit-exact **VMEM and VCED** SysEx round-trips, so banks you load and save stay compatible with other DX7 tools.
+  </Accordion>
+</AccordionGroup>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="Patch list" icon="list-music" href="/synthesizers/fm/patch-list">
+    All 64 built-in patches, their algorithms and GM mapping.
+  </Card>
+  <Card title="Loading DX7 .syx banks" icon="hard-drive-download" href="/synthesizers/fm/syx-banks">
+    Import cartridges, single voices and SysEx at runtime.
+  </Card>
+  <Card title="FM patch editor" icon="sliders-vertical" href="/synthesizers/fm/patch-editor">
+    Design patches visually with live preview.
+  </Card>
+  <Card title="Play a DX7 bank you own" icon="chef-hat" href="/cookbook/dx7-bank">
+    A step-by-step recipe.
+  </Card>
+</Columns>

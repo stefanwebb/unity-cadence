@@ -40,7 +40,7 @@ namespace StefanWebb.Sound.Events
         [Tooltip("Raise MidiSongStarted, MidiSongLooped, MidiSongChanged and MidiSongFinished.")]
         [SerializeField] private bool raisePlaybackEvents = true;
 
-        [Tooltip("Handle Play/Stop/Pause/Fade/Mute/Jump requests addressed to this player.")]
+        [Tooltip("Handle Play/Stop/Pause/Fade/Mute/Jump requests addressed to this player (can be toggled at runtime).")]
         [SerializeField] private bool handleRequests = true;
 
         private MidiPlayer _player;
@@ -61,12 +61,19 @@ namespace StefanWebb.Sound.Events
         /// <summary>The bridged player.</summary>
         public MidiPlayer Player => _player != null ? _player : (_player = GetComponent<MidiPlayer>());
 
+        /// <summary>Whether requests addressed to this player are handled. Takes effect immediately, also at runtime.</summary>
+        public bool HandleRequests
+        {
+            get => handleRequests;
+            set => handleRequests = value;
+        }
+
         private void OnEnable()
         {
             _id = null;
             _player = GetComponent<MidiPlayer>();
             _player.SequencerEventRaised += OnSequencerEvent;
-            if (!handleRequests) return;
+            // Always subscribed; each handler checks handleRequests, so toggling it at runtime works.
             _subscriptions.Add(EventBus.SubscribeTo<PlayMidiRequest>(OnPlay));
             _subscriptions.Add(EventBus.SubscribeTo<StopMidiRequest>(OnStop));
             _subscriptions.Add(EventBus.SubscribeTo<PauseMidiRequest>(OnPause));
@@ -84,7 +91,14 @@ namespace StefanWebb.Sound.Events
 
         private void OnValidate() => _id = null;
 
-        private bool Matches(string id) => string.IsNullOrEmpty(id) || id == PlayerId;
+        private bool Matches(string id) => handleRequests && (string.IsNullOrEmpty(id) || id == PlayerId);
+
+        private bool ValidTick(TransitionTiming timing, long tick, string request)
+        {
+            if (timing != TransitionTiming.AtTick || tick >= 0) return true;
+            Debug.LogWarning($"[Sonority] {request} for '{PlayerId}' uses TransitionTiming.AtTick but Tick is {tick}; set Tick to the song position (>= 0). Request ignored.", this);
+            return false;
+        }
 
         // ---- Requests --------------------------------------------------------------------------
 
@@ -92,7 +106,11 @@ namespace StefanWebb.Sound.Events
         {
             if (!Matches(e.PlayerId)) return;
             if (e.Song == null) { _player.Play(); return; }
-            if (e.Timing != TransitionTiming.Immediate && _player.IsPlaying) _player.QueueSong(e.Song, e.Timing);
+            if (e.Timing != TransitionTiming.Immediate && _player.IsPlaying)
+            {
+                if (!ValidTick(e.Timing, e.Tick, nameof(PlayMidiRequest))) return;
+                _player.QueueSong(e.Song, e.Timing, 0, null, e.Timing == TransitionTiming.AtTick ? e.Tick : -1);
+            }
             else _player.Play(e.Song);
         }
 
@@ -120,13 +138,14 @@ namespace StefanWebb.Sound.Events
         private void OnJump(ref JumpMidiRequest e)
         {
             if (!Matches(e.PlayerId) || string.IsNullOrEmpty(e.Marker)) return;
+            if (!ValidTick(e.Timing, e.Tick, nameof(JumpMidiRequest))) return;
             var seq = _player.CurrentSequence;
             var engine = _player.Engine;
             if (seq == null || engine == null) return;
             var target = seq.FindMarker(e.Marker);
             if (target < 0) return;
             if (e.Timing == TransitionTiming.Immediate) engine.JumpTo(target);
-            else engine.ScheduleJump(e.Timing, target);
+            else engine.ScheduleJump(e.Timing, target, null, e.Timing == TransitionTiming.AtTick ? e.Tick : -1);
         }
 
         // ---- Notifications ---------------------------------------------------------------------

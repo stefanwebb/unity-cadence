@@ -120,12 +120,16 @@ namespace StefanWebb.Sound
         /// <summary>The kit's program number on bank 128 (0 = GM standard kit).</summary>
         [Range(0, 127)] public int drumKitProgram;
 
-        /// <summary>Optional SoundFont used for programs (and drum keys) this bank does not define.</summary>
-        [Tooltip("Optional SoundFont for programs this bank does not define.")]
+        /// <summary>
+        /// Optional SoundFont used for programs this bank does not define, and for drum keys its kit leaves empty
+        /// (a percussion key without a zone in <see cref="drumKit"/> plays the fallback bank's kit). Melodic key ranges
+        /// an instrument leaves empty are not filled in (they stay silent).
+        /// </summary>
+        [Tooltip("Optional SoundFont for programs this bank does not define and for drum keys the kit leaves empty.")]
         public SoundFontAsset fallbackSoundFont;
 
-        /// <summary>When no fallback SoundFont is set, use the built-in procedural General MIDI bank for missing programs.</summary>
-        [Tooltip("If no fallback SoundFont is set, use the built-in procedural General MIDI bank for missing programs.")]
+        /// <summary>When no fallback SoundFont is set, use the built-in procedural General MIDI bank for missing programs and drum keys.</summary>
+        [Tooltip("If no fallback SoundFont is set, use the built-in procedural General MIDI bank for missing programs and drum keys.")]
         public bool proceduralGmFallback = true;
 
         /// <summary>Maximum simultaneous voices.</summary>
@@ -139,6 +143,10 @@ namespace StefanWebb.Sound
 
         /// <summary>Reverb room size.</summary>
         [Range(0f, 1f)] public float reverbRoomSize = 0.65f;
+
+        /// <summary>Reverb high-frequency damping (as on <see cref="SoundFontSynthesizerAsset.reverbDamping"/>).</summary>
+        [Range(0f, 1f), Tooltip("High-frequency damping of the reverb tail.")]
+        public float reverbDamping = 0.45f;
 
         /// <summary>Chorus bus level.</summary>
         [Range(0f, 3f)] public float chorusLevel = 1.2f;
@@ -169,6 +177,7 @@ namespace StefanWebb.Sound
                 Interpolation = interpolation,
                 ReverbLevel = reverbLevel,
                 ReverbRoomSize = reverbRoomSize,
+                ReverbDamping = reverbDamping,
                 ChorusLevel = chorusLevel,
                 MasterVolume = masterVolume,
             };

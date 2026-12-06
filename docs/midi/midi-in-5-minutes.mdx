@@ -63,7 +63,7 @@ Here is what a short burst of real MIDI looks like on the wire:
 | `99 26 70` | Channel 10: Note On, note 38 (Acoustic Snare in the GM drum map) |
 
 <Note>
-Humans count channels and programs from 1; the wire counts from 0. "Channel 10" is `n = 9` in the status byte, and "program 41" is data byte `40`. Sonority's APIs use the wire convention (0–15, 0–127) everywhere.
+Humans count channels and programs from 1; the wire counts from 0. "Channel 10" is `n = 9` in the status byte, and "program 41" is data byte `40`. Sonority's C# APIs use the wire convention (0–15, 0–127) everywhere; only the Inspector shows channels as 1–16, the way musicians count them.
 </Note>
 
 ### Pitch bend is 14 bits

@@ -144,7 +144,17 @@ namespace StefanWebb.Sound.Midi
 
             TempoMap = new TempoMap(TicksPerQuarterNote, EventArray);
             DurationSeconds = TempoMap.TicksToSeconds(LengthTicks);
+
+            // Which controllers / programs / RPNs the song sets anywhere (non-negative entries), so a seek
+            // backwards can return the ones not yet set at the target to their defaults.
+            EverSet = new MidiSequencer.ChannelStateTable();
+            EverSet.Clear();
+            for (var i = 0; i < EventArray.Length; i++)
+                if (EventArray[i].Kind == MidiEventKind.Channel) EverSet.Apply(EventArray[i].Message);
         }
+
+        /// <summary>Channel state the song sets somewhere (entries >= 0); used by the sequencer's chase.</summary>
+        internal readonly MidiSequencer.ChannelStateTable EverSet;
 
         /// <summary>The file this sequence was compiled from, or null.</summary>
         public MidiFile SourceFile { get; }
