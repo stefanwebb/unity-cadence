@@ -32,8 +32,8 @@ namespace StefanWebb.Sound.Synths.Chip
         private const float CleanTriangleScale = 0.26f;
         private const float CleanNoiseScale = 0.16f;
         private const float CleanWaveScale = 0.2f;
-        private const float NonLinearScale = 2.0f;
-        private const float LinearScale = 2.6f;
+        private const float NonLinearScale = 1.7f;
+        private const float LinearScale = 2.2f;
         private const int DrumMaxTicks = 240;
 
         private sealed class Voice
