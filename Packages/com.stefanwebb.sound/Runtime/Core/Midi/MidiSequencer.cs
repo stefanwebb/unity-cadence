@@ -160,7 +160,11 @@ namespace StefanWebb.Sound.Midi
         /// <summary>True while playing.</summary>
         public bool IsPlaying => _state == SequencerState.Playing;
 
-        /// <summary>Synchronous audio-thread callbacks (see <see cref="ISequencerListener"/>). May be null.</summary>
+        /// <summary>
+        /// Synchronous audio-thread callbacks (see <see cref="ISequencerListener"/>). May be null. Unlike the
+        /// rest of the API this property may be assigned from any thread (a reference write is atomic);
+        /// the callbacks themselves always run on the audio thread.
+        /// </summary>
         public ISequencerListener Listener { get; set; }
 
         /// <summary>

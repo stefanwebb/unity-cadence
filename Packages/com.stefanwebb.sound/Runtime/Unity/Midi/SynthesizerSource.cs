@@ -70,7 +70,7 @@ namespace StefanWebb.Sound
             {
                 if (synthesizer == value) return;
                 synthesizer = value;
-                if (isActiveAndEnabled) Rebuild();
+                if (isActiveAndEnabled && _output != null) Rebuild();
             }
         }
 
@@ -179,7 +179,7 @@ namespace StefanWebb.Sound
 
         private void OnAudioConfigurationChanged(bool deviceWasChanged)
         {
-            if (!isActiveAndEnabled) return;
+            if (!isActiveAndEnabled || _output == null) return;
             Rebuild();
         }
 
