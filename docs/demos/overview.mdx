@@ -1,0 +1,50 @@
+---
+title: "Demo scenes"
+sidebarTitle: "Overview"
+description: "Explore Sonority through playable demo scenes: sound effects, a MIDI jukebox, a synth playground and adaptive music."
+icon: "play"
+---
+
+The fastest way to understand Sonority is to hear it. The repository includes demo scenes in `Assets/Sonority Demos` that show each system working in a small, playable setting, with everything wired up in the Inspector so you can take it apart.
+
+<Info>
+  The demos live in the Unity project that hosts the package, **not** inside the package itself, so they aren't imported when you install Sonority from git. Clone the repository and open it in Unity 6 to run them. Demos may use URP, the Input System, uGUI and TextMesh Pro; the package itself depends on none of these.
+</Info>
+
+## The scenes
+
+<Columns cols={2}>
+  <Card title="Sound effects" icon="volume-2" href="/demos/sound-effects">
+    Walk around a small level: pooled sound events, footsteps by surface, ambient zones, occlusion behind walls, and buses ducking under dialogue.
+  </Card>
+  <Card title="MIDI jukebox" icon="disc-3" href="/demos/midi-jukebox">
+    Play songs and hot-swap the synthesizer: hear the same notes as a SoundFont, a DX7, an MT-32, an AdLib and a chip.
+  </Card>
+  <Card title="Synth playground" icon="keyboard-music" href="/demos/synth-playground">
+    Play every synth from your keyboard and tweak its parameters live.
+  </Card>
+  <Card title="Adaptive music" icon="git-branch" href="/demos/adaptive-music">
+    The score reacts to a tiny game world: transitions, layers and stingers driven by game state.
+  </Card>
+</Columns>
+
+## Running the demos
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/stefanwebb/sound-subsystem.git
+    ```
+  </Step>
+  <Step title="Open it in Unity 6">
+    Add the cloned folder in Unity Hub and open it with Unity 6000.0 or later. The first import takes a few minutes.
+  </Step>
+  <Step title="Open a scene">
+    In the Project window, open `Assets/Sonority Demos` and double-click a scene, then press **Play**.
+  </Step>
+  <Step title="Watch what's happening">
+    Open **Window > Sonority** for the voice monitor while the demo runs, and the Event Bus Debugger (**Window > Analysis > Event Bus Debugger**) to see sound requests and music notifications flowing.
+  </Step>
+</Steps>
+
+{/* TODO(phase2) */}

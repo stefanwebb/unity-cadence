@@ -1,0 +1,330 @@
+---
+title: "Glossary"
+description: "Definitions of the game audio, MIDI, synthesis and Unity terms used throughout the Sonority docs."
+icon: "book-a"
+---
+
+Terms are listed alphabetically. Links point to the page where the idea is explained in depth.
+
+### A
+
+**ADSR**
+: Attack, Decay, Sustain, Release: the classic four-stage envelope. Attack rises to full level, decay falls to the sustain level, sustain holds while the key is down, and release fades out after Note Off. SoundFont adds Delay and Hold stages (DAHDSR).
+
+**Aftertouch**
+: Pressure applied to a key after it's struck. *Channel pressure* sends one value for the whole channel; *polyphonic pressure* sends one per note. See [MIDI in 5 minutes](/midi/midi-in-5-minutes).
+
+**Algorithm**
+: In FM synthesis, the arrangement of operators: which ones modulate which, and which are heard as carriers. A DX7-style synth has 32 fixed algorithms. See [How FM synthesis works](/synthesizers/fm/how-fm-works).
+
+**Aliasing**
+: Distortion created when a signal contains frequencies above half the sample rate (the Nyquist frequency). They fold back as inharmonic tones. Pitching samples up and naive waveform generation are common causes.
+
+**asmdef**
+: An Assembly Definition file. It tells Unity to compile a folder into its own assembly with explicit references. Sonority has four. See [Architecture](/get-started/architecture#assemblies).
+
+**Attenuation**
+: Reduction in level, usually with distance from the listener in 3D audio. The *rolloff curve* defines how quickly a sound gets quieter.
+
+**AudioListener**
+: The Unity component that acts as the ears of the scene, usually on the main camera. There should be exactly one active listener.
+
+**AudioMixer**
+: Unity's mixing asset: a hierarchy of groups with volume, effects, sends and snapshots. Sonority's buses and synthesizers can route into AudioMixer groups.
+
+**AudioSource**
+: The Unity component that plays audio at a position in the scene. Sonority pools them for sound effects and uses them to host synthesizers.
+
+### B
+
+**Bank select**
+: Controllers 0 (MSB) and 32 (LSB), which choose a bank of instruments before a program change. Used by GS, XG and SoundFonts for variations beyond the 128 GM programs.
+
+**Beat clock**
+: A clock that tracks musical time (beats, bars, tempo and time signature) and notifies gameplay. See [Beat clock](/adaptive-music/beat-clock).
+
+**Bus**
+: A mixing channel that groups sounds so their volume, mute and ducking can be controlled together, such as Music, SFX, UI, Voice and Ambience under Master. See [Game audio mixing](/sound-effects/game-audio-mixing).
+
+### C
+
+**Carrier**
+: In FM synthesis, an operator whose output is heard directly. Its timbre is shaped by the modulators feeding it.
+
+**CC (Control Change)**
+: A MIDI message that sets one of 128 controllers on a channel, such as volume (7), pan (10), expression (11) or sustain (64).
+
+**CC 111**
+: A loop-start convention: a Control Change 111 event marks where a song loops back to, with the end of the track as the loop end. Sonority's sequencer recognizes it. See [The sequencer](/midi/sequencer).
+
+**Centibel**
+: One tenth of a decibel. SoundFont 2 uses centibels for attenuation: 960 cB is 96 dB. See [Wavetable synthesis and SoundFonts](/synthesizers/soundfont/wavetable-synthesis).
+
+**Channel**
+: One of MIDI's 16 independent streams. Each channel has its own instrument, controllers and pitch bend. Channel 10 (index 9) is reserved for drums in General MIDI.
+
+**Controller chase**
+: When seeking into a song, replaying the controller and program history up to that point so every channel is set up correctly before the first note plays.
+
+**Cooldown**
+: The minimum time between two plays of the same sound event. Prevents rapid repeats from machine-gunning.
+
+### D
+
+**Delta time**
+: In a Standard MIDI File, the time between one event and the previous one, in ticks, stored as a variable-length quantity.
+
+**Denormal**
+: A floating-point number so close to zero that the CPU handles it on a slow path. Decaying filters and reverbs produce them; real-time code flushes them to zero.
+
+**DSP buffer**
+: The block of sample frames Unity's audio thread mixes in one callback, typically 256 to 1024 frames. Larger buffers are more robust but add latency.
+
+**DSP clock**
+: Unity's audio-thread time (`AudioSettings.dspTime`), measured in samples played. Scheduling on it is sample-accurate, unlike frame-based game time.
+
+**Ducking**
+: Automatically lowering one bus while another plays, for example music dipping under dialogue. A form of sidechain compression.
+
+**Duty cycle**
+: The fraction of each period a pulse wave spends high. 50% is a square wave; 12.5% and 25% sound thinner and nasal. See [Chiptune and PSGs](/synthesizers/chip/psg-chiptune).
+
+### E
+
+**Envelope**
+: A shape over time applied to a parameter such as amplitude, pitch or filter cutoff, usually triggered by Note On and released by Note Off.
+
+**Exit point**
+: A position in a piece of music where it's acceptable to leave for another piece or section. Adaptive music systems wait for the next exit point before transitioning.
+
+### F
+
+**Feedback**
+: In FM synthesis, routing an operator's output back into its own input, which turns a sine into something closer to a sawtooth or noise as feedback increases.
+
+**FM synthesis**
+: Frequency modulation synthesis: one oscillator (the modulator) varies the frequency or phase of another (the carrier), creating rich spectra from simple sine waves. See [How FM synthesis works](/synthesizers/fm/how-fm-works).
+
+### G
+
+**Generator**
+: In SoundFont 2, a parameter set on a zone, such as key range, root key, envelope times, filter cutoff or loop mode.
+
+**GM (General MIDI)**
+: A 1991 standard defining 128 instrument programs in fixed positions, a percussion map on channel 10, minimum polyphony and standard controllers, so a MIDI file sounds roughly the same on any GM device.
+
+**GS**
+: Roland's extension of General MIDI with extra banks, drum kits and effects parameters, selected with bank select and SysEx.
+
+### H
+
+**Headroom**
+: The margin between the loudest peaks in a mix and digital full scale (0 dBFS). Headroom prevents clipping when many sounds coincide.
+
+**Horizontal re-sequencing**
+: Adaptive music built by moving between sections or segments over time, such as intro to loop to combat to outro. See [From iMUSE to Ocarina](/adaptive-music/from-imuse-to-ocarina).
+
+### I
+
+**Interpolation**
+: Estimating sample values between stored samples when playing a sample at a different pitch. Linear is cheap; cubic or better reduces noise and dulling.
+
+### L
+
+**LA synthesis**
+: Linear Arithmetic synthesis: combining short sampled (PCM) attacks with synthesized sustains in partials. The basis of the MT-32. See [LA synthesis and the MT-32](/synthesizers/la/la-synthesis).
+
+**Latency**
+: The delay between an event and hearing its sound. DSP buffer size, the driver and the output device all contribute.
+
+**LFO**
+: Low-frequency oscillator: a slow oscillator (typically under 20 Hz) used to modulate pitch (vibrato), level (tremolo) or filter cutoff.
+
+**LFSR**
+: Linear-feedback shift register: the circuit chip sound generators use to make pseudo-random noise. Short register lengths produce metallic, pitched noise.
+
+**Listener**
+: See *AudioListener*.
+
+**Loop point**
+: The positions where a song or sample jumps back to repeat. MIDI files mark them with `loopStart`/`loopEnd` markers or CC 111; samples store them in their headers.
+
+**LUFS**
+: Loudness Units relative to Full Scale: a perceptual loudness measurement used to set consistent loudness targets across games and platforms.
+
+### M
+
+**Macro**
+: In chiptune and trackers, a short per-frame sequence that steps a parameter such as volume, arpeggio, pitch or duty cycle, with optional loop and release points. See [Instrument macros](/synthesizers/chip/macros).
+
+**Marker**
+: A Standard MIDI File meta event holding text at a point in time. Used for loop points, section names and adaptive music cues.
+
+**Meta event**
+: A Standard MIDI File event that isn't sent to synthesizers, such as tempo, time signature, track name, marker or lyric.
+
+**Modulation index**
+: In FM synthesis, how strongly the modulator bends the carrier. Higher indices add more and stronger sidebands, making the tone brighter.
+
+**Modulator**
+: In FM synthesis, an operator that modulates another operator instead of being heard directly. In SoundFont 2, a *modulator* is a routing from a source (velocity, a controller) to a generator, with an amount and curve.
+
+### N
+
+**Note On / Note Off**
+: The MIDI messages that start and release a note. Each carries a channel, a note number (0 to 127, middle C = 60) and a velocity. A Note On with velocity 0 is treated as a Note Off.
+
+**NRPN**
+: Non-Registered Parameter Number: a manufacturer-defined parameter selected with CC 98/99 and set with data entry.
+
+### O
+
+**Obstruction**
+: Geometry that blocks the direct path of a sound while reflected sound still reaches the listener, such as a pillar between you and a speaker. Compare *occlusion*.
+
+**Occlusion**
+: Geometry that blocks both the direct and reflected sound, such as a wall between rooms, making the sound muffled and quieter. See [Occlusion](/sound-effects/occlusion).
+
+**OnAudioFilterRead**
+: A Unity callback that receives and can modify the audio passing through a GameObject's `AudioSource`, on the audio thread. Sonority's synthesizers render inside it. Not supported on WebGL.
+
+**OPL**
+: Yamaha's FM Operator Type-L chip family. The OPL2 powered the AdLib and Sound Blaster cards; the OPL3 added stereo and four-operator voices. See [AdLib and OPL FM](/synthesizers/opl/adlib-and-opl).
+
+**Operator**
+: In FM synthesis, an oscillator with its own envelope and level. Operators act as carriers or modulators depending on the algorithm.
+
+**Oscillator**
+: A generator of a repeating waveform, such as sine, square, triangle or sawtooth.
+
+### P
+
+**Partial**
+: In LA synthesis, a single sound element: a PCM sample or synthesized waveform with its own pitch, filter and amplitude envelopes. Timbres combine up to four partials.
+
+**PCM**
+: Pulse-code modulation: digitally sampled audio. In LA synthesis, short PCM samples provide realistic attacks.
+
+**Pitch bend**
+: A MIDI message carrying a 14-bit value (0 to 16383, centre 8192) that bends a channel's pitch within its pitch-bend range, two semitones by default.
+
+**Polyphony**
+: The number of notes or voices a synthesizer can sound at once. When it's exceeded, a voice is stolen.
+
+**PPQN**
+: Pulses (ticks) per quarter note: the time resolution of a Standard MIDI File, stored in its header.
+
+**Priority**
+: The importance of a sound event when voices are scarce. Low-priority voices are stolen first.
+
+**Program change**
+: A MIDI message that selects an instrument (0 to 127) on a channel, within the current bank.
+
+**PSG**
+: Programmable sound generator: a simple sound chip with a few tone channels (square, pulse, triangle), noise and sometimes an envelope generator. See [Chiptune and PSGs](/synthesizers/chip/psg-chiptune).
+
+### R
+
+**Ratio**
+: In FM synthesis, an operator's frequency as a multiple of the note's frequency. Integer ratios give harmonic tones; non-integer ratios give bells and metallic sounds.
+
+**Round robin**
+: Cycling through several variations of a sound in order so consecutive plays differ. Sonority's sequential and shuffle selection modes are forms of round robin.
+
+**RPN**
+: Registered Parameter Number: a standard channel parameter selected with CC 100/101 and set with data entry. RPN 0 is pitch-bend range, 1 is fine tuning and 2 is coarse tuning.
+
+**Running status**
+: A MIDI optimization where the status byte is omitted when it's the same as the previous message's.
+
+### S
+
+**Sample**
+: A single numeric value of a digital audio signal, or a recording used as an instrument in a sampler.
+
+**ScriptableObject**
+: A Unity asset type that stores data independently of scenes. Sonority's sound events, buses and synthesizer assets are ScriptableObjects.
+
+**Sideband**
+: An extra frequency component produced by FM, spaced at multiples of the modulator frequency on either side of the carrier.
+
+**Sidechain**
+: Using one signal to control processing on another, for example dialogue level controlling how much the music is compressed. Ducking is a sidechain effect.
+
+**SMF (Standard MIDI File)**
+: The `.mid` file format: a header chunk with format and PPQN, followed by track chunks of delta-timed events. Type 0 has one track, type 1 several simultaneous tracks. See [MIDI files](/midi/midi-files).
+
+**Snapshot**
+: A saved state of mixer settings that can be blended to, for example a pause-menu or underwater mix.
+
+**Spatial blend**
+: An `AudioSource` setting between 0 (2D, no positioning) and 1 (fully 3D, panned and attenuated by position).
+
+**Stem**
+: A submix of a piece of music, such as drums, bass or strings, delivered as a separate audio file so it can be mixed in at runtime. See [Stem music](/adaptive-music/stem-music).
+
+**Stinger**
+: A short musical phrase played over the score to punctuate an event, usually quantized to the beat. See [Stingers](/adaptive-music/stingers).
+
+**Structure**
+: In LA synthesis, the way two partials are combined: mixed, or ring-modulated together.
+
+**SysEx (System Exclusive)**
+: A variable-length MIDI message starting with `F0` and ending with `F7`, carrying manufacturer-specific data such as patch dumps and parameter changes.
+
+### T
+
+**Tempo map**
+: The list of tempo changes in a song. Converting ticks to seconds requires walking the tempo map.
+
+**Timbre**
+: The tone colour of a sound, what makes a flute and a violin sound different at the same pitch. In MT-32 terms, a timbre is also an instrument built from partials.
+
+**Timecent**
+: A logarithmic unit of time used by SoundFont 2: seconds = 2^(timecents / 1200). 0 timecents is one second, -1200 is half a second.
+
+**Tracker**
+: Music software that arranges notes and effects in vertical pattern grids, rooted in the home-computer and demo scenes.
+
+**Transition**
+: Moving from one piece or section of adaptive music to another: an immediate cut, a crossfade, a wait for the next beat or bar, or a dedicated transition segment.
+
+### U
+
+**UPM**
+: The Unity Package Manager, which installs packages such as Sonority from registries, git URLs or disk.
+
+### V
+
+**Velocity**
+: How hard a note is struck, 1 to 127, sent with Note On. Usually controls loudness and often brightness.
+
+**Version define**
+: An assembly definition setting that defines a scripting symbol when a given package and version is installed. Sonority uses one to set `SONORITY_EVENTS`.
+
+**Vertical layering**
+: Adaptive music built by stacking simultaneous layers and fading them in and out with game intensity. See [From iMUSE to Ocarina](/adaptive-music/from-imuse-to-ocarina).
+
+**Virtual voice**
+: A sound that's still tracked logically (its position and playback time advance) but isn't currently audible or assigned a real voice. It can become real again when a voice frees up.
+
+**Voice**
+: A unit of playback: in the sound-effects system, a pooled `AudioSource`; in a synthesizer, the oscillators and envelopes playing one note.
+
+**Voice stealing**
+: Reusing a playing voice for a new sound when all voices are busy, choosing the least important by priority, loudness and age. See [Voices and priorities](/sound-effects/voices-and-priorities).
+
+### W
+
+**Wavetable**
+: Either a single-cycle waveform stored in memory and played as an oscillator, or, in the 1990s PC sense, sample-based synthesis in general. See [Wavetable synthesis and SoundFonts](/synthesizers/soundfont/wavetable-synthesis).
+
+### X
+
+**XG**
+: Yamaha's extension of General MIDI with extra banks, drum kits and effects, selected with bank select and SysEx.
+
+### Z
+
+**Zone**
+: In SoundFont 2, an entry in a preset or instrument that applies generators and modulators to a key and velocity range, usually pointing at a sample or an instrument.

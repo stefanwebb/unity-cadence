@@ -1,0 +1,213 @@
+---
+title: "StefanWebb.Sound.Midi"
+sidebarTitle: "MIDI"
+description: "Reference for MIDI messages, controllers, note and pitch helpers, SysEx utilities, MIDI files and the sequencer."
+icon: "piano"
+---
+
+The MIDI namespace holds the vocabulary every other part of Sonority speaks: short messages, controller numbers, pitch helpers and System Exclusive utilities, plus Standard MIDI File support and the sequencer. It lives in the engine-free `StefanWebb.Sound.Core` assembly.
+
+```csharp
+using StefanWebb.Sound.Midi;
+```
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`MidiMessage`](#midimessage) | readonly struct | A short MIDI message: one status byte and up to two data bytes. |
+| [`MidiCommand`](#midicommand) | enum | The high nibble of a channel-voice status byte. |
+| [`MidiController`](#midicontroller) | static class | Standard controller numbers as constants. |
+| [`MidiNote`](#midinote) | static class | Note-to-frequency and naming helpers. |
+| [`SysEx`](#sysex) | static class | Splitting `.syx` data and building Roland messages. |
+
+New to the protocol? Read [MIDI in 5 minutes](/midi/midi-in-5-minutes) first.
+
+## MidiMessage
+
+```csharp
+[Serializable]
+public readonly struct MidiMessage : IEquatable<MidiMessage>
+```
+
+A short (non-SysEx) MIDI message. Immutable, three bytes of payload, and safe to pass between threads by value, which is how MIDI travels from the main thread to the audio thread. <Badge color="gray">Any thread</Badge>
+
+```csharp
+var on   = MidiMessage.NoteOn(channel: 0, note: 60, velocity: 100);   // 90 3C 64
+var vol  = MidiMessage.ControlChange(0, MidiController.Volume, 90);  // B0 07 5A
+var bend = MidiMessage.PitchBend(0, 8192 + 4096);                     // half-way up
+Debug.Log(on); // "NoteOn ch0 n60 v100"
+```
+
+### Fields and properties
+
+<ResponseField name="Status" type="byte">
+  The status byte: command in the high nibble, channel in the low nibble.
+</ResponseField>
+
+<ResponseField name="Data1" type="byte">
+  First data byte (note number, controller number, program...).
+</ResponseField>
+
+<ResponseField name="Data2" type="byte">
+  Second data byte (velocity, controller value...), or 0.
+</ResponseField>
+
+<ResponseField name="Command" type="MidiCommand">
+  The command (high nibble). For system messages returns `MidiCommand.System`.
+</ResponseField>
+
+<ResponseField name="Channel" type="int">
+  The channel 0–15 (low nibble). Meaningless for system messages.
+</ResponseField>
+
+<ResponseField name="IsNoteOn" type="bool">
+  True for a Note On with velocity greater than 0.
+</ResponseField>
+
+<ResponseField name="IsNoteOff" type="bool">
+  True for a Note Off, or a Note On with velocity 0 (the running-status note-off idiom).
+</ResponseField>
+
+<ResponseField name="PitchBendValue" type="int">
+  The 14-bit pitch-bend value 0–16383 (centre 8192). Only meaningful for `PitchBend` messages.
+</ResponseField>
+
+### Constructor and factories
+
+All factories mask their arguments to the valid range (channel to 4 bits, data to 7 bits).
+
+<ResponseField name="MidiMessage(byte status, byte data1, byte data2)" type="constructor">
+  Creates a message from raw bytes.
+</ResponseField>
+
+<ResponseField name="NoteOn(int channel, int note, int velocity)" type="static MidiMessage">
+  `9n kk vv`.
+</ResponseField>
+
+<ResponseField name="NoteOff(int channel, int note, int velocity = 0)" type="static MidiMessage">
+  `8n kk vv`.
+</ResponseField>
+
+<ResponseField name="ControlChange(int channel, int controller, int value)" type="static MidiMessage">
+  `Bn cc vv`. See [`MidiController`](#midicontroller) for numbers.
+</ResponseField>
+
+<ResponseField name="ProgramChange(int channel, int program)" type="static MidiMessage">
+  `Cn pp`.
+</ResponseField>
+
+<ResponseField name="ChannelPressure(int channel, int pressure)" type="static MidiMessage">
+  `Dn pp`.
+</ResponseField>
+
+<ResponseField name="PolyPressure(int channel, int note, int pressure)" type="static MidiMessage">
+  `An kk pp`.
+</ResponseField>
+
+<ResponseField name="PitchBend(int channel, int value14)" type="static MidiMessage">
+  `En ll mm` from a 14-bit value 0–16383 (8192 = centre). Out-of-range values are clamped.
+</ResponseField>
+
+<ResponseField name="DataLength(byte status)" type="static int">
+  Number of data bytes that follow a status byte, for channel messages and common system messages. Used when parsing byte streams.
+</ResponseField>
+
+`MidiMessage` implements value equality (`Equals`, `==`, `!=`, `GetHashCode`) and a readable `ToString()` such as `"CC ch0 #7=90"`.
+
+## MidiCommand
+
+```csharp
+public enum MidiCommand : byte
+```
+
+| Member | Value |
+| --- | --- |
+| `NoteOff` | `0x80` |
+| `NoteOn` | `0x90` |
+| `PolyPressure` | `0xA0` |
+| `ControlChange` | `0xB0` |
+| `ProgramChange` | `0xC0` |
+| `ChannelPressure` | `0xD0` |
+| `PitchBend` | `0xE0` |
+| `System` | `0xF0` |
+
+## MidiController
+
+```csharp
+public static class MidiController
+```
+
+Standard controller numbers as `const int`, so code reads `MidiController.Sustain` instead of `64`.
+
+| Constant | # | Constant | # |
+| --- | --- | --- | --- |
+| `BankSelectMsb` | 0 | `Sostenuto` | 66 |
+| `ModulationWheel` | 1 | `SoftPedal` | 67 |
+| `BreathController` | 2 | `Resonance` | 71 |
+| `FootController` | 4 | `ReleaseTime` | 72 |
+| `PortamentoTime` | 5 | `AttackTime` | 73 |
+| `DataEntryMsb` | 6 | `Brightness` | 74 |
+| `Volume` | 7 | `ReverbSend` | 91 |
+| `Balance` | 8 | `TremoloDepth` | 92 |
+| `Pan` | 10 | `ChorusSend` | 93 |
+| `Expression` | 11 | `DataIncrement` | 96 |
+| `BankSelectLsb` | 32 | `DataDecrement` | 97 |
+| `DataEntryLsb` | 38 | `NrpnLsb` / `NrpnMsb` | 98 / 99 |
+| `Sustain` | 64 | `RpnLsb` / `RpnMsb` | 100 / 101 |
+| `Portamento` | 65 | `AllSoundOff` | 120 |
+| | | `ResetAllControllers` | 121 |
+| | | `LocalControl` | 122 |
+| | | `AllNotesOff` | 123 |
+| | | `OmniOff` / `OmniOn` | 124 / 125 |
+| | | `MonoOn` / `PolyOn` | 126 / 127 |
+
+## MidiNote
+
+```csharp
+public static class MidiNote
+```
+
+Pitch helpers. <Badge color="gray">Any thread</Badge>
+
+<ResponseField name="ToFrequency(double note)" type="static double">
+  Frequency in Hz of a (possibly fractional) MIDI note, with A4 = note 69 = 440 Hz.
+</ResponseField>
+
+<ResponseField name="SemitonesToRatio(double semitones)" type="static double">
+  Frequency ratio for a pitch offset in semitones (12 → 2.0).
+</ResponseField>
+
+<ResponseField name="CentsToRatio(double cents)" type="static double">
+  Frequency ratio for a pitch offset in cents (1200 → 2.0).
+</ResponseField>
+
+<ResponseField name="ToName(int note)" type="static string">
+  Note name with octave; middle C (60) is `"C4"`. Allocates a string, so keep it off the audio thread.
+</ResponseField>
+
+## SysEx
+
+```csharp
+public static class SysEx
+```
+
+System Exclusive helpers. `.syx` files in your project import as [`SysExAsset`](/api-reference/unity/midi-and-synths#sysexasset), which uses `Split` internally.
+
+<ResponseField name="Split(byte[] data)" type="static List<byte[]>">
+  Splits a raw byte stream, such as the contents of a `.syx` file, into complete `F0 … F7` messages. Bytes outside a message are ignored; an unterminated final message is dropped. Allocates.
+</ResponseField>
+
+<ResponseField name="RolandChecksum(ReadOnlySpan<byte> addressAndData)" type="static byte">
+  The Roland checksum: the low 7 bits of (128 − (sum of address and data bytes mod 128)).
+</ResponseField>
+
+<ResponseField name="RolandDataSet(byte deviceId, byte modelId, int address, ReadOnlySpan<byte> data)" type="static byte[]">
+  Builds a Roland DT1 (Data Set 1) message: `F0 41 dev model 12 addr[3] data… checksum F7`. `address` packs three 7-bit address bytes as `(a << 14) | (b << 7) | c`.
+</ResponseField>
+
+<ResponseField name="ToHex(ReadOnlySpan<byte> data)" type="static string">
+  Formats bytes as spaced hex, for example `"F0 41 10 16 12 … F7"`. Handy for logging and tests.
+</ResponseField>
+
+## MIDI files and sequencing
+
+{/* TODO(phase2) */}

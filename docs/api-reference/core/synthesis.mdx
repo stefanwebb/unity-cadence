@@ -1,0 +1,263 @@
+---
+title: "StefanWebb.Sound.Synthesis"
+sidebarTitle: "Synthesis"
+description: "Reference for the synthesizer contract: IMidiReceiver, ISynthesizer, SynthesizerBase, MidiChannelState and SineSynthesizer."
+icon: "audio-waveform"
+---
+
+The synthesis namespace defines the contract every Sonority synthesizer implements, and the base class that handles standard MIDI behaviour so engines only deal with voices. It lives in the engine-free `StefanWebb.Sound.Core` assembly.
+
+```csharp
+using StefanWebb.Sound.Synthesis;
+```
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`IMidiReceiver`](#imidireceiver) | interface | Anything that consumes MIDI. |
+| [`ISynthesizer`](#isynthesizer) | interface | A MIDI-driven synthesizer that renders stereo float audio. |
+| [`SynthesizerBase`](#synthesizerbase) | abstract class | Implements `ISynthesizer`'s MIDI handling; subclasses implement voices. |
+| [`MidiChannelState`](#midichannelstate) | sealed class | Per-channel MIDI state maintained by `SynthesizerBase`. |
+| [`SineSynthesizer`](#sinesynthesizer) | sealed class | A minimal polyphonic sine synth: fallback, test fixture and reference implementation. |
+
+For the Unity-side factory that creates synths from the Inspector, see [`SynthesizerAsset`](/api-reference/unity/midi-and-synths#synthesizerasset).
+
+## IMidiReceiver
+
+```csharp
+public interface IMidiReceiver
+```
+
+Anything that consumes MIDI: a synthesizer, a router, a recorder.
+
+<ResponseField name="ProcessMidiMessage(MidiMessage message)" type="void">
+  Handles one short MIDI message. See [`MidiMessage`](/api-reference/core/midi#midimessage).
+</ResponseField>
+
+<ResponseField name="ProcessSysEx(ReadOnlySpan<byte> data)" type="void">
+  Handles a System Exclusive message. `data` holds the complete message including the leading `0xF0` and trailing `0xF7`.
+</ResponseField>
+
+## ISynthesizer
+
+```csharp
+public interface ISynthesizer : IMidiReceiver
+```
+
+A software synthesizer driven by MIDI that renders stereo float audio.
+
+<Warning>
+  **Threading:** an implementation isn't thread-safe. All calls (MIDI and `Render`) must come from the same thread, normally the audio thread. Hosts queue MIDI from other threads and deliver it between, or within for sample accuracy, render calls.
+
+  **Real-time:** `ProcessMidiMessage`, `ProcessSysEx` and `Render` must not allocate managed memory, lock or block.
+</Warning>
+
+<ResponseField name="Name" type="string">
+  Human-readable name, for example `"SoundFont Sampler"`.
+</ResponseField>
+
+<ResponseField name="SampleRate" type="int">
+  The sample rate passed to `Initialize`, or 0 before initialization.
+</ResponseField>
+
+<ResponseField name="Initialize(int sampleRate)" type="void">
+  Prepares the synth to render at `sampleRate` Hz. **May allocate.** Call before anything else.
+</ResponseField>
+
+<ResponseField name="Reset()" type="void">
+  Silences every voice immediately and resets all channels to power-on defaults.
+</ResponseField>
+
+<ResponseField name="Render(Span<float> left, Span<float> right)" type="void">
+  Renders the next `left.Length` frames and **adds** them into the buffers (it doesn't clear them first), so several synths can share one output. Both spans have the same length.
+</ResponseField>
+
+<ResponseField name="ActiveVoiceCount" type="int">
+  Number of voices currently sounding, for meters and debugging.
+</ResponseField>
+
+<ResponseField name="MasterVolume" type="float" default="1">
+  Linear output gain applied to everything this synth renders. Read/write.
+</ResponseField>
+
+## SynthesizerBase
+
+```csharp
+public abstract class SynthesizerBase : ISynthesizer
+```
+
+Base class that turns raw MIDI into simple callbacks and keeps the standard channel state, so a synthesizer only has to start, stop and render voices. Handled here so subclasses never see them:
+
+- Note On with velocity 0 becomes `OnNoteOff`.
+- Sustain pedal (CC 64): Note Offs arriving while it's down are deferred until it's released. Re-striking a sustained note ends the old one first.
+- RPN 0/1/2 (pitch-bend range, fine and coarse tuning) with data entry, increment and decrement. NRPNs are forwarded to `OnNrpn`.
+- CC 120 (all sound off), CC 121 (reset all controllers), CC 123 (all notes off) and the mode messages CC 124–127.
+- GM System On, GM2 System On, GS Reset and XG System On SysEx call `Reset()`. Universal Master Volume SysEx (`F0 7F <dev> 04 01 lsb msb F7`) sets `MasterVolume`.
+- `MasterVolume` is applied after `RenderVoices`.
+
+### Public members
+
+<ResponseField name="ChannelCount" type="const int" default="16">
+  Number of MIDI channels.
+</ResponseField>
+
+<ResponseField name="Channels" type="MidiChannelState[]">
+  Per-channel MIDI state, index 0–15. Channel index 9 starts with `IsPercussion = true`.
+</ResponseField>
+
+<ResponseField name="MasterTuneSemitones" type="float">
+  Global tuning offset in semitones added to every note, like a GM master tune.
+</ResponseField>
+
+<ResponseField name="Initialize(int sampleRate)" type="void">
+  Stores the sample rate, calls `OnInitialize`, then `Reset`. Throws `ArgumentOutOfRangeException` if `sampleRate` isn't positive.
+</ResponseField>
+
+<ResponseField name="Reset()" type="void">
+  Resets every channel's state, then calls `OnReset`.
+</ResponseField>
+
+<ResponseField name="Render(Span<float> left, Span<float> right)" type="void">
+  Clears an internal scratch buffer, calls `RenderVoices`, then adds the result times `MasterVolume` into `left` and `right`. The scratch buffer starts at 4,096 frames and grows once if a host renders larger blocks.
+</ResponseField>
+
+<ResponseField name="ProcessMidiMessage(MidiMessage message)" type="void">
+  Updates channel state and dispatches to the protected callbacks below.
+</ResponseField>
+
+<ResponseField name="ProcessSysEx(ReadOnlySpan<byte> data)" type="void">
+  Handles the universal resets and master volume, then forwards every message to `OnSysEx`.
+</ResponseField>
+
+`Name`, `SampleRate`, `ActiveVoiceCount` and `MasterVolume` are as described in [`ISynthesizer`](#isynthesizer); `Name` and `ActiveVoiceCount` are abstract.
+
+### Members to implement
+
+<ResponseField name="OnInitialize(int sampleRate)" type="protected abstract void">
+  Called once from `Initialize`. Allocate voices and tables here.
+</ResponseField>
+
+<ResponseField name="OnReset()" type="protected abstract void">
+  Silence everything immediately and restore power-on patch state. Channels are already reset.
+</ResponseField>
+
+<ResponseField name="OnNoteOn(int channel, int note, int velocity)" type="protected abstract void">
+  Start a note. Velocity is 1–127. Read channel state from `Channels`.
+</ResponseField>
+
+<ResponseField name="OnNoteOff(int channel, int note, int velocity)" type="protected abstract void">
+  Release a note (enter its release phase). Sustain has already been accounted for.
+</ResponseField>
+
+<ResponseField name="RenderVoices(Span<float> left, Span<float> right)" type="protected abstract void">
+  Render all voices into the already-cleared buffers. Mix additively.
+</ResponseField>
+
+<ResponseField name="OnAllSoundOff(int channel)" type="protected abstract void">
+  CC 120: cut every voice on the channel immediately, with no release.
+</ResponseField>
+
+### Optional overrides
+
+<ResponseField name="OnControlChange(int channel, int controller, int value)" type="protected virtual void">
+  A controller changed; `MidiChannelState.Controllers` already holds the new value. Not called for the controllers the base class consumes entirely (CC 120, 123 and 124–127).
+</ResponseField>
+
+<ResponseField name="OnProgramChange(int channel, int program)" type="protected virtual void">
+  Program change; `Channels[channel].Program` is already updated. Bank select is in `BankMsb` and `BankLsb`.
+</ResponseField>
+
+<ResponseField name="OnPitchChanged(int channel)" type="protected virtual void">
+  Pitch bend or tuning changed on a channel; retune its sounding voices.
+</ResponseField>
+
+<ResponseField name="OnChannelPressure(int channel, int pressure)" type="protected virtual void">
+  Channel aftertouch.
+</ResponseField>
+
+<ResponseField name="OnPolyPressure(int channel, int note, int pressure)" type="protected virtual void">
+  Polyphonic (per-note) aftertouch.
+</ResponseField>
+
+<ResponseField name="OnNrpn(int channel, int paramMsb, int paramLsb, int valueMsb, int valueLsb)" type="protected virtual void">
+  Data entry while an NRPN is selected.
+</ResponseField>
+
+<ResponseField name="OnSysEx(ReadOnlySpan<byte> data)" type="protected virtual void">
+  Every SysEx message, after the base class has handled the universal ones. Synths with their own SysEx (DX7 voice dumps, the LA synth's address map) parse it here.
+</ResponseField>
+
+<ResponseField name="OnAllNotesOff(int channel)" type="protected virtual void">
+  CC 123: Note Offs have already been sent for held notes; release anything else still gated.
+</ResponseField>
+
+### Helpers
+
+<ResponseField name="EffectivePitch(int channel, float note)" type="protected float">
+  The effective pitch of a note on a channel in fractional semitones, including pitch bend, channel tuning and `MasterTuneSemitones`. Pass it to `MidiNote.ToFrequency` to get Hz.
+</ResponseField>
+
+## MidiChannelState
+
+```csharp
+public sealed class MidiChannelState
+```
+
+The standard per-channel MIDI state every synthesizer needs. Maintained by `SynthesizerBase`; synths read it when starting and updating voices.
+
+### Fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `Index` | `int` | | Channel index 0–15. Read-only. |
+| `Controllers` | `byte[128]` | see below | Raw value of every controller as last received. |
+| `Program` | `int` | 0 | Current program (0–127). |
+| `BankMsb`, `BankLsb` | `int` | 0 | Bank select CC 0 and CC 32. |
+| `PitchBend` | `int` | 8192 | 14-bit pitch wheel position, 8192 = centre. |
+| `PitchBendRange` | `float` | 2 | Pitch-bend range in semitones (RPN 0). |
+| `FineTuneCents` | `float` | 0 | Channel fine tuning in cents (RPN 1), −100 to +100. |
+| `CoarseTuneSemitones` | `int` | 0 | Channel coarse tuning in semitones (RPN 2), −64 to +63. |
+| `ChannelPressure` | `int` | 0 | Channel aftertouch. |
+| `IsPercussion` | `bool` | ch. 10 only | Whether this channel plays percussion. Not changed by `Reset`. |
+
+### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `Volume` | `int` | CC 7. |
+| `Expression` | `int` | CC 11. |
+| `Pan` | `int` | CC 10, 64 = centre. |
+| `ModWheel` | `int` | CC 1. |
+| `ReverbSend` | `int` | CC 91. |
+| `ChorusSend` | `int` | CC 93. |
+| `Brightness` | `int` | CC 74 (filter cutoff). |
+| `Sustain` | `bool` | CC 64 ≥ 64. |
+| `PitchOffsetSemitones` | `float` | Total pitch offset from bend, fine and coarse tuning. |
+| `Gain` | `float` | Volume × expression using the GM-recommended curve, (v/127)² × (e/127)², 0 to 1. |
+
+### Methods
+
+<ResponseField name="GetPanGains(float voicePan, out float left, out float right)" type="void">
+  Equal-power pan gains for the channel's pan position, optionally offset by a per-voice pan from −1 to 1 (useful for stereo samples or spread unison).
+</ResponseField>
+
+<ResponseField name="Reset()" type="void">
+  Power-on defaults: clears controllers and note state, program and bank 0, tuning 0, bend range 2, then `ResetControllers()`. Doesn't change `IsPercussion`.
+</ResponseField>
+
+<ResponseField name="ResetControllers()" type="void">
+  The GM "Reset All Controllers" subset: volume 100, expression 127, pan 64, modulation 0, sustain/sostenuto/soft pedal off, reverb send 40, chorus send 0, brightness, resonance, attack and release 64, pitch bend centred, channel pressure 0, no RPN selected.
+</ResponseField>
+
+## SineSynthesizer
+
+```csharp
+public sealed class SineSynthesizer : SynthesizerBase
+```
+
+The simplest possible `SynthesizerBase`: a polyphonic sine organ with a 5 ms linear attack and 150 ms release, stealing the quietest voice when full. It ignores percussion channels. Useful as a dependency-free fallback, in tests, and as a reference when writing your own synth (see [Custom synthesizers](/synthesizers/custom-synthesizers)).
+
+<ResponseField name="SineSynthesizer(int polyphony = 32)" type="constructor">
+  Creates the synth with a fixed voice pool.
+</ResponseField>
+
+In the Editor, create one with **Create > Sonority > Synthesizers > Sine (Test)**, which adds a `SineSynthesizerAsset` with `polyphony` and `volume` settings.
