@@ -78,7 +78,7 @@ namespace StefanWebb.Sound.Midi
                 }
                 else if (IsChunkId(data, p))
                 {
-                    var next = p + 8 + len;
+                    var next = (long)p + 8 + len;
                     if (len < 0 || next > end) break;
                     if (!Match(data, p, "MThd")) Warn(warnings, $"Skipped unknown chunk '{(char)data[p]}{(char)data[p + 1]}{(char)data[p + 2]}{(char)data[p + 3]}'.");
                     pos = next;

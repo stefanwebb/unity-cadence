@@ -846,7 +846,7 @@ namespace StefanWebb.Sound.Midi
                     break;
 
                 case MidiEventKind.SysEx:
-                    if (e.Data != null) SendSysExInternal(e.Data);
+                    if (e.Data != null && (Listener == null || Listener.OnSysEx(this, e.Tick, e.Data))) SendSysExInternal(e.Data);
                     if (i + 1 > _sysexSentIndex) _sysexSentIndex = i + 1;
                     break;
 

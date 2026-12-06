@@ -135,6 +135,12 @@ namespace StefanWebb.Sound.Midi
         bool OnChannelMessage(MidiSequencer sequencer, long tick, ref MidiMessage message);
 
         /// <summary>
+        /// A SysEx event from the song is about to be sent (complete message, F0…F7). Return false to
+        /// suppress it, e.g. when SysEx messages carry iMUSE-style hook ids for the music system.
+        /// </summary>
+        bool OnSysEx(MidiSequencer sequencer, long tick, ReadOnlySpan<byte> data);
+
+        /// <summary>
         /// After a discontinuity: a loop (<see cref="SequencerEventType.Looped"/>), a jump
         /// (<see cref="SequencerEventType.Jumped"/>) or a song change (<see cref="SequencerEventType.SequenceChanged"/>).
         /// </summary>
@@ -156,6 +162,8 @@ namespace StefanWebb.Sound.Midi
         public virtual void OnBeat(MidiSequencer sequencer, long tick, int bar, int beat) { }
         /// <inheritdoc/>
         public virtual bool OnChannelMessage(MidiSequencer sequencer, long tick, ref MidiMessage message) => true;
+        /// <inheritdoc/>
+        public virtual bool OnSysEx(MidiSequencer sequencer, long tick, ReadOnlySpan<byte> data) => true;
         /// <inheritdoc/>
         public virtual void OnTransition(MidiSequencer sequencer, SequencerEventType kind, long fromTick, long toTick) { }
         /// <inheritdoc/>
