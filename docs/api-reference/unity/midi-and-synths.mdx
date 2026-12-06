@@ -64,6 +64,7 @@ Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synth
 | `void Play()` | Plays or resumes the current song. If the player is disabled, plays when it's enabled. |
 | `void Play(MidiFileAsset asset)` · `void Play(MidiFile file)` · `void Play(MidiSequence sequence)` | Loads and plays from the start. `Play(MidiFile)` compiles a sequence on each call. |
 | `void Stop(bool immediate = false)` · `void Pause()` · `void Resume()` · `void TogglePause()` | Stop and rewind (immediate cuts tails); pause releases notes. |
+| `void FadeOutAndStop(float seconds, Action stop = null)` · `void CancelFadeOut()` · `bool IsFadingOut` | Fade the whole output out (independent of `Volume`), then stop; `stop` replaces the default `Stop()`. `Play`/`Stop`/`CancelFadeOut` cancel the fade. |
 | `void Seek(double seconds)` · `void SeekTicks(long tick)` · `void SeekBar(int bar, int beat = 0)` | Seek with controller chase. |
 | `void JumpToMarker(string markerName)` | Jumps to the first marker with this name (case-insensitive). |
 | `int QueueSong(MidiFileAsset next, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` · `int QueueSong(MidiSequence next, ...)` | Seamless song change at a musical moment; with `TransitionTiming.AtTick`, at `atTick` of the current song. Returns the transition id, 0 if it started immediately because nothing was loaded, or −1 if the request was dropped (no engine, invalid song, `AtTick` without a tick, or a full command queue). |
@@ -448,7 +449,7 @@ A main-thread view of a running `MT32Synthesizer`'s 20-character LCD, for game U
 | `static string GetText(ISynthesizer synthesizer)` | The LCD text of an MT-32 synth, or null. |
 | `MT32Synthesizer Synthesizer` | The synth being displayed. |
 | `string Text` · `int ChangeCount` · `MT32LcdMode Mode` | The text (the power-up message if there's no synth), a counter that changes with it, and what the LCD shows (`PowerUp`, `Status`, `Message`, `Error`). |
-| `float GetPartActivity(int part)` · `int ActivityMask` | Activity 0–1 of part 0–8 (8 = rhythm); bit *n* set while part *n* is above 0.25. |
+| `float GetPartActivity(int part)` · `int ActivityMask` | Activity 0–1 of part 0–8 (8 = rhythm): 1 while the part holds a note, fading over ~150 ms after release; bit *n* set while part *n* is above 0.25. |
 | `bool Poll()` | True if the text or activity mask changed since the last call. |
 | `string GetTextWithActivity(char activeGlyph = '#')` | The text with the digit of each playing part replaced by the glyph while the status line is shown, like the unit. Allocates. |
 | `void ShowMessage(string text)` | Shows a message (queued as a display SysEx; applied at the next audio block). <Badge color="gray">Any thread</Badge> |

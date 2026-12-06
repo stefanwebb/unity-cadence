@@ -200,7 +200,7 @@ The director's methods mean slightly different things to each kind of player, so
 | `SetHook(name, value)` | Sets the hook. | Sets the hook (for markers in the songs). | Ignored. |
 | `RequestCue(name)` | Requests the cue through the transitions table. | Switches song at the next bar, keeping the position. | Requests the segment through the transitions table. |
 | `Trigger(id)` | Queues the named command. | Ignored (returns false). | Ignored (returns false). |
-| `Stop(fade)` | Stops (notes release; no fade). | Stops (notes release; no fade). | Fades out over `fade` seconds. |
+| `Stop(fade)` | Fades the output out over `fade` seconds, then stops (via `MidiPlayer.FadeOutAndStop`). | Fades out over `fade` seconds, then stops. | Fades out over `fade` seconds. |
 
 Methods that can fail return `false` (an unknown state or cue, or no active player), so you can log mistakes during development.
 

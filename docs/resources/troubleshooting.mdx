@@ -255,7 +255,7 @@ Every one of these rejections is silent: the play call just returns `SoundHandle
     - **Marker-script typos.** An `InteractiveMusicPlayer` logs a warning for every marker script it can't parse when the song is compiled (with **Log Warnings** on); a misspelt keyword makes that token do nothing.
   </Accordion>
   <Accordion title="Music plays twice as loud or ignores the Music slider" icon="sliders-horizontal">
-    The `MusicDirector` routes its players through its **Music Bus** (MIDI players through a `SoundBusRouting` it adds). If a player's `MidiPlayer` also has its own **Bus** set, the bus volume applies twice; clear one of them. Without a Music Bus on the director, the players follow no bus at all.
+    The `MusicDirector` routes its players through its **Music Bus** by setting each MIDI player's `MidiPlayer.Bus` (and the stem player's bus). If you also put a `SoundBusRouting` on the same GameObject, the bus volume applies twice; remove the routing component. Without a Music Bus on the director, the players follow no bus at all.
   </Accordion>
   <Accordion title="A layer never fades in" icon="layers">
     Check that the layer's channels are listed in the `LayeredMusicPlayer`'s **Layer Channels** (channels that aren't listed always play at full volume), that the active state gives the layer a volume above 0, and that a parameter curve combined with **Multiply** isn't holding it at 0. The Music Debugger shows each layer's current and target volume.

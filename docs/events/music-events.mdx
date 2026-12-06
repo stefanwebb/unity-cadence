@@ -284,6 +284,8 @@ flowchart LR
 | **Raise Notifications** | on | Raise `MusicStateChanged`, `MusicCueChanged`, `MusicMarker` and `MusicStingerPlayed`. |
 | **Raise Beats** | on | Raise `MusicBeat` and `MusicBar`. These need a [Music Clock](/adaptive-music/beat-clock); the bridge adds one to the GameObject if there isn't one, and points it at the director. |
 
+All three can be toggled at runtime, in the Inspector or from code through the `HandleRequests`, `RaiseNotifications` and `RaiseBeats` properties.
+
 Unlike the MIDI requests, music requests have no player id: they go to the director, which applies them to its active player. Request types and notifications live in `StefanWebb.Sound.Events`.
 
 ### Music requests
@@ -422,7 +424,7 @@ A typical map for an action game:
 The map acts on its **Director** field, or on `MusicDirector.Instance` if that's empty, and doesn't need a Music Event Bridge. Rules subscribe when the component is enabled, through typed, allocation-free subscriptions; after editing them at runtime, disable and re-enable the component. An event type that can't be found is skipped with a warning.
 
 <Warning>
-  A filter that can't be compiled (an unknown member, an unsupported type or an unparsable value) is logged as a warning and then **ignored**, so that rule runs without the condition. Check the Console after setting up a map.
+  A filter that can't be compiled (an unknown member, an unsupported type or an unparsable value) **disables that rule**: Sonority logs one error naming the event type, member and reason (`... is DISABLED ...`), and the rule never runs, rather than running without its condition. Check the Console after setting up a map.
 </Warning>
 
 ## Next steps

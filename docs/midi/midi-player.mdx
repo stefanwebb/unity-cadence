@@ -162,6 +162,7 @@ public class Jukebox : MonoBehaviour
 | `Play(MidiFileAsset)` · `Play(MidiFile)` · `Play(MidiSequence)` | Loads and plays from the start. The `MidiFile` overload compiles a sequence each call; cache a `MidiSequence` if you replay it often. |
 | `Pause()` · `Resume()` · `TogglePause()` | Pause releases sounding notes; resume carries on from the same position. |
 | `Stop(bool immediate = false)` | Stops and rewinds. `immediate` also cuts release tails. |
+| `FadeOutAndStop(float seconds, Action stop = null)` · `CancelFadeOut()` · `IsFadingOut` | Fades the whole output out over `seconds` (your `Volume` is untouched), then stops and silences release tails; the optional `stop` callback replaces the default `Stop()`. `Play`, `Stop` or `CancelFadeOut` during the fade cancel it. |
 | `Seek(double seconds)` · `SeekTicks(long)` · `SeekBar(int bar, int beat = 0)` | Seek with controller chase. Bars and beats are zero-based. |
 | `JumpToMarker(string)` | Jumps to the first marker or cue point with that name (case-insensitive). |
 | `QueueSong(MidiFileAsset or MidiSequence, TransitionTiming, long startTick = 0, string markerName = null, long atTick = -1)` | Switches songs seamlessly at the next beat, bar, marker, song end, or (with `TransitionTiming.AtTick`) at tick `atTick` of the current song. Returns the transition id, 0 if nothing was loaded and the song simply started, or −1 if the request was dropped (no engine, invalid song, `AtTick` without a tick, or a full command queue). `Song`/`CurrentSequence` only change when it wasn't dropped. |
@@ -259,14 +260,11 @@ Mute, solo and volume survive engine rebuilds. The math behind channel volume is
 
 <Accordion title="Recipe: fade the whole song out, then stop" icon="volume-x">
   ```csharp
-  IEnumerator FadeOutAndStop(MidiPlayer player, float seconds)
-  {
-      player.FadeChannels(0xFFFF, 0f, seconds);   // all 16 channels
-      yield return new WaitForSeconds(seconds);
-      player.Stop();
-      for (int c = 0; c < 16; c++) player.SetChannelVolume(c, 1f); // ready for the next song
-  }
+  player.FadeOutAndStop(2f);                       // built in: fades, stops, restores the gain
+  player.FadeOutAndStop(2f, () => player.Play(nextSong)); // or chain the next song
   ```
+
+  To fade only some channels and keep the rest playing, use `FadeChannels(mask, 0f, seconds)` instead.
 
   To fade the music bus instead (including other sources), assign the player's **Bus** and fade or duck that bus, or route the AudioSource to a mixer group and fade that; see [Buses and ducking](/sound-effects/buses-and-ducking).
 </Accordion>

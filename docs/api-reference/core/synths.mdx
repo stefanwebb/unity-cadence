@@ -383,7 +383,7 @@ mt32.EnqueueSysEx(MT32SysEx.Reverb(MT32ReverbMode.Hall, 6, 4));
 | `ReverbMode` · `ReverbTime` · `ReverbLevel` · `MasterLevel` | Current system-area values. |
 | `MT32Memory Memory` · `MT32Lcd Lcd` | Raw memory (audio-thread owned) and the LCD (thread-safe readers). |
 | `string DisplayText` · `int DisplayChangeCount` | The 20-character LCD text and a change counter. <Badge color="gray">Any thread</Badge> |
-| `float GetPartActivity(int part)` | 0–1 per part, decaying over ~150 ms like the unit's indicators. <Badge color="gray">Any thread</Badge> |
+| `float GetPartActivity(int part)` | 0–1 per zero-based part (8 = rhythm): 1 while the part holds a note (key down or sustain pedal), then fading over ~150 ms after release, like the unit's indicators. <Badge color="gray">Any thread</Badge> |
 | `int GetPartChannel(int part)` · `int GetPartProgram(int part)` · `string GetPartTimbreName(int part)` | Part state. |
 | `void EnqueueSysEx(byte[] message)` · `void EnqueueMidi(MidiMessage message)` | Queue for the next render. <Badge color="gray">Any thread</Badge> |
 | `bool TryDequeueReply(out byte[] message)` · `MT32SysExReplyHandler ReplyHandler` | RQ1 replies (64-message queue; single reader) or a callback on the audio thread. |

@@ -377,7 +377,7 @@ Connects the `MusicDirector` on the same GameObject to the bus: forwards the [mu
 | **Raise Notifications** | `bool` | true | Raise `MusicStateChanged`, `MusicCueChanged`, `MusicMarker` and `MusicStingerPlayed` (from the director's C# events). |
 | **Raise Beats** | `bool` | true | Raise `MusicBeat` and `MusicBar`. Needs a `MusicClock` on the GameObject; one is added if missing and pointed at the director. |
 
-All three are read in `OnEnable`; to change them at runtime, disable and re-enable the component.
+All three are also exposed as properties (`HandleRequests`, `RaiseNotifications`, `RaiseBeats`) and take effect immediately, also at runtime: the bridge always subscribes and checks each flag per event. Turning `RaiseBeats` on at runtime adds a `MusicClock` if there is none.
 
 <ResponseField name="Director" type="MusicDirector">The bridged director.</ResponseField>
 

@@ -185,7 +185,7 @@ Plays an [`InteractiveSong`](#interactivesong) on the `MidiPlayer` next to it, t
 | `event Action<string, int> HookFired` · `event Action<string> TransitionScheduled` · `event Action<string, string> BridgeStarted` · `event Action<string> Notified` · `event Action<string> CommandExecuted` · `event Action<string> DecisionPointReached` · `event Action<InteractiveMusicEvent> EngineEvent` · `event Action<string> MusicMarker` | Notifications, raised in `Update`. |
 | `UnityEvent<string> OnCueChanged` · `OnHookFired` · `OnNotify` · `OnMarker` | The UnityEvents. |
 
-As an `IMusicPlayer`: `SetState(name)` and `SetStateActive(name, true)` request the cue `name`; `SetParameter(name, v)` sets the hook `name` to `round(v)`; `Stop(fade)` ignores the fade.
+As an `IMusicPlayer`: `SetState(name)` and `SetStateActive(name, true)` request the cue `name`; `SetParameter(name, v)` sets the hook `name` to `round(v)`; `Stop(fade)` fades the output out over `fade` seconds and then stops (it uses `MidiPlayer.FadeOutAndStop`; a later `Play` cancels the fade).
 
 ### InteractiveSong
 
