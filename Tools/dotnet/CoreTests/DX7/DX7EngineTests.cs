@@ -528,6 +528,40 @@ namespace StefanWebb.Sound.Tests.DX7
         }
 
         [Fact]
+        public void StolenVoiceThatEndsByItself_StillStartsTheWaitingNote()
+        {
+            var s = new DX7Synthesizer(1, 1);
+            s.Initialize(Rate);
+            var silent = DX7TestHelpers.SinePatch();
+            silent.Operators[0].Levels = new[] { 0, 0, 0, 0 };
+            s.QueuePatch(0, silent);
+            s.ProcessMidiMessage(MidiMessage.NoteOn(0, 60, 100));
+            s.QueuePatch(0, DX7TestHelpers.SinePatch());
+            s.ProcessMidiMessage(MidiMessage.NoteOn(0, 64, 100));
+            var (x, _) = TestUtil.Render(s, 0.3);
+            Assert.Equal(1, s.ActiveVoiceCount);
+            Assert.InRange(Pitch(x, 0.1, 0.1), 327, 332);
+        }
+
+        [Fact]
+        public void MonoOnAndPolyOnControllers_SwitchMode()
+        {
+            var s = DX7TestHelpers.CreateSynth(DX7TestHelpers.SinePatch());
+            s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.AllNotesOff, 0));
+            Assert.False(s.GetFunctionSettings(0).Mono);
+            s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.MonoOn, 1));
+            Assert.True(s.GetFunctionSettings(0).Mono);
+            s.ProcessMidiMessage(MidiMessage.NoteOn(0, 60, 100));
+            s.ProcessMidiMessage(MidiMessage.NoteOn(0, 64, 100));
+            TestUtil.Render(s, 0.05);
+            Assert.Equal(1, s.ActiveVoiceCount);
+            s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.PolyOn, 0));
+            Assert.False(s.GetFunctionSettings(0).Mono);
+            s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.AllNotesOff, 0));
+            Assert.False(s.GetFunctionSettings(0).Mono);
+        }
+
+        [Fact]
         public void Portamento_GlidesBetweenNotes()
         {
             var s = DX7TestHelpers.CreateSynth(DX7TestHelpers.SinePatch());

@@ -23,7 +23,14 @@ namespace StefanWebb.Sound.Synths.DX7
     /// <see cref="QueuePatch"/>; the edits are applied on the audio thread at the start of the next
     /// render block. DX7 SysEx (bulk dumps, single-voice dumps and parameter changes) received
     /// through <see cref="IMidiReceiver.ProcessSysEx"/> is applied directly; the device channel of
-    /// voice dumps and parameter changes selects the MIDI channel whose edit buffer changes.
+    /// voice dumps and parameter changes selects the MIDI channel whose edit buffer changes; a bulk
+    /// dump replaces the first bank.
+    /// </para>
+    /// <para>
+    /// Controllers: pitch bend uses the channel's RPN 0 range; mod wheel (CC 1), breath (CC 2),
+    /// foot (CC 4) and channel aftertouch are routed to LFO pitch / amplitude modulation and EG bias
+    /// by the per-channel <see cref="DX7FunctionSettings"/> (default: mod wheel and aftertouch →
+    /// vibrato). CC 65 + CC 5 enable portamento, CC 126 / CC 127 switch mono / poly mode.
     /// </para>
     /// </summary>
     public sealed class DX7Synthesizer : SynthesizerBase
@@ -319,6 +326,8 @@ namespace StefanWebb.Sound.Synths.DX7
                 ch.LfoPhase = 0;
                 ch.LastPitch = -1f;
                 ch.NoteStackCount = 0;
+                Channels[c].Controllers[MidiController.MonoOn] = ModeSentinel;
+                Channels[c].Controllers[MidiController.PolyOn] = ModeSentinel;
                 Channels[c].Program = InitialPrograms[c] & 127;
                 SelectProgram(c);
             }
@@ -541,7 +550,15 @@ namespace StefanWebb.Sound.Synths.DX7
             _ch[channel].NoteStackCount = 0;
             foreach (var v in _voices)
                 if (v.Active && !v.FadingOut && v.Channel == channel && !v.Released && !v.IgnoreNoteOff) Release(v);
+
+            // CC 126 (Mono On) / CC 127 (Poly On) also arrive here. The base class stores their value
+            // in Controllers before calling us; a sentinel written after each check tells which one came.
+            var c = Channels[channel].Controllers;
+            if (c[MidiController.MonoOn] != ModeSentinel) { _ch[channel].Function.Mono = true; c[MidiController.MonoOn] = ModeSentinel; }
+            if (c[MidiController.PolyOn] != ModeSentinel) { _ch[channel].Function.Mono = false; c[MidiController.PolyOn] = ModeSentinel; }
         }
+
+        private const byte ModeSentinel = 0xFF;
 
         // ---- Voice allocation ----------------------------------------------------------------
 
@@ -923,8 +940,9 @@ namespace StefanWebb.Sound.Synths.DX7
             v.GainL = tl;
             v.GainR = tr;
 
-            if (v.FadingOut && fade1 <= 0f) FinishFade(v);
-            else if (allCarriersDone) v.Active = false;
+            // Ends the voice (and starts a note waiting for it) when the steal fade is over or the
+            // carriers have gone silent for good.
+            if ((v.FadingOut && fade1 <= 0f) || allCarriersDone) FinishFade(v);
         }
 
         private void FinishFade(DX7Voice v)

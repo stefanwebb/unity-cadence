@@ -269,47 +269,74 @@ namespace StefanWebb.Sound.Editor
                 options.Add(_builtIn < 0 ? (_asset != null ? "Asset: " + _asset.name : "File: " + _bankName) : "SysEx asset…");
                 var current = _builtIn >= 0 ? _builtIn : options.Count - 1;
                 var choice = EditorGUILayout.Popup(current, options.ToArray(), EditorStyles.toolbarPopup, GUILayout.Width(220));
-                if (choice != current && choice < DX7BuiltInBanks.Count && ConfirmDiscard()) LoadBuiltIn(choice);
+                if (choice != current && choice < DX7BuiltInBanks.Count)
+                {
+                    if (ConfirmDiscard()) LoadBuiltIn(choice);
+                    GUIUtility.ExitGUI();
+                }
 
                 EditorGUI.BeginChangeCheck();
                 var asset = (SysExAsset)EditorGUILayout.ObjectField(_asset, typeof(SysExAsset), false, GUILayout.Width(200));
-                if (EditorGUI.EndChangeCheck() && asset != null && asset != _asset && ConfirmDiscard()) LoadAsset(asset);
-
-                if (GUILayout.Button(new GUIContent("Import…", "Load a .syx file from anywhere on disk"), EditorStyles.toolbarButton, GUILayout.Width(60)) && ConfirmDiscard()) LoadFile();
-                if (GUILayout.Button(new GUIContent("New Bank", "Start a bank of 32 INIT VOICEs"), EditorStyles.toolbarButton, GUILayout.Width(70)) && ConfirmDiscard())
+                if (EditorGUI.EndChangeCheck() && asset != null && asset != _asset)
                 {
-                    Undo.RecordObject(this, "New DX7 Bank");
-                    _asset = null; _builtIn = -1; _bankName = "New Bank";
-                    _bankBytes = new DX7Bank(_bankName).ToSysEx();
-                    _dirty = true;
-                    Decode();
+                    if (ConfirmDiscard()) LoadAsset(asset);
+                    GUIUtility.ExitGUI();
+                }
+
+                if (GUILayout.Button(new GUIContent("Import…", "Load a .syx file from anywhere on disk"), EditorStyles.toolbarButton, GUILayout.Width(60)))
+                {
+                    if (ConfirmDiscard()) LoadFile();
+                    GUIUtility.ExitGUI();
+                }
+                if (GUILayout.Button(new GUIContent("New Bank", "Start a bank of 32 INIT VOICEs"), EditorStyles.toolbarButton, GUILayout.Width(70)))
+                {
+                    if (ConfirmDiscard())
+                    {
+                        Undo.RecordObject(this, "New DX7 Bank");
+                        _asset = null; _builtIn = -1; _bankName = "New Bank";
+                        _bankBytes = new DX7Bank(_bankName).ToSysEx();
+                        _dirty = true;
+                        Decode();
+                    }
+                    GUIUtility.ExitGUI();
                 }
 
                 GUILayout.Space(8);
                 using (new EditorGUI.DisabledScope(!_dirty && CanSaveInPlace))
-                    if (GUILayout.Button(new GUIContent(CanSaveInPlace ? "Save" : "Save…", CanSaveInPlace ? AssetPath : "Built-in and imported banks are saved as a new .syx in Assets"), EditorStyles.toolbarButton, GUILayout.Width(55))) Save();
-                if (GUILayout.Button("Save As…", EditorStyles.toolbarButton, GUILayout.Width(70))) SaveAs();
-                if (GUILayout.Button(new GUIContent("Export Voice…", "Save the current voice as a single-voice dump"), EditorStyles.toolbarButton, GUILayout.Width(95))) ExportVoice();
+                    if (GUILayout.Button(new GUIContent(CanSaveInPlace ? "Save" : "Save…", CanSaveInPlace ? AssetPath : "Built-in and imported banks are saved as a new .syx in Assets"), EditorStyles.toolbarButton, GUILayout.Width(55)))
+                    {
+                        Save();
+                        GUIUtility.ExitGUI();
+                    }
+                if (GUILayout.Button("Save As…", EditorStyles.toolbarButton, GUILayout.Width(70))) { SaveAs(); GUIUtility.ExitGUI(); }
+                if (GUILayout.Button(new GUIContent("Export Voice…", "Save the current voice as a single-voice dump"), EditorStyles.toolbarButton, GUILayout.Width(95))) { ExportVoice(); GUIUtility.ExitGUI(); }
                 using (new EditorGUI.DisabledScope(!_dirty))
                     if (GUILayout.Button("Revert", EditorStyles.toolbarButton, GUILayout.Width(55)))
                     {
                         if (_asset != null) LoadAsset(_asset);
                         else if (_builtIn >= 0) LoadBuiltIn(_builtIn);
+                        GUIUtility.ExitGUI();
                     }
-
                 GUILayout.FlexibleSpace();
-                if (_dirty) GUILayout.Label("● modified", EditorStyles.miniLabel, GUILayout.Width(70));
+                if (_dirty) GUILayout.Label("● modified", EditorStyles.miniLabel, GUILayout.Width(64));
+            }
+
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                if (GUILayout.Button("▶ Play", EditorStyles.toolbarButton, GUILayout.Width(55))) Audition(_auditionNote);
+                if (GUILayout.Button("■ Stop", EditorStyles.toolbarButton, GUILayout.Width(50))) DX7Audition.Stop();
+                GUILayout.Space(6);
                 _vintage = GUILayout.Toggle(_vintage, new GUIContent("Vintage", "Audition through the lo-fi DX7 output stage"), EditorStyles.toolbarButton, GUILayout.Width(60));
                 _chord = GUILayout.Toggle(_chord, new GUIContent("Chord", "Audition a major triad"), EditorStyles.toolbarButton, GUILayout.Width(50));
                 _auditionOnEdit = GUILayout.Toggle(_auditionOnEdit, new GUIContent("Play on edit", "Re-audition after each change"), EditorStyles.toolbarButton, GUILayout.Width(80));
-                GUILayout.Label("Vel", EditorStyles.miniLabel, GUILayout.Width(22));
-                _velocity = EditorGUILayout.IntSlider(_velocity, 1, 127, GUILayout.Width(120));
-                GUILayout.Label("Hold", EditorStyles.miniLabel, GUILayout.Width(28));
-                _hold = EditorGUILayout.Slider(_hold, 0.1f, 6f, GUILayout.Width(120));
-                GUILayout.Label("Mod", EditorStyles.miniLabel, GUILayout.Width(26));
-                _modWheel = EditorGUILayout.IntSlider(_modWheel, 0, 127, GUILayout.Width(110));
-                if (GUILayout.Button("▶ Play", EditorStyles.toolbarButton, GUILayout.Width(55))) Audition(_auditionNote);
-                if (GUILayout.Button("■", EditorStyles.toolbarButton, GUILayout.Width(24))) DX7Audition.Stop();
+                GUILayout.Space(10);
+                GUILayout.Label("Velocity", EditorStyles.miniLabel, GUILayout.Width(46));
+                _velocity = EditorGUILayout.IntSlider(_velocity, 1, 127, GUILayout.Width(150));
+                GUILayout.Label("Hold (s)", EditorStyles.miniLabel, GUILayout.Width(46));
+                _hold = EditorGUILayout.Slider(_hold, 0.1f, 6f, GUILayout.Width(150));
+                GUILayout.Label("Mod wheel", EditorStyles.miniLabel, GUILayout.Width(58));
+                _modWheel = EditorGUILayout.IntSlider(_modWheel, 0, 127, GUILayout.Width(150));
+                GUILayout.FlexibleSpace();
             }
         }
 
