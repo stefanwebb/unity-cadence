@@ -60,9 +60,15 @@ namespace Sonority.Demos
         private VisualElement _busTable;
         private float _busRefresh;
         private readonly List<EventBus.EventTypeInfo> _busInfo = new List<EventBus.EventTypeInfo>();
+        private readonly Dictionary<Type, int> _busBaseline = new Dictionary<Type, int>();
 
         private void OnEnable()
         {
+            // EventBus raise counts are per session (they carry over from earlier scenes); remember them so the
+            // table shows this scene's raises only.
+            _busBaseline.Clear();
+            EventBus.GetDebugInfo(_busInfo);
+            foreach (var info in _busInfo) _busBaseline[info.EventType] = info.RaiseCount;
             // Subscribe before the sound bindings (execution order -500) so each log line appears before its sound.
             _subs.Add(EventBus.SubscribeTo<CoinCollected>((ref CoinCollected e) => Log("CoinCollected", "Value=" + e.Value + "  Combo=" + e.Combo, DemoUI.Amber)));
             _subs.Add(EventBus.SubscribeTo<EnemyHit>((ref EnemyHit e) => Log("EnemyHit", e.Enemy + "  Damage=" + e.Damage + (e.Defeated ? "  DEFEATED" : ""), e.Damage >= 50 ? DemoUI.Bad : new Color(1f, 0.6f, 0.65f))));
@@ -140,7 +146,7 @@ namespace Sonority.Demos
             musicPanel.Add(_score);
             shell.Right.Add(musicPanel);
 
-            var busPanel = DemoUI.Panel("event bus debugger", "EventBus.GetDebugInfo(): every event type, how often it was raised and how many listeners it has.");
+            var busPanel = DemoUI.Panel("event bus debugger", "EventBus.GetDebugInfo(): every event type, how often it was raised since this scene loaded and how many listeners it has.");
             _busTable = DemoUI.Box();
             busPanel.Add(_busTable);
             shell.Right.Add(busPanel);
@@ -178,7 +184,7 @@ namespace Sonority.Demos
             if (_log == null) return;
             var row = DemoUI.Box("ev-line");
             var top = DemoUI.Row();
-            top.Add(DemoUI.Text(Time.time.ToString("0.00") + "s", "ev-time"));
+            top.Add(DemoUI.Text(Time.timeSinceLevelLoad.ToString("0.00") + "s", "ev-time")); // scene time, so it matches the song position
             var n = DemoUI.Text(name, "ev-name");
             n.style.color = color;
             top.Add(n);
@@ -255,11 +261,15 @@ namespace Sonority.Demos
             }
         }
 
+        /// <summary>Raises of this event type since the scene loaded.</summary>
+        private int Raised(EventBus.EventTypeInfo info) =>
+            info.RaiseCount - (_busBaseline.TryGetValue(info.EventType, out var b) && b <= info.RaiseCount ? b : 0);
+
         private void RefreshBusTable()
         {
             _busInfo.Clear();
             EventBus.GetDebugInfo(_busInfo);
-            _busInfo.Sort((a, b) => b.RaiseCount.CompareTo(a.RaiseCount));
+            _busInfo.Sort((a, b) => Raised(b).CompareTo(Raised(a)));
             _busTable.Clear();
             var header = DemoUI.Row();
             header.Add(DemoUI.Text("Event", "sd-tiny", "sd-muted", "sd-grow"));
@@ -273,11 +283,11 @@ namespace Sonority.Demos
             var shown = 0;
             foreach (var info in _busInfo)
             {
-                if (info.RaiseCount == 0 && (info.Handlers == null || info.Handlers.Length == 0)) continue;
+                if (Raised(info) == 0 && (info.Handlers == null || info.Handlers.Length == 0)) continue;
                 if (++shown > 12) break;
                 var row = DemoUI.Row();
                 row.Add(DemoUI.Text(info.EventType.Name, "sd-tiny", "sd-grow"));
-                var r = DemoUI.Text(info.RaiseCount.ToString(), "sd-tiny", "sd-amber");
+                var r = DemoUI.Text(Raised(info).ToString(), "sd-tiny", "sd-amber");
                 r.style.width = 56;
                 row.Add(r);
                 var l = DemoUI.Text((info.Handlers != null ? info.Handlers.Length : 0).ToString(), "sd-tiny", "sd-violet");
