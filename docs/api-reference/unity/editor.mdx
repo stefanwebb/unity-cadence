@@ -1,16 +1,236 @@
 ---
 title: "Editor tools"
-description: "Reference for importers, inspectors and windows in StefanWebb.Sound.Editor."
+description: "Reference for StefanWebb.Sound.Editor: menu items, asset importers, custom inspectors, property drawers and the Sonority windows, with exact menu paths."
 icon: "app-window"
 ---
 
-Editor-only tools: asset importers, custom inspectors and the Sonority windows.
+Editor-only tools in the `StefanWebb.Sound.Editor` assembly (namespace `StefanWebb.Sound.Editor`, Editor platform only, references Core and Sound). None of it ships in player builds. This page lists every menu item, importer, inspector and window, and the few public helper classes you can reuse in your own tools.
 
-## On this page
+```csharp
+using StefanWebb.Sound.Editor;
+```
 
-- `.mid`, `.syx` and bank importers
-- SFX Generator window
-- FM patch editor
-- Voice Monitor
+## Menus at a glance
+
+<Tabs>
+  <Tab title="Assets > Create > Sonority">
+    | Menu item | Creates | Defined by |
+    | --- | --- | --- |
+    | **Sound Event** | An empty `SoundEvent`. | `[CreateAssetMenu]` on `SoundEvent` |
+    | **Sound Event From Selected Clips** | One `SoundEvent` containing every selected AudioClip and Sfxr Clip (enabled only when some are selected). | `SfxAssetMenus` |
+    | **Sound Bus** | An empty `SoundBus`. | `[CreateAssetMenu]` on `SoundBus` |
+    | **Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** | A *Sound Buses* folder with six buses wired together, Voice ducking Music and Ambience. | `SfxAssetMenus` |
+    | **Sfxr Clip** | An `SfxrClipAsset` with default parameters. | `[CreateAssetMenu]` on `SfxrClipAsset` |
+    | **Sfxr Clip (Random Preset)** | An `SfxrClipAsset` with a random variation of a random preset. | `SfxAssetMenus` |
+    | **Surface Sound Map** | A `SurfaceSoundMap` for footsteps and impacts. | `[CreateAssetMenu]` on `SurfaceSoundMap` |
+    | **Event Sound Map** | An `EventSoundMap` (only when Zero-Alloc Events is installed). | `[CreateAssetMenu]` on `EventSoundMap` |
+    | **Synthesizers > Chiptune PSG** | A `ChipSynthesizerAsset` with the built-in instrument set. | `[CreateAssetMenu]` |
+    | **Synthesizers > Sine (Test)** | A `SineSynthesizerAsset`. | `[CreateAssetMenu]` |
+    | **Synthesizers > OPL FM (AdLib)** | An `OPLSynthesizerAsset`. | `[CreateAssetMenu]` |
+    | **Synthesizers > OPL Bank (editable copy of built-in)** | An `OPLBankAsset` holding an editable copy of the built-in bank. | `[CreateAssetMenu]` |
+  </Tab>
+  <Tab title="Add Component > Sonority">
+    | Menu item | Component |
+    | --- | --- |
+    | **Sound Manager** | `SoundManager` |
+    | **Sound Bus Routing** | `SoundBusRouting` |
+    | **Sound Emitter** | `SoundEmitter` |
+    | **Ambient Zone** | `AmbientZone` |
+    | **Footstep Player** | `FootstepPlayer` |
+    | **Audio Occlusion** | `AudioOcclusion` |
+    | **Sound Event Trigger** | `SoundEventTrigger` (event bus installed) |
+    | **MIDI Player** | `MidiPlayer` |
+    | **Synthesizer Source** | `SynthesizerSource` |
+    | **Events > MIDI Player Event Bridge** | `MidiPlayerEventBridge` (event bus installed) |
+  </Tab>
+  <Tab title="Window > Sonority">
+    | Menu item | Window |
+    | --- | --- |
+    | **SFX Generator** | [`SfxGeneratorWindow`](#sfx-generator) |
+    | **Voice Monitor** | [`VoiceMonitorWindow`](#voice-monitor) |
+  </Tab>
+</Tabs>
+
+{/* TODO(phase2) */}
+
+<Note>
+  The SoundFont, DX7, MT-32 and adaptive-music menu items are documented in their sections below once those systems are merged.
+</Note>
+
+## Importers
+
+| File extensions | Importer | Imports as | Notes |
+| --- | --- | --- | --- |
+| `.mid`, `.midi`, `.kar`, `.rmi` | `MidiFileImporter` | [`MidiFileAsset`](/api-reference/unity/midi-and-synths) | Standard MIDI Files (formats 0, 1 and 2), karaoke files and RIFF MIDI. The raw bytes are stored unchanged and parsed when the asset loads. Problems the reader recovered from become import warnings; unreadable files are import errors (the asset is still created, with a parse error). |
+| `.syx` | `SysExImporter` | `SysExAsset` | Raw System Exclusive data, stored unchanged. Synthesizers that accept SysEx banks reference a `SysExAsset`. |
+| `.op2`, `.wopl`, `.ibk`, `.sbi` | `OPLBankImporter` | `OPLBankAsset` | OPL instrument banks: DMX OP2 (GENMIDI), WOPL, IBK and single SBI instruments. The format is detected from the content. Unreadable files log an import error and produce an empty bank. See [Instrument banks](/synthesizers/opl/instrument-banks). |
+
+All three are `ScriptedImporter`s at version 1. Imported assets are **read-only** in the Inspector. For an OPL bank you can edit, use **Assets > Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**.
+
+### MIDI file inspector
+
+Selecting an imported `.mid` shows `MidiFileImporterEditor` (there are no import settings, so there's no Apply/Revert):
+
+| Row | Shows |
+| --- | --- |
+| **Title**, **Copyright** | From the file's meta events, if present. |
+| **Format**, **Division** | SMF format (0, 1 or 2) and ticks per quarter note. SMPTE-timed files are converted and labelled. |
+| **Duration** | Length in time, bars and ticks. |
+| **Tempo**, **Time signature**, **Key** | The initial values, and the number of tempo changes. |
+| **Notes**, **SysEx**, **Lyrics** | Event counts. |
+| **Loop** | The loop region and whether it comes from `loopStart`/`loopEnd` markers or CC 111, or "none (loops the whole song)". |
+| **Tracks** (foldout) | Per track: name, channels, notes, events, and the instruments used (General MIDI names; "Drums" on channel 10). |
+| **Markers** (foldout) | Every marker and cue point with its position. |
+| **Reader warnings** (foldout) | Anything the reader repaired. |
+| **Preview** | Renders the song offline and plays it in Edit mode (see below). |
+
+`MidiFileAssetEditor` shows the same information for `MidiFileAsset`s that weren't imported from a file (for example built with `MidiBuilder` and saved as `.asset`), plus an **Export as .mid…** button. See [The MIDI importer](/midi/importer).
+
+**Preview** (shared by the MIDI inspectors and the `MidiPlayer` inspector in Edit mode): choose a **Synthesizer** asset (empty = the Sine synth), click **▶ Preview**. The song is rendered on a worker thread with a progress bar and **Cancel**, then played on a hidden AudioSource; **■ Stop** ends it. Only the first 180 seconds are rendered by default. The chosen synthesizer and the length limit are remembered per user. One preview plays at a time.
+
+## Sound effects tools
+
+### SFX Generator
+
+```csharp
+public sealed class SfxGeneratorWindow : EditorWindow
+```
+
+**Window > Sonority > SFX Generator.** Design procedural, sfxr-style sound effects and export them. Guide: [SFX generator](/sound-effects/sfx-generator).
+
+| Area | Contents |
+| --- | --- |
+| Toolbar | **New**, **Open…** (an Sfxr Clip asset), "editing asset" or "unsaved", the sample rate (22050, 32000, 44100 or 48000 Hz), **Auto-play**, **Export ▾**. |
+| **GENERATE** | One button per preset: Pickup / Coin, Laser / Shoot, Explosion, Power-up, Hit / Hurt, Jump, Blip / Select, Footstep, UI Click, Door, Magic, Tone and Random. Each click gives a new variation. |
+| **VARY** | **Mutate (M)**, **Randomize (R)**, **Again: *preset*** (another variation of the last preset), **New Noise Seed**. |
+| **HISTORY** | **◀ Back** / **Fwd ▶** through every sound you generated. |
+| Waveform | Click it, or **▶ Play (Space)**, to play. Shows duration, peak and RMS; samples near full scale are tinted red. |
+| Parameters | Waveform (Square, Saw, Sine, Noise, Triangle, Pink) and a slider for every parameter in Envelope, Frequency, Vibrato, Arpeggio, Duty, Repeat, Phaser, Filter and Output groups, each with a reset button. |
+| Code | A compact parameter string with **Copy** and **Paste**, for sharing sounds as text. |
+
+**Export ▾** offers **WAV File…**, **WAV File + Sound Event…**, **Sfxr Clip Asset…** and **Sfxr Clip Asset + Sound Event…**.
+
+Keyboard shortcuts while the window has focus: **Space** plays, **M** mutates, **R** randomizes.
+
+<ResponseField name="static OpenMenu()" type="void">Opens the window (the menu item).</ResponseField>
+<ResponseField name="static Open(SfxrClipAsset asset)" type="SfxGeneratorWindow">Opens the window, editing `asset` if given: edits then apply to the asset, with Undo.</ResponseField>
+
+### Voice Monitor
+
+```csharp
+public sealed class VoiceMonitorWindow : EditorWindow
+```
+
+**Window > Sonority > Voice Monitor.** A live view of the Sound Manager in Play mode. In Edit mode it shows "Enter Play mode to see active voices, bus levels and ducking." Guide: [Voice monitor](/sound-effects/voice-monitor).
+
+- **Toolbar:** a voices-in-use bar (`Voices n / max`), **Stop All**, **Pause All**, **Meters**.
+- **Active voices:** one row per voice with **Event** (click to ping the asset), **Clip**, **Bus**, **State**, **Prio**, **Volume** (with a level meter), **Pitch**, **Time**, **3D**/2D and a **■** button to stop it.
+- **Buses:** one row per bus with live volume (dB), **M**ute / **S**olo toggles, effective level, current duck amount, voice count (and "solo-muted"), default volume, and an output meter.
+
+<ResponseField name="static Open()" type="void">Opens the window (the menu item).</ResponseField>
+
+### Inspectors
+
+| Inspector | For | Adds |
+| --- | --- | --- |
+| `SoundEventEditor` | `SoundEvent` | **▶ Play** / **■ Stop** preview (Edit mode: a 2D preview on a hidden AudioSource that honours random selection, volume, pitch and delay; Play mode: through the Sound Manager). A **Clips** list with drag-and-drop ("Drop AudioClips here"), per-entry Sfxr source, weight **W**, selection percentage, per-entry play button, volume and semitones. Foldout groups **Playback**, **Volume & Pitch**, **Limits**, **Spatial** and **Routing**, and configuration warnings (no clips, stereo clips on a 3D event, a looping event without an instance limit, zero volume, Random No Repeat with fewer than two entries). In Play mode, the number of playing instances. |
+| `SoundBusEditor` | `SoundBus` | The bus's hierarchy path (and an error if the parent chain loops), volume with a dB readout, persistence key, ducking rules. In Play mode, **live** controls (not saved to the asset): volume, **Mute**, **Solo**, effective level meter, current duck, active voices, and **Reset Saved Volume**. |
+| `SoundManagerEditor` | `SoundManager` | Hides the event-bus options (**Raise Sound Notifications**, **Global Event Sound Maps**) unless the `StefanWebb.Sound.Events` assembly is compiled, showing a hint to install Zero-Alloc Events instead. In Play mode, a voices-in-use bar and **Open Voice Monitor**. |
+| `SfxrClipAssetEditor` | `SfxrClipAsset` | Waveform, **▶ Play**, **Open in SFX Generator**, and **Mutate** / **Randomize** / **New Seed** quick buttons (with Undo). |
+
+### Property drawers
+
+| Drawer | Draws |
+| --- | --- |
+| `MinMaxRangeDrawer` | `Vector2` fields marked `[MinMaxRange(min, max)]` as a min/max slider with numeric fields and an optional unit label (volume, pitch and delay ranges on sound events). |
+| `SerializableTypeReferenceDrawer` | Any `SerializableTypeReference` (or field marked `[TypeReferenceFilter]`) as a searchable `AdvancedDropdown` of matching types, grouped by namespace, with a **(None)** entry. A stored type that no longer resolves is shown in red as **Name (missing)**. Types are found through `TypeCache` by reflection, so the Editor assembly doesn't reference the event bus. |
+| `EventFieldFilterDrawer` | `EventFieldFilter` as one line: a member dropdown (`Name : type`, read from the sibling `eventType` of the binding), an operator (`==` … `>=` for numbers and enums, `==`/`!=` otherwise) and a value field matching the member type. |
+
+### Public helpers
+
+These static classes are public so your own Editor tools can reuse them.
+
+<AccordionGroup>
+  <Accordion title="EditorAudioPreview" icon="play">
+    ```csharp
+    public static class EditorAudioPreview
+    ```
+
+    Plays audio in the Editor, in Edit or Play mode, through one hidden AudioSource (`HideFlags.HideAndDontSave`). Shared by the Sound Event inspector, the SFX Generator and the Sfxr Clip inspector, so starting one preview stops the previous one. Stops on play-mode changes and is destroyed before assembly reloads.
+
+    <ResponseField name="Source" type="AudioSource">The hidden preview source (created on demand, 2D).</ResponseField>
+    <ResponseField name="IsPlaying" type="bool">True while the preview is playing (or waiting for its delay).</ResponseField>
+    <ResponseField name="IsPlayingFor(object owner)" type="bool">True while the preview plays on behalf of `owner`.</ResponseField>
+    <ResponseField name="CurrentClip" type="AudioClip">The clip loaded in the preview source.</ResponseField>
+    <ResponseField name="Time" type="float">Playback position in seconds.</ResponseField>
+    <ResponseField name="Play(AudioClip clip, float volume = 1, float pitch = 1, bool loop = false, float delay = 0, float pan = 0, object owner = null)" type="void">Plays a clip.</ResponseField>
+    <ResponseField name="PlaySamples(float[] samples, int sampleRate, float volume = 1, object owner = null)" type="AudioClip">Plays raw mono samples, reusing one scratch clip. Returns it.</ResponseField>
+    <ResponseField name="Stop()" type="void">Stops the preview.</ResponseField>
+  </Accordion>
+  <Accordion title="WaveformView" icon="audio-waveform">
+    ```csharp
+    public static class WaveformView
+    ```
+
+    Draws mono sample data as a min/max waveform.
+
+    <ResponseField name="Draw(Rect rect, float[] samples, float playhead = -1, Color? color = null, string overlay = null)" type="void">Draws `samples` into `rect` on repaint. `playhead` is 0..1 (negative = none). Samples at or beyond ±0.99 are tinted to show clipping. `overlay` is a caption in the corner.</ResponseField>
+    <ResponseField name="Background" type="Color">Background colour of waveform panels.</ResponseField>
+    <ResponseField name="Wave" type="Color">Default waveform colour.</ResponseField>
+  </Accordion>
+  <Accordion title="SfxAssetMenus" icon="folder-plus">
+    ```csharp
+    public static class SfxAssetMenus
+    ```
+
+    The SFX asset-creation menu items, callable from your own scripts. They act on the current Project-window selection.
+
+    <ResponseField name="CreateBusHierarchy()" type="void">Creates a *Sound Buses* folder in the selected folder with **Master**, and **Music**, **SFX**, **UI**, **Voice**, **Ambience** as its children, all with **Persist Volume** on. **Voice** ducks **Music** by −9 dB and **Ambience** by −6 dB (attack 0.15 s, hold 0.3 s, release 0.8 s). Selects Master.</ResponseField>
+    <ResponseField name="CreateEventFromClips()" type="void">Creates one Sound Event, next to the first selected clip, containing every selected AudioClip and Sfxr Clip with weight 1. It's named after the clips' common prefix (`Footstep_01`, `Footstep_02` → `Footstep`). With several clips, pitch is randomized 0.96–1.04; if any clip is stereo, the event is 2D.</ResponseField>
+    <ResponseField name="CreateRandomSfxr()" type="void">Creates an Sfxr Clip in the selected folder from a random preset with a random seed, named after the preset.</ResponseField>
+  </Accordion>
+  <Accordion title="SerializableTypeReferenceDrawer.FindTypes" icon="search">
+    <ResponseField name="static FindTypes(TypeReferenceFilterAttribute filter)" type="List<Type>">The types matching a filter, sorted by full name and cached until the next domain reload. Excludes compiler-generated and abstract types, and generic types unless the filter allows them.</ResponseField>
+  </Accordion>
+</AccordionGroup>
+
+## MIDI tools
+
+| Inspector | For | Adds |
+| --- | --- | --- |
+| `MidiFileImporterEditor` | imported `.mid` files | File information, tracks, markers, warnings and preview ([above](#midi-file-inspector)). |
+| `MidiFileAssetEditor` | non-imported `MidiFileAsset`s | The same, plus **Export as .mid…**. |
+| `MidiPlayerEditor` | `MidiPlayer` | Settings grouped with the UnityEvents folded under **Events**, and a song summary (duration, bars, BPM, notes, loop points). Edit mode: the **Preview** row. Play mode: **▶ Play** / **❚❚ Pause**, **■ Stop**, **Panic**; a seekable position slider; state, bar, time, BPM, time signature, loop count, voices and peak; and a **Channels** strip (1–16) with **M**ute, **S**olo, volume, an activity light and the program name ("Drums" on channel 10), with **Show unused channels**. |
+| `SynthesizerSourceEditor` | `SynthesizerSource` | In Play mode: synth name, sample rate, voices and peak, a **Test channel** (1–16), **Program** with **Set** and its General MIDI name, **Play C major chord** / **Release chord**, and **All notes off**. |
+
+See [The MIDI player](/midi/midi-player) and [SynthesizerSource](/midi/synthesizer-source).
+
+## Synthesizer tools
+
+### OPL
+
+| Inspector | For | Adds |
+| --- | --- | --- |
+| `OPLSynthesizerAssetEditor` | `OPLSynthesizerAsset` | The settings, a note that OPL2 ignores the pan mode (it has no stereo), and **Audition**: **Play demo phrase** (a short original phrase on several programs and drums), **Stop**, and a program dropdown with **Play program** (an arpeggio). |
+| `OPLBankAssetEditor` | `OPLBankAsset` | Bank name, source (`Op2`/`Wopl`/`Ibk`/`Sbi` file, read-only, or "Editable asset"), instrument counts and LFO depths. An audition row (chip mode, render mode, note), **Export** buttons for **.op2**, **.wopl** and **.ibk**, **Melodic (128)** / **Percussion (keys 35–81+)** tabs, search, and a foldout per instrument with a **▶** audition button, its kind (2-op FM or additive, 4-op mode, double voice), an operator table (AR DR SL RR, MUL, TL, KSL, wave, flags) and, for editable banks, every field. |
+
+Auditions render offline into an AudioClip and play on a hidden AudioSource, so they work in Edit mode. See [OPL guide](/synthesizers/opl/guide) and [Instrument banks](/synthesizers/opl/instrument-banks).
+
+### Chiptune PSG
+
+`ChipSynthesizerAssetEditor` replaces the default inspector of `ChipSynthesizerAsset`:
+
+- **Output** settings (mode, output filter; non-linear mixer, pitch quantization and per-channel-type voice limits in Authentic mode; max voices, macro tick rate, GM program map, mod-wheel vibrato, master volume), **Reset to Built-in Set** (with confirmation) and **■ Stop Audio**.
+- **Instruments** tab: a list with **+ New**, **Duplicate**, **Delete**, **▲**/**▼**; for the selected instrument, **▶ Audition** with an **Octave** slider, waveform (Pulse, Triangle, Noise, Wave) and duty (12.5%, 25%, 50%, 75%) pickers, **Tone & Release** and **Vibrato** foldouts, a click-and-drag bar-graph editor per macro (volume, arpeggio, pitch, duty) with loop and release markers, **Presets ▾** and **Clear** (plus **Relative (slide)** for the pitch macro), and a wavetable editor with presets and a waveform preview.
+- **Drum Kit** tab: kit name, **▶ Play Groove**, the drum sounds, and a key map with per-key **▶**, **×**, **+ Add Key** and **Sort by Key**.
+- **Program Map** tab: the 128 General MIDI programs in 16 family foldouts, each mapped to an instrument with a **▶** button, and **Reset Map to Built-in GM Map**.
+
+See [Chiptune guide](/synthesizers/chip/guide) and [Macros](/synthesizers/chip/macros).
+
+### SoundFont, DX7 and MT-32
+
+{/* TODO(phase2) */}
+
+## Adaptive music
 
 {/* TODO(phase2) */}

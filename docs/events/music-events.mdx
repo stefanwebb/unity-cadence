@@ -1,17 +1,265 @@
 ---
 title: "Music and MIDI notifications"
 sidebarTitle: "Music notifications"
-description: "Subscribe to markers, beats, bars, loop points, transitions and MT-32 display messages raised by the music systems."
+description: "Subscribe to markers, cue points, lyrics, beats, bars, loops and song changes raised by MIDI players, and control them with MIDI requests, all through the event bus on the main thread."
 icon: "bell-ring"
 ---
 
-Sonority's music systems narrate what they are doing on the event bus. Gameplay can sync to beats and bars, react to markers placed in a MIDI file, or show an MT-32 style display message, all through ordinary event subscriptions delivered on the main thread.
+Sonority's music systems narrate what they're doing on the event bus. Gameplay can sync to beats and bars, react to markers placed in a MIDI file, show karaoke lyrics, or queue the next song when one finishes, all through ordinary event subscriptions delivered on the main thread.
 
-## On this page
+The connection is one component: a **MIDI Player Event Bridge** next to a `MidiPlayer`. It raises notification events for the player's song and handles [MIDI requests](/events/request-events#midi-requests) addressed to it.
 
-- Beat, bar and tempo events from the beat clock
-- MIDI marker, cue point and lyric events
-- Loop and transition events from adaptive music
-- How events cross from the audio thread to the main thread
+## Setting up the bridge
+
+<Steps>
+  <Step title="Add the bridge">
+    Select the GameObject with your `MidiPlayer` and choose **Add Component > Sonority > Events > MIDI Player Event Bridge**. (Adding the bridge to an empty GameObject adds a `MidiPlayer` too; one bridge per player.)
+  </Step>
+  <Step title="Give it an id">
+    Set **Player Id** to something meaningful, like `Music` or `Jukebox`. Leave it empty to use the GameObject's name. Every notification carries this id, and requests use it to address the player.
+  </Step>
+  <Step title="Subscribe">
+    Subscribe to the events you need from any script. They arrive on the main thread, in `MidiPlayer.Update`.
+  </Step>
+</Steps>
+
+### Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Player Id** | `string` | empty | Id used to address this player in requests and reported in events. Empty = the GameObject's name. |
+| **Raise Markers** | `bool` | on | Raise `MidiMarkerReached`, `MidiCuePointReached` and `MidiLyricReached`. |
+| **Raise Beats** | `bool` | on | Raise `MidiBeat` and `MidiBarStarted`. These are frequent; turn them off if nothing listens. |
+| **Raise Playback Events** | `bool` | on | Raise `MidiSongStarted`, `MidiSongLooped`, `MidiSongChanged` and `MidiSongFinished`. |
+| **Handle Requests** | `bool` | on | Handle Play, Stop, Pause, Fade, Mute and Jump requests addressed to this player. Read when the component is enabled. |
+
+<Note>
+  Beat and bar events also need the `MidiPlayer`'s own **Beat Events** option, which is on by default. If it's off, the sequencer doesn't generate beats at all, and neither the player's `OnBeat`/`OnBar` UnityEvents nor the bridge will fire.
+</Note>
+
+## Notification events
+
+Every notification has `Player` (the `MidiPlayer`) and `PlayerId` (the bridge's id), so one handler can serve several players or filter for one. **Bars and beats are zero-based**: the first beat of the song is bar 0, beat 0. (`MusicalPosition.ToString()` and the Inspector print them one-based, as `1.1.000`.)
+
+### Markers, cue points and lyrics
+
+| Event | Extra fields | Raised when |
+| --- | --- | --- |
+| `MidiMarkerReached` | `Name` (string), `Tick` (long), `Bar`, `Beat` (int) | A Marker meta event (FF 06) is reached. |
+| `MidiCuePointReached` | `Text`, `Tick` | A Cue Point meta event (FF 07) is reached. |
+| `MidiLyricReached` | `Text` (often one syllable), `Tick` | A Lyric meta event (FF 05) is reached, as in karaoke `.kar` files. |
+
+Markers are the most useful hook for gameplay: a composer drops a marker named `drop` or `gate-open` into the MIDI file in their sequencer, and the game reacts at exactly that moment in the music.
+
+```csharp MarkerDoors.cs
+using System;
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class MarkerDoors : MonoBehaviour
+{
+    [SerializeField] private Animator gate;
+
+    private void OnEnable() => EventBus.SubscribeTo<MidiMarkerReached>(OnMarker);
+    private void OnDisable() => EventBus.UnsubscribeFrom<MidiMarkerReached>(OnMarker);
+
+    private void OnMarker(ref MidiMarkerReached e)
+    {
+        // Marker names come straight from the MIDI file. Compare them however suits your naming.
+        if (string.Equals(e.Name, "gate-open", StringComparison.OrdinalIgnoreCase))
+            gate.SetTrigger("Open");
+    }
+}
+```
+
+<Info>
+  The markers named `loopStart` and `loopEnd` set the song's loop points, and they're reported like any other marker when playback passes them. See [MIDI files](/midi/midi-files) for loop points.
+</Info>
+
+### Beats and bars
+
+| Event | Extra fields | Raised when |
+| --- | --- | --- |
+| `MidiBarStarted` | `Bar` | A bar starts, just before the `MidiBeat` for its beat 0. |
+| `MidiBeat` | `Bar`, `Beat`, `Tick` | A beat starts. Beats follow the song's time signature. |
+
+```csharp WaveSpawner.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class WaveSpawner : MonoBehaviour
+{
+    [SerializeField] private GameObject enemyPrefab;
+    [SerializeField] private Transform[] spawnPoints;
+
+    private void OnEnable() => EventBus.SubscribeTo<MidiBarStarted>(OnBar);
+    private void OnDisable() => EventBus.UnsubscribeFrom<MidiBarStarted>(OnBar);
+
+    private void OnBar(ref MidiBarStarted e)
+    {
+        if (e.PlayerId != "Music") return;
+        // Bars are zero-based: bar 0 is the first bar. Spawn on every fourth bar.
+        if (e.Bar % 4 != 0) return;
+        var p = spawnPoints[Random.Range(0, spawnPoints.Length)];
+        Instantiate(enemyPrefab, p.position, p.rotation);
+    }
+}
+```
+
+### Playback
+
+| Event | Extra fields | Raised when |
+| --- | --- | --- |
+| `MidiSongStarted` | `Sequence` | Playback starts from stopped or finished. |
+| `MidiSongLooped` | `LoopCount` (loops completed so far) | The song loops back to its loop start (or its beginning). |
+| `MidiSongChanged` | `Sequence` (the new one) | A queued song change happened, for example after `PlayMidiRequest` with a `Timing` or `MidiPlayer.QueueSong`. |
+| `MidiSongFinished` | `Sequence` | A non-looping song reaches its end. |
+
+A simple jukebox that plays a playlist, one song after another:
+
+```csharp Jukebox.cs
+using StefanWebb.Events;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class Jukebox : MonoBehaviour
+{
+    [SerializeField] private MidiFileAsset[] playlist;
+    private int _index;
+
+    private void OnEnable() => EventBus.SubscribeTo<MidiSongFinished>(OnFinished);
+    private void OnDisable() => EventBus.UnsubscribeFrom<MidiSongFinished>(OnFinished);
+
+    private void OnFinished(ref MidiSongFinished e)
+    {
+        if (e.PlayerId != "Jukebox") return;
+        _index = (_index + 1) % playlist.Length;
+        EventBus.Raise(new PlayMidiRequest { PlayerId = "Jukebox", Song = playlist[_index] });
+    }
+}
+```
+
+Turn **Loop** off on the jukebox's `MidiPlayer`, or songs never finish.
+
+### Karaoke lyrics
+
+Lambdas work too. `SubscribeTo` returns an `IDisposable`; keep it and dispose it to unsubscribe:
+
+```csharp Karaoke.cs
+using System;
+using System.Text;
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class Karaoke : MonoBehaviour
+{
+    private readonly StringBuilder _line = new StringBuilder();
+    private IDisposable _lyrics, _started;
+
+    public string CurrentLine => _line.ToString();
+
+    private void OnEnable()
+    {
+        _lyrics = EventBus.SubscribeTo((ref MidiLyricReached e) =>
+        {
+            if (string.IsNullOrEmpty(e.Text)) return;
+            // Many karaoke files mark new lines with '/' or '\' at the start of a syllable.
+            if (e.Text[0] == '/' || e.Text[0] == '\\') { _line.Clear(); _line.Append(e.Text, 1, e.Text.Length - 1); }
+            else _line.Append(e.Text);
+        });
+        _started = EventBus.SubscribeTo((ref MidiSongStarted e) => _line.Clear());
+    }
+
+    private void OnDisable()
+    {
+        _lyrics?.Dispose();
+        _started?.Dispose();
+    }
+}
+```
+
+### Events that aren't bridged
+
+The sequencer reports a few more things that the bridge doesn't put on the bus: tempo and time-signature changes, Text meta events, jumps and stops. Subscribe to `MidiPlayer.SequencerEventRaised` for those; it delivers every `SequencerEvent`, on the main thread:
+
+```csharp TempoWatcher.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+public sealed class TempoWatcher : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+
+    private void OnEnable() => player.SequencerEventRaised += OnSequencerEvent;
+    private void OnDisable() => player.SequencerEventRaised -= OnSequencerEvent;
+
+    private void OnSequencerEvent(SequencerEvent e)
+    {
+        if (e.Type == SequencerEventType.TempoChanged)
+            Debug.Log($"Tempo is now {e.Value:0.#} BPM at bar {e.Bar + 1}");
+    }
+}
+```
+
+## MIDI requests
+
+The bridge also listens for six requests, so any script can control the music without a reference to the player. They're documented in full on [Request events](/events/request-events#midi-requests):
+
+| Request | Does |
+| --- | --- |
+| `PlayMidiRequest` | Play the current song, play a new one, or switch seamlessly at the next beat, bar, marker or song end. |
+| `StopMidiRequest` | Stop, optionally cutting release tails. |
+| `PauseMidiRequest` | Pause or resume. |
+| `FadeMidiChannelRequest` | Fade a channel's volume multiplier, for example to bring in a layer. |
+| `MuteMidiChannelRequest` | Mute or unmute a channel. |
+| `JumpMidiRequest` | Jump to a named marker now or at a musical moment. |
+
+A request with an empty `PlayerId` goes to every bridge in the scene.
+
+## From the audio thread to your handler
+
+The sequencer runs on the audio thread, where touching GameObjects (or raising events whose handlers might) isn't allowed. So musical events take a short, allocation-free trip:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as Sequencer (audio thread)
+  participant Q as Lock-free event queue
+  participant P as MidiPlayer.Update (main thread)
+  participant BR as MidiPlayerEventBridge
+  participant B as EventBus
+  participant H as Your handler
+  S->>Q: SequencerEvent (Marker "drop", tick, bar, beat)
+  Note over P: next frame
+  P->>Q: drain (up to 512 events per frame)
+  P->>P: C# events and UnityEvents (MarkerReached, OnMarker…)
+  P->>BR: SequencerEventRaised
+  BR->>B: Raise(MidiMarkerReached)
+  B->>H: OnMarker(ref e)
+```
+
+- `SequencerEvent` is a plain struct, and its text was decoded when the song was loaded, so producing events never allocates on the audio thread.
+- Events are delivered in the order they happened, during the `MidiPlayer`'s `Update`.
+- **Latency:** an event arrives in the first `Update` after the audio buffer that contained it was rendered, so up to one frame plus one audio buffer after the sequencer reached it, and slightly *before* you hear it (the buffer still has to reach the speakers). That's tight enough for gameplay reactions and lighting. For frame-accurate visual sync to what's audible, compare `MidiPlayer.PositionSeconds` against your own timeline instead.
+
+## Adaptive music events
 
 {/* TODO(phase2) */}
+
+The adaptive music systems (interactive and layered MIDI, stems, stingers and the beat clock) will add their own notifications, such as transitions and layer changes, here.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="The MIDI player" icon="play" href="/midi/midi-player">
+    Everything the `MidiPlayer` component can do, including its own UnityEvents.
+  </Card>
+  <Card title="The sequencer" icon="timer" href="/midi/sequencer">
+    Timing, loop points, scheduled jumps and transitions.
+  </Card>
+</Columns>
