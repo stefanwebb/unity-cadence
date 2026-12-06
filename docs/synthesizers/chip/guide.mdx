@@ -1,17 +1,633 @@
 ---
 title: "Using the chiptune PSG synth"
 sidebarTitle: "PSG synth guide"
-description: "Play MIDI through pulse, triangle, noise and wavetable channels in the style of 8-bit consoles and home computers."
+description: "Play MIDI through pulse, triangle, noise and wavetable channels in the style of 8-bit consoles: create the asset, pick authentic or clean output, build instruments, map General MIDI programs and design a noise-and-triangle drum kit."
 icon: "gamepad-2"
 ---
 
-The chiptune synthesizer models a programmable sound generator: pulse waves with selectable duty, a stepped triangle, LFSR noise and short wavetables, all shaped with tracker-style macros.
+The chiptune synthesizer models a programmable sound generator: pulse waves with selectable duty, a stepped triangle, LFSR noise and short wavetables, all shaped with tracker-style macros. It plays ordinary MIDI, ships with 33 original instruments, a General MIDI program map and a full drum kit, and it costs almost nothing to run.
 
-## On this page
+<Info>
+  [How chiptune works](/synthesizers/chip/psg-chiptune) covers the background: duty cycles, LFSR noise, trackers and frame ticks. The macro system has [its own page](/synthesizers/chip/macros).
+</Info>
 
-- Creating a chiptune synthesizer asset
-- Channel types and voices
-- Mapping MIDI programs to instruments
-- Authentic limits versus modern conveniences
+## Quick start
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the synthesizer asset">
+    Choose **Assets > Create > Sonority > Synthesizers > Chiptune PSG**. The new **Chiptune Synth** asset already contains the built-in **Sonority Chip** set: 33 instruments, the GM program map and the drum kit.
+  </Step>
+  <Step title="Audition">
+    Select the asset. In the **Instruments** tab pick an instrument and press **▶ Audition** (choose the **Octave** next to it) to hear a run and a chord. The **Drum Kit** tab has **▶ Play Groove** and a **▶** button per key. Everything renders offline and plays in Edit Mode; **■ Stop Audio** cuts it.
+  </Step>
+  <Step title="Play MIDI">
+    Assign the asset to a **MIDI Player**'s **Synthesizer** field (any General MIDI file works, thanks to the program map), or to a [Synthesizer Source](/midi/synthesizer-source) for live notes from scripts.
+  </Step>
+</Steps>
+
+Each player creates its own `ChipSynthesizer` with a deep copy of the asset's instruments, so editing the asset doesn't touch a synth that is already running. Re-enable the component (or call `SynthesizerSource.Rebuild()`) to pick up changes in Play Mode.
+
+## Inspector settings
+
+The top of the Inspector holds the output and voice settings. Fields that only matter in authentic mode are greyed out in clean mode.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Mode** | `ChipOutputMode` | `Authentic` | `Authentic`: raw, aliasing oscillators, 4-bit volume, hardware pitch steps, NES-style mixer. `Clean`: band-limited oscillators, smooth volume, linear mixing. See [below](#authentic-or-clean). |
+| **Output Filter** | `ChipOutputFilter` | `Famicom` | Analogue output stage applied to the final mix, in both modes. `None` (DC blocker only), `Nes` (high-pass 90 Hz and 440 Hz, low-pass 14 kHz: thin and bright), `Famicom` (high-pass 37 Hz, low-pass 14 kHz: fuller bass), `Handheld` (high-pass 150 Hz, low-pass 7 kHz: a tiny speaker). |
+| **Non Linear Mixer** | `bool` | `true` | Authentic only. Mix through the NES APU's non-linear DAC curves (pulses on one curve, triangle, wave and noise on another) instead of a linear sum. Loud chords compress slightly, as on the hardware. |
+| **Quantize Pitch** | `bool` | `true` | Authentic only. Snap pitches to what the hardware timers can produce: 11-bit NES timers for pulse and triangle, the Game Boy wave channel's divider for wavetables. High notes go slightly out of tune, authentically. |
+| **Limit Voices** | `bool` | `false` | Authentic only. Enforce per-channel-type voice limits like a real chip; the oldest voice of a type is stolen. |
+| **Voice Limits** | `ChipVoiceLimits` | 2 pulse, 1 triangle, 1 noise, 1 wave | Limits used when **Limit Voices** is on. NES-like by default, plus one Game Boy-style wave channel. A limit of 0 silences that channel type. |
+| **Max Voices** | `int` (4–128) | `64` | Size of the voice pool: the polyphony ceiling (in clean mode the only limit). |
+| **Macro Tick Rate** | `float` (10–240 Hz) | `60` | How often macros step: 60 for NTSC frame timing, 50 for PAL. See [Macros](/synthesizers/chip/macros#frame-rate-and-tick-timing). |
+| **Use Gm Program Map** | `bool` | `true` | Bank 0 programs go through the GM program map. Off (or bank MSB ≥ 1): program N plays instrument N. |
+| **Mod Wheel Vibrato Cents** | `float` (0–200) | `50` | Peak vibrato depth at full modulation wheel (CC 1), at each instrument's vibrato rate. |
+| **Master Volume** | `float` (0–2) | `1` | Linear output gain. |
+
+Below the settings are **Reset to Built-in Set** (replaces instruments, program map and drum kit with the built-in set, with Undo), **■ Stop Audio**, and three tabs: **Instruments**, **Drum Kit** and **Program Map**.
+
+<Callout icon="lightbulb">
+  Want real chip polyphony? Turn on **Limit Voices**. It is off by default so arbitrary General MIDI files don't lose notes; with it on, a dense song is squeezed into two pulses, a triangle, a noise and a wave voice, with all the voice stealing that implies.
+</Callout>
+
+## Channel types
+
+Every instrument plays on one of four channel types, chosen by its **Waveform**.
+
+<Tabs>
+  <Tab title="Pulse">
+    A rectangular wave with four **duty cycles**: 12.5% (thin, nasal), 25% (the classic lead), 50% (a square: hollow, round) and 75% (sounds like 25%, mixes differently). An 8-step duty sequence, as on the NES.
+
+    - **Duty** sets the static duty; a [duty macro](/synthesizers/chip/macros#the-four-macros) animates it.
+    - Authentic pitch follows the NES pulse timer: `f = 1.789773 MHz / (16 × (t + 1))`, with an 11-bit `t` clamped to 8–2047.
+  </Tab>
+  <Tab title="Triangle">
+    A **32-step, 4-bit** stepped triangle (15 down to 0 and back up). Soft and flute-like with a faint buzz from the steps: the standard bass channel, and a kick drum when its pitch is swept down fast.
+
+    - In authentic mode the triangle has **no volume control**, exactly like the NES: it is either on (full level) or off. Velocity and volume macros only switch it on and off; the Inspector reminds you.
+    - Authentic pitch follows the NES triangle timer: `f = 1.789773 MHz / (32 × (t + 1))`, `t` clamped to 2–2047.
+  </Tab>
+  <Tab title="Noise">
+    A **15-bit linear-feedback shift register**. Long mode repeats after 32,767 steps (hiss); **Metallic (Short) Mode** repeats after 93 steps, a pitched, metallic buzz.
+
+    - The note picks one of **16 noise periods**, four semitones apart: MIDI note 36 (C2) is the lowest, 96 (C7) the highest. Notes outside that range clamp. This applies in both modes.
+    - The periods are the NES NTSC noise periods (4 to 4068 CPU cycles).
+    - For noise instruments the duty macro switches the mode: odd values select short mode.
+  </Tab>
+  <Tab title="Wave">
+    A user-defined **32-step × 4-bit wavetable**, like the Game Boy wave channel. Draw it in the Inspector or pick a preset: **Sine, Triangle, Saw, Square, Organ, Soft, Bass, Bell, Buzz**.
+
+    - In authentic mode the volume has only four levels (0, 25%, 50%, 100%), as on the Game Boy, and the pitch follows its divider: `f = 65536 / (2048 − x)` Hz per wave cycle.
+    - Wave voices share the triangle's input of the non-linear mixer.
+  </Tab>
+</Tabs>
+
+## Instruments
+
+A `ChipInstrument` is a channel type plus a few static values and four macros. In the **Instruments** tab, the list shows each instrument with a glyph for its channel type (▭ pulse, △ triangle, ░ noise, ∿ wave); **+ New**, **Duplicate**, **Delete** and **▲ ▼** manage it. Select one to edit it.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Name** | `New Instrument` | Display name. |
+| **Waveform** | `Pulse` | Channel type: `Pulse`, `Triangle`, `Noise` or `Wavetable` (shown as **Wave**). |
+| **Duty** | `Half` (50%) | Pulse duty when the duty macro is empty. |
+| **Metallic (Short) Mode** | off | Noise only: the 93-step LFSR sequence. |
+| **Wavetable** | sine | Wave only: 32 values 0–15, drawn by clicking and dragging. Short or missing tables fall back to a sine. |
+| **Gain** | `1` (0–2) | Level balancing between instruments. |
+| **Transpose** | `0` (±36) | Semitones added to every note. |
+| **Fine Tune (cents)** | `0` (±100) | Detune. |
+| **Pan** | `0` (−1..1) | Added to the MIDI channel's pan. |
+| **Release Ticks** | `6` (0–120) | Fade-out length on Note Off when the volume macro has no release section. 0 cuts immediately. |
+| **Vibrato: Depth / Rate / Delay** | 0 cents, 5.5 Hz, 0 ticks | A built-in sine vibrato that starts after **Delay** ticks. The rate is also used for mod-wheel vibrato. |
+| **Volume, Arpeggio, Pitch, Duty macros** | volume `15 14 13 12` for a new instrument; others off | Per-tick sequences with loop and release points. See [Instrument macros](/synthesizers/chip/macros). |
+
+The **Tone & Release** and **Vibrato** sections fold away; the macro editors show a summary (`off`, or `n steps, loop L, release R`) when folded.
+
+### The built-in instruments
+
+The **Sonority Chip** set was designed for this synth; none of it comes from existing games. `ChipBuiltInBank.Index` has a constant for each instrument.
+
+| # | Instrument | Channel | Character |
+| --- | --- | --- | --- |
+| 0 | Square Lead | Pulse 50% | 50% pulse lead with delayed vibrato. |
+| 1 | Pulse Lead | Pulse 25% | 25% pulse lead. |
+| 2 | Thin Lead | Pulse 12.5% | 12.5% pulse lead. |
+| 3 | PWM Lead | Pulse 25% | Duty-sweeping (PWM-style) lead. |
+| 4 | Echo Lead | Pulse 25% | Lead with a volume-macro echo. |
+| 5 | Wave Lead | Wave | Sawtooth wavetable lead. |
+| 6 | Buzz Lead | Wave | Gritty wavetable lead. |
+| 7 | Flute | Triangle | Triangle flute with vibrato. |
+| 8 | Major Arp | Pulse 25% | Fast major-chord arpeggio (0, 4, 7). |
+| 9 | Minor Arp | Pulse 25% | Fast minor-chord arpeggio (0, 3, 7). |
+| 10 | Octave Arp | Pulse 12.5% | Octave arpeggio (0, 12). |
+| 11 | Power Arp | Pulse 50% | Power-chord arpeggio (0, 7, 12). |
+| 12 | Triangle Bass | Triangle | Triangle bass. |
+| 13 | Pulse Bass | Pulse 25% | 25% pulse bass. |
+| 14 | Pluck Bass | Pulse 50% | Plucked, decaying pulse bass. |
+| 15 | Wave Bass | Wave | Wavetable bass. |
+| 16 | Slap Bass | Pulse 12.5% | Bass with an octave "slap" on the first tick. |
+| 17 | Soft Pad | Pulse 50% | Slow pulse pad with release tail. |
+| 18 | Wave Pad | Wave | Slow wavetable string pad. |
+| 19 | Organ | Wave | Wavetable organ. |
+| 20 | Chime Bell | Pulse 12.5% | Twinkling pulse bell. |
+| 21 | Glockenspiel | Wave | Sine glockenspiel. |
+| 22 | Music Box | Wave | Bell-wave music box. |
+| 23 | Piano | Pulse 50% | Pulse piano (duty 50% → 25%). |
+| 24 | Harpsichord | Pulse 12.5% | 12.5% harpsichord. |
+| 25 | Guitar Pluck | Pulse 50% | Guitar pluck with duty sweep. |
+| 26 | Brass Stab | Pulse 25% | Brass stab with a pitch scoop. |
+| 27 | Pizzicato | Pulse 50% | Short pizzicato. |
+| 28 | Laser | Pulse 12.5% | Falling laser zap. |
+| 29 | Sweep FX | Pulse 25% | Looping siren sweep. |
+| 30 | Noise Wind | Noise | Swelling noise wind. |
+| 31 | Noise Burst | Noise | Explosion / noise burst. |
+| 32 | Metal Hiss | Noise | Short-mode metallic noise hiss. |
+
+## Mapping MIDI programs to instruments
+
+A chip set has far fewer instruments than General MIDI has programs, so the synth chooses an instrument for each Program Change in one of two ways:
+
+```mermaid
+flowchart LR
+  PC["Program Change N<br/>on a melodic channel"] --> Q{"Use Gm Program Map on<br/>and bank MSB (CC 0) = 0?"}
+  Q -- yes --> MAP["Program Map[N]<br/>→ instrument index"]
+  Q -- no --> DIRECT["Instrument N"]
+  MAP --> I["ChipInstrument"]
+  DIRECT --> I
+```
+
+- **Through the GM program map** (the default): every GM program 0–127 points at the closest instrument, so a General MIDI file sounds sensible without any setup. Edit the map in the **Program Map** tab: programs are grouped into the 16 GM families, each with a dropdown of your instruments. **Reset Map to Built-in GM Map** restores the default.
+- **Directly**: send **Bank Select MSB ≥ 1** (CC 0) before the Program Change, or turn **Use Gm Program Map** off, and program N plays instrument N. That is the easiest way to use the set like a tracker's instrument list from code or a DAW.
+
+An index that doesn't exist falls back to instrument N if that exists, otherwise instrument 0. Bank select LSB (CC 32) is ignored.
+
+<Warning>
+  Deleting or reordering melodic instruments in the Inspector does **not** update the program map: map entries keep pointing at the same indices, so after a delete some GM programs may play a different instrument than before. Check the **Program Map** tab after restructuring the instrument list. (The drum key map, by contrast, is updated when you delete or move drum sounds.)
+</Warning>
+
+<Accordion title="The built-in GM program map" icon="map">
+
+<AccordionGroup>
+<Accordion title="0–7 · Piano">
+
+| GM program | Plays |
+| --- | --- |
+| 0 Acoustic Grand Piano | Piano |
+| 1 Bright Acoustic Piano | Piano |
+| 2 Electric Grand Piano | Piano |
+| 3 Honky-tonk Piano | Piano |
+| 4 Electric Piano 1 | Chime Bell |
+| 5 Electric Piano 2 | Chime Bell |
+| 6 Harpsichord | Harpsichord |
+| 7 Clavinet | Harpsichord |
+
+</Accordion>
+<Accordion title="8–15 · Chromatic Percussion">
+
+| GM program | Plays |
+| --- | --- |
+| 8 Celesta | Music Box |
+| 9 Glockenspiel | Glockenspiel |
+| 10 Music Box | Music Box |
+| 11 Vibraphone | Glockenspiel |
+| 12 Marimba | Glockenspiel |
+| 13 Xylophone | Glockenspiel |
+| 14 Tubular Bells | Chime Bell |
+| 15 Dulcimer | Harpsichord |
+
+</Accordion>
+<Accordion title="16–23 · Organ">
+
+| GM program | Plays |
+| --- | --- |
+| 16 Drawbar Organ | Organ |
+| 17 Percussive Organ | Organ |
+| 18 Rock Organ | Organ |
+| 19 Church Organ | Organ |
+| 20 Reed Organ | Organ |
+| 21 Accordion | PWM Lead |
+| 22 Harmonica | Thin Lead |
+| 23 Tango Accordion | PWM Lead |
+
+</Accordion>
+<Accordion title="24–31 · Guitar">
+
+| GM program | Plays |
+| --- | --- |
+| 24 Acoustic Guitar (nylon) | Guitar Pluck |
+| 25 Acoustic Guitar (steel) | Guitar Pluck |
+| 26 Electric Guitar (jazz) | Guitar Pluck |
+| 27 Electric Guitar (clean) | Guitar Pluck |
+| 28 Electric Guitar (muted) | Pizzicato |
+| 29 Overdriven Guitar | Buzz Lead |
+| 30 Distortion Guitar | Buzz Lead |
+| 31 Guitar Harmonics | Chime Bell |
+
+</Accordion>
+<Accordion title="32–39 · Bass">
+
+| GM program | Plays |
+| --- | --- |
+| 32 Acoustic Bass | Triangle Bass |
+| 33 Electric Bass (finger) | Triangle Bass |
+| 34 Electric Bass (pick) | Pulse Bass |
+| 35 Fretless Bass | Wave Bass |
+| 36 Slap Bass 1 | Slap Bass |
+| 37 Slap Bass 2 | Slap Bass |
+| 38 Synth Bass 1 | Pulse Bass |
+| 39 Synth Bass 2 | Wave Bass |
+
+</Accordion>
+<Accordion title="40–47 · Strings">
+
+| GM program | Plays |
+| --- | --- |
+| 40 Violin | Wave Lead |
+| 41 Viola | Wave Lead |
+| 42 Cello | Wave Lead |
+| 43 Contrabass | Wave Bass |
+| 44 Tremolo Strings | Wave Pad |
+| 45 Pizzicato Strings | Pizzicato |
+| 46 Orchestral Harp | Guitar Pluck |
+| 47 Timpani | Triangle Bass |
+
+</Accordion>
+<Accordion title="48–55 · Ensemble">
+
+| GM program | Plays |
+| --- | --- |
+| 48 String Ensemble 1 | Wave Pad |
+| 49 String Ensemble 2 | Wave Pad |
+| 50 Synth Strings 1 | Soft Pad |
+| 51 Synth Strings 2 | Soft Pad |
+| 52 Choir Aahs | Soft Pad |
+| 53 Voice Oohs | Soft Pad |
+| 54 Synth Voice | Soft Pad |
+| 55 Orchestra Hit | Brass Stab |
+
+</Accordion>
+<Accordion title="56–63 · Brass">
+
+| GM program | Plays |
+| --- | --- |
+| 56 Trumpet | Pulse Lead |
+| 57 Trombone | Pulse Lead |
+| 58 Tuba | Pulse Bass |
+| 59 Muted Trumpet | Thin Lead |
+| 60 French Horn | Wave Lead |
+| 61 Brass Section | Brass Stab |
+| 62 Synth Brass 1 | Brass Stab |
+| 63 Synth Brass 2 | Brass Stab |
+
+</Accordion>
+<Accordion title="64–71 · Reed">
+
+| GM program | Plays |
+| --- | --- |
+| 64 Soprano Sax | PWM Lead |
+| 65 Alto Sax | PWM Lead |
+| 66 Tenor Sax | PWM Lead |
+| 67 Baritone Sax | PWM Lead |
+| 68 Oboe | Thin Lead |
+| 69 English Horn | Thin Lead |
+| 70 Bassoon | Thin Lead |
+| 71 Clarinet | Square Lead |
+
+</Accordion>
+<Accordion title="72–79 · Pipe">
+
+| GM program | Plays |
+| --- | --- |
+| 72 Piccolo | Flute |
+| 73 Flute | Flute |
+| 74 Recorder | Flute |
+| 75 Pan Flute | Flute |
+| 76 Blown Bottle | Flute |
+| 77 Shakuhachi | Flute |
+| 78 Whistle | Flute |
+| 79 Ocarina | Flute |
+
+</Accordion>
+<Accordion title="80–87 · Synth Lead">
+
+| GM program | Plays |
+| --- | --- |
+| 80 Lead 1 (square) | Square Lead |
+| 81 Lead 2 (sawtooth) | Wave Lead |
+| 82 Lead 3 (calliope) | Flute |
+| 83 Lead 4 (chiff) | Thin Lead |
+| 84 Lead 5 (charang) | Buzz Lead |
+| 85 Lead 6 (voice) | Soft Pad |
+| 86 Lead 7 (fifths) | Power Arp |
+| 87 Lead 8 (bass + lead) | Pulse Bass |
+
+</Accordion>
+<Accordion title="88–95 · Synth Pad">
+
+| GM program | Plays |
+| --- | --- |
+| 88 Pad 1 (new age) | Wave Pad |
+| 89 Pad 2 (warm) | Soft Pad |
+| 90 Pad 3 (polysynth) | PWM Lead |
+| 91 Pad 4 (choir) | Soft Pad |
+| 92 Pad 5 (bowed) | Wave Pad |
+| 93 Pad 6 (metallic) | Chime Bell |
+| 94 Pad 7 (halo) | Soft Pad |
+| 95 Pad 8 (sweep) | Wave Pad |
+
+</Accordion>
+<Accordion title="96–103 · Synth Effects">
+
+| GM program | Plays |
+| --- | --- |
+| 96 FX 1 (rain) | Noise Wind |
+| 97 FX 2 (soundtrack) | Wave Pad |
+| 98 FX 3 (crystal) | Chime Bell |
+| 99 FX 4 (atmosphere) | Wave Pad |
+| 100 FX 5 (brightness) | Chime Bell |
+| 101 FX 6 (goblins) | Sweep FX |
+| 102 FX 7 (echoes) | Echo Lead |
+| 103 FX 8 (sci-fi) | Sweep FX |
+
+</Accordion>
+<Accordion title="104–111 · Ethnic">
+
+| GM program | Plays |
+| --- | --- |
+| 104 Sitar | Guitar Pluck |
+| 105 Banjo | Guitar Pluck |
+| 106 Shamisen | Guitar Pluck |
+| 107 Koto | Guitar Pluck |
+| 108 Kalimba | Music Box |
+| 109 Bagpipe | PWM Lead |
+| 110 Fiddle | Wave Lead |
+| 111 Shanai | Thin Lead |
+
+</Accordion>
+<Accordion title="112–119 · Percussive">
+
+| GM program | Plays |
+| --- | --- |
+| 112 Tinkle Bell | Chime Bell |
+| 113 Agogo | Glockenspiel |
+| 114 Steel Drums | Glockenspiel |
+| 115 Woodblock | Pizzicato |
+| 116 Taiko Drum | Triangle Bass |
+| 117 Melodic Tom | Triangle Bass |
+| 118 Synth Drum | Laser |
+| 119 Reverse Cymbal | Noise Wind |
+
+</Accordion>
+<Accordion title="120–127 · Sound Effects">
+
+| GM program | Plays |
+| --- | --- |
+| 120 Guitar Fret Noise | Metal Hiss |
+| 121 Breath Noise | Noise Wind |
+| 122 Seashore | Noise Wind |
+| 123 Bird Tweet | Sweep FX |
+| 124 Telephone Ring | Octave Arp |
+| 125 Helicopter | Metal Hiss |
+| 126 Applause | Noise Wind |
+| 127 Gunshot | Noise Burst |
+
+</Accordion>
+</AccordionGroup>
+
+</Accordion>
+
+## The drum kit
+
+The percussion channel (MIDI channel 10, which is channel index **9** in C#; the Inspector shows channels 1–16) plays the set's **drum kit** instead of melodic instruments. A kit is a list of **drum sounds** (ordinary chip instruments, usually noise or triangle with short volume macros) and a **key map**:
+
+| Key map column | Description |
+| --- | --- |
+| **Key** | The MIDI key, 0–127 (GM percussion uses 35–81). The GM drum name is shown next to it. Keys not in the map are silent. |
+| **Sound** | The drum sound to play. |
+| **Note** | The note the sound plays at: it pitches triangle and pulse drums and selects the noise period for noise drums. |
+| **Layer** / **Note** | An optional second sound started together with the first (for example noise plus a triangle "body" for a snare), at its own note. |
+| **Pan** | −1..1, added to the channel pan. The built-in kit spreads toms, hats and cymbals. |
+| **Gain** | Level of this key. |
+
+Drum behaviour follows the old drivers:
+
+- **Drums ignore Note Off.** A hit plays its volume macro to the end. Hits still sounding after 240 ticks (4 seconds at 60 Hz) are released automatically.
+- **Re-hitting a key chokes the previous hit**, and **exclusive groups** cut each other: closed, pedal and open hi-hat (42, 44, 46), the two whistles (71, 72), the two guiros (73, 74), the two cuicas (78, 79) and the two triangles (80, 81).
+
+The **Drum Kit** tab has the kit name, **▶ Play Groove**, the sound list (edited with the same instrument editor) and the key map with a **▶** per key, **+ Add Key** and **Sort by Key**.
+
+<Accordion title="The built-in drum kit (GM keys 35–81)" icon="drum">
+
+| Key | GM drum | Sound | Layer |
+| --- | --- | --- | --- |
+| 35 | Acoustic Bass Drum | Kick (Triangle) | Kick Click |
+| 36 | Bass Drum 1 | Kick (Triangle) | Kick Click |
+| 37 | Side Stick | Rim (Noise) | — |
+| 38 | Acoustic Snare | Snare Noise (Noise) | Snare Body |
+| 39 | Hand Clap | Clap (Noise) | — |
+| 40 | Electric Snare | Snare Noise (Noise) | Snare Body |
+| 41 | Low Floor Tom | Tom (Triangle) | — |
+| 42 | Closed Hi-Hat | Closed Hat (Noise) | — |
+| 43 | High Floor Tom | Tom (Triangle) | — |
+| 44 | Pedal Hi-Hat | Pedal Hat (Noise) | — |
+| 45 | Low Tom | Tom (Triangle) | — |
+| 46 | Open Hi-Hat | Open Hat (Noise) | — |
+| 47 | Low-Mid Tom | Tom (Triangle) | — |
+| 48 | Hi-Mid Tom | Tom (Triangle) | — |
+| 49 | Crash Cymbal 1 | Crash (Noise) | — |
+| 50 | High Tom | Tom (Triangle) | — |
+| 51 | Ride Cymbal 1 | Ride (Noise) | — |
+| 52 | Chinese Cymbal | Splash (Noise) | — |
+| 53 | Ride Bell | Metal Triangle (Pulse) | — |
+| 54 | Tambourine | Shaker (Noise) | — |
+| 55 | Splash Cymbal | Splash (Noise) | — |
+| 56 | Cowbell | Cowbell (Pulse) | — |
+| 57 | Crash Cymbal 2 | Crash (Noise) | — |
+| 58 | Vibraslap | Vibraslap (Noise) | — |
+| 59 | Ride Cymbal 2 | Ride (Noise) | — |
+| 60 | Hi Bongo | Bongo (Triangle) | — |
+| 61 | Low Bongo | Bongo (Triangle) | — |
+| 62 | Mute Hi Conga | Bongo (Triangle) | — |
+| 63 | Open Hi Conga | Bongo (Triangle) | — |
+| 64 | Low Conga | Bongo (Triangle) | — |
+| 65 | High Timbale | Agogo (Pulse) | — |
+| 66 | Low Timbale | Agogo (Pulse) | — |
+| 67 | High Agogo | Agogo (Pulse) | — |
+| 68 | Low Agogo | Agogo (Pulse) | — |
+| 69 | Cabasa | Shaker (Noise) | — |
+| 70 | Maracas | Closed Hat (Noise) | — |
+| 71 | Short Whistle | Whistle (Pulse) | — |
+| 72 | Long Whistle | Whistle (Pulse) | — |
+| 73 | Short Guiro | Guiro (Noise) | — |
+| 74 | Long Guiro | Guiro (Noise) | — |
+| 75 | Claves | Woodblock (Triangle) | — |
+| 76 | Hi Wood Block | Woodblock (Triangle) | — |
+| 77 | Low Wood Block | Woodblock (Triangle) | — |
+| 78 | Mute Cuica | Cuica (Triangle) | — |
+| 79 | Open Cuica | Cuica (Triangle) | — |
+| 80 | Mute Triangle | Agogo (Pulse) | — |
+| 81 | Open Triangle | Metal Triangle (Pulse) | — |
+
+</Accordion>
+
+## MIDI implementation
+
+Common behaviour (sustain pedal, RPN pitch-bend range and tuning, resets, master volume SysEx) comes from `SynthesizerBase`. On top of that:
+
+| Message | What the chip synth does |
+| --- | --- |
+| **Note On** | Starts a voice with the instrument for the channel's program. Velocity scales the volume macro (in authentic mode the result is rounded to 4 bits, but a non-zero step never rounds down to silence before the release fade). |
+| **Note Off** | Moves every macro past its release point; then fades over **Release Ticks** if the volume macro has no release section of its own. Ignored on the percussion channel. |
+| **Program Change / CC 0** | Picks the instrument for the next notes, through the program map or directly (see above). |
+| **Pitch bend, RPN** | Applied to every voice on the channel, on top of macros and vibrato. |
+| **CC 1 Modulation** | Adds vibrato up to **Mod Wheel Vibrato Cents**, at the instrument's vibrato rate. |
+| **CC 7 / CC 11** | Channel gain. |
+| **CC 10 Pan** | Equal-power pan, plus the instrument's and drum key's pan offsets. |
+| **CC 120 / 123** | All sound off (cut) and all notes off (release). |
+
+When the voice pool is full, a new note takes the oldest voice that is already fading, then the oldest released voice, then the oldest voice of all. With **Limit Voices** on in authentic mode, a new note that would exceed its channel type's limit takes the oldest released voice of that type, or the oldest of that type.
+
+## Authentic or clean?
+
+<Columns cols={2}>
+  <Card title="Authentic" icon="cpu">
+    Point-sampled oscillators with all their aliasing, 4-bit volume steps, an on/off triangle, four-level wave volume, hardware pitch quantisation, the non-linear NES mixer and optional per-type voice limits. Crunchy, a little out of tune up high, unmistakably 8-bit.
+  </Card>
+  <Card title="Clean" icon="sparkles">
+    Band-limited oscillators (polyBLEP pulses, polyBLAMP triangle, band-limited wavetable steps, box-filtered noise), smooth volume with a 1.5 ms de-click, exact pitch and a linear mix. Unlimited polyphony up to **Max Voices**. The chip sound without the harshness, for music that sits next to modern instruments.
+  </Card>
+</Columns>
+
+You can switch at any time; even a running synth's `OutputMode` changes immediately. The output filter applies in both modes.
+
+## Using it from code
+
+The engine is in the engine-free core (`StefanWebb.Sound.Synths.Chip`). `new ChipSynthesizer()` plays the built-in set; pass a `ChipInstrumentSet` to play your own.
+
+<CodeGroup>
+```csharp Render a song to WAV
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.Chip;
+
+public static class RenderChipDemo
+{
+    public static void Run()
+    {
+        var song = new MidiBuilder()
+            .Tempo(150)
+            .Track("Lead", channel: 0, GeneralMidiProgram.LeadSquare)
+                .Melody(0, "E5:0.5 E5 r E5 r C5 E5 r G5:1 r G4:1 r")
+            .Track("Bass", channel: 1, GeneralMidiProgram.AcousticBass)
+                .Melody(0, "C3:0.5 r G2 r C3 r G2 r")
+            .DrumTrack()
+                .Drums("x...x...", GeneralMidiDrum.BassDrum1)
+                .Drums("..x...x.", GeneralMidiDrum.ClosedHiHat)
+            .Build();
+
+        var synth = new ChipSynthesizer()           // the built-in "Sonority Chip" set
+        {
+            OutputMode = ChipOutputMode.Authentic,
+            OutputFilter = ChipOutputFilter.Nes,
+            LimitVoices = true,                     // 2 pulse + 1 triangle + 1 noise + 1 wave
+            MacroTickRate = 60f,
+        };
+
+        MidiOfflineRenderer.Render(song, synth, new OfflineRenderOptions { SampleRate = 44100 })
+            .SaveWav("chip-demo.wav");
+    }
+}
+```
+
+```csharp Pick instruments directly
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.Chip;
+using UnityEngine;
+
+[RequireComponent(typeof(SynthesizerSource))]
+public sealed class ChipBlips : MonoBehaviour
+{
+    [SerializeField] private ChipSynthesizerAsset chip;
+    private SynthesizerSource _source;
+
+    private void Awake()
+    {
+        _source = GetComponent<SynthesizerSource>();
+        _source.Synthesizer = chip;
+    }
+
+    private void Start()
+    {
+        // Bank MSB 1 bypasses the GM program map: program N plays instrument N.
+        _source.ControlChange(0, MidiController.BankSelectMsb, 1);
+        _source.ProgramChange(0, ChipBuiltInBank.Index.MajorArp);
+    }
+
+    public void Chord(int root) => _source.NoteOn(0, root, 110);
+    public void Release(int root) => _source.NoteOff(0, root);
+}
+```
+
+```csharp From the asset
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.Chip;
+
+public static class FromAsset
+{
+    public static ChipSynthesizer Run(ChipSynthesizerAsset asset)
+    {
+        // Same as CreateSynthesizer(), typed: a deep copy of the set plus the asset's settings.
+        ChipSynthesizer synth = asset.CreateChipSynthesizer();
+        synth.Initialize(48000);
+        return synth;
+    }
+}
+```
+</CodeGroup>
+
+Building instruments in code is covered on the [macros page](/synthesizers/chip/macros#building-instruments-in-code). To add or change drum keys on a synth you created, edit `InstrumentSet.DrumKit` before it starts rendering and call `RefreshDrumMap()`:
+
+```csharp
+ChipDrumKit kit = synth.InstrumentSet.DrumKit;
+int crash = kit.Sounds.FindIndex(s => s.Name == "Crash");
+kit.Keys.Add(new ChipDrumKey(key: 31, sound: crash, note: ChipTables.NoteForNoiseIndex(1), pan: 0.4f));
+synth.RefreshDrumMap();
+```
+
+<Note>
+  `ChipSynthesizer` uses the `ChipInstrumentSet` you pass **as is** (it only sanitises it). Pass a `Clone()` if you will keep editing the original, and don't edit a set while the synth renders on the audio thread.
+</Note>
+
+## Authentic limits versus modern conveniences
+
+Sonority doesn't emulate one particular console. It takes the ingredients of several and lets you choose how strict to be.
+
+| Real hardware | Sonority |
+| --- | --- |
+| A fixed set of channels (for example 2 pulse, 1 triangle, 1 noise) | Any number of voices of any type, up to **Max Voices**. **Limit Voices** brings back fixed per-type limits. |
+| Mono output | Stereo with MIDI pan and per-instrument and per-drum pan offsets. |
+| Triangle without volume control | Same in authentic mode; smooth volume in clean mode. |
+| 4-bit volume, Game Boy wave volume in four steps | Same in authentic mode; continuous volume in clean mode. |
+| Integer timer periods, so out-of-tune high notes | **Quantize Pitch** (authentic); exact pitch in clean mode or with it off. Pitch bend, fine tune and vibrato are applied before quantisation. |
+| One music driver tick for all channels | Macros tick per voice, starting at each note's start, so a macro always begins on step 0 at the exact sample the note starts. |
+| Aliasing from raw digital oscillators | Kept in authentic mode; band-limited oscillators in clean mode. |
+| Console output filters | **Output Filter** presets in both modes. |
+| Sample (DPCM) channels, hardware envelopes, sweep units | Not modelled. Use volume and pitch macros for envelopes and sweeps, and the [SFX generator](/sound-effects/sfx-generator) or sampled drums via [channel routing](/midi/channel-routing) for samples. |
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Instrument macros" icon="list-ordered" href="/synthesizers/chip/macros">
+    Volume, arpeggio, pitch and duty macros, loop and release points, and classic recipes.
+  </Card>
+  <Card title="Compose in code" icon="code" href="/cookbook/compose-in-code">
+    Write a chip tune with `MidiBuilder` and play it without a MIDI file.
+  </Card>
+  <Card title="How chiptune works" icon="graduation-cap" href="/synthesizers/chip/psg-chiptune">
+    Pulse waves, LFSR noise, trackers and frame ticks.
+  </Card>
+  <Card title="Engine reference" icon="code" href="/api-reference/core/synths#chiptune-engine">
+    Every public type in `StefanWebb.Sound.Synths.Chip`.
+  </Card>
+</Columns>

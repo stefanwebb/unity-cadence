@@ -102,6 +102,10 @@ Each channel sets a **feedback** amount from 0 to 7 for operator 1, and the **co
 
 OPL chips have a special **rhythm mode**. Turn it on and channels 7–9 stop being melodic and become five percussion voices: **bass drum, snare, tom-tom, top cymbal and hi-hat**. The snare, cymbal and hi-hat share operators and use a built-in noise source, which is how a chip with no samples could produce something drum-like. The result is the trashy, toy-like OPL drum kit you know from countless DOS games. Many composers skipped rhythm mode and built their own percussion from melodic channels instead.
 
+<Note>
+Sonority does not emulate rhythm mode. Like most General MIDI drivers of the era, its OPL synth plays drums as fixed-pitch two-operator patches on the percussion channel, one patch per drum key.
+</Note>
+
 ## The register map, at a glance
 
 Programs talked to an OPL by writing bytes to a register address and data port. You never need to touch registers in Sonority, but knowing the layout explains why OPL instrument files are only a dozen bytes long.
@@ -135,17 +139,20 @@ This is also why the same MIDI file could sound noticeably different on two game
 
 ## Instrument formats
 
-Because an OPL instrument is just a few register values, the community invented compact file formats to share them. Sonority's OPL synth reads the three most common.
+Because an OPL instrument is just a few register values, the community invented compact file formats to share them. Sonority's OPL synth reads the four most common.
 
 <AccordionGroup>
   <Accordion title="SBI: a single instrument" icon="file">
-    A small file with a signature, a 32-character name and 16 bytes of register data: the characteristic, level, envelope and waveform bytes for both operators, plus the channel's feedback and connection. The simplest way to share one sound.
+    A small file with a signature, a 32-character name and a 16-byte register block, of which 11 bytes matter: the characteristic, level, envelope and waveform bytes for both operators, plus the channel's feedback and connection. The simplest way to share one sound.
   </Accordion>
   <Accordion title="IBK: a bank of 128" icon="folder">
     A signature followed by 128 SBI-style instrument records and a table of 128 short names. Often used as a complete General MIDI-style melodic bank.
   </Accordion>
   <Accordion title="OP2: a classic shooter engine's GM bank" icon="crosshair">
     The format a famous 1993 first-person shooter engine used for its General MIDI instruments: 128 melodic instruments plus 47 percussion instruments, each able to hold **two voices** (for double-voice thickening), a fine-tune offset, a fixed note for drums, and a name. Many OPL banks are distributed in this format.
+  </Accordion>
+  <Accordion title="WOPL: modern OPL3 banks" icon="layers">
+    The bank format of the open-source OPL3 bank editors and MIDI libraries of the 2010s. It stores complete General MIDI banks with true **four-operator** OPL3 instruments, **pseudo four-operator** (double-voice) instruments, per-instrument note and velocity offsets, and the bank's tremolo and vibrato depth. The best format for keeping an OPL3 bank intact.
   </Accordion>
 </AccordionGroup>
 
@@ -172,7 +179,7 @@ Sonority's OPL synthesizer is an original implementation of an OPL2/OPL3-style c
     Ships with an original General MIDI bank designed for the chip, so any MIDI file plays immediately in that unmistakable DOS-era style.
   </Card>
   <Card title="Load classic banks" icon="folder-open" href="/synthesizers/opl/instrument-banks">
-    Load SBI, IBK and OP2 instrument files you have the right to use, and map them to programs.
+    Load SBI, IBK, OP2 and WOPL instrument files you have the right to use, and mix them with the built-in instruments.
   </Card>
   <Card title="Compare with six-operator FM" icon="atom" href="/synthesizers/fm/how-fm-works">
     See what four more operators and 32 algorithms buy you in the DX7-compatible synth.

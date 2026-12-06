@@ -123,7 +123,7 @@ The secret weapon of chip composers is the **macro**: a short sequence of values
     0 0 0 0 | 2 4 2 0 -2 -4 -2 0
     ```
 
-    A delayed vibrato: straight for four ticks, then a looping wobble.
+    A delayed vibrato: straight for four ticks, then a looping wobble. (In Sonority the pitch macro counts in cents, so a real vibrato uses larger numbers, such as `10 20 10 0 -10 -20 -10 0`.)
   </Tab>
   <Tab title="Duty">
     Changes the pulse duty (or noise mode) per tick.
@@ -170,7 +170,7 @@ flowchart LR
   CH --> OUT["Stereo mix"]
 ```
 
-A MIDI note picks an instrument by program number, its macros run at a tick rate like the old drivers, and the channel renders the waveform with the same quantised character as the hardware. You get the sound without having to write a tracker driver, and you can still compose in your DAW or with `MidiBuilder`.
+A MIDI note picks an instrument by program number (through a General MIDI program map, so any GM file plays), its macros run at a tick rate like the old drivers, and the channel renders the waveform with the same quantised character as the hardware. Sonority provides the pulse, triangle, noise and wavetable ingredients; sample (delta modulation) channels and hardware envelopes are not modelled, since macros cover envelopes and the rest of Sonority covers samples. You get the sound without having to write a tracker driver, and you can still compose in your DAW or with `MidiBuilder`.
 
 <Columns cols={2}>
   <Card title="Chiptune synth guide" icon="gamepad-2" href="/synthesizers/chip/guide">

@@ -1,17 +1,302 @@
 ---
 title: "Instrument macros"
 sidebarTitle: "Macros"
-description: "Shape chip instruments with tracker-style macros for volume, arpeggio, pitch and duty."
+description: "Shape chip instruments with tracker-style macros for volume, arpeggio, pitch and duty: loop and release points, tick timing, the Inspector's macro editor, and classic recipes for echo, vibrato and fake chords."
 icon: "list-ordered"
 ---
 
-Chip music gets its character from macros: tiny per-frame sequences that step volume, pitch, arpeggio and duty cycle. Sonority instruments use the same idea.
+Chip music gets its character from macros: tiny per-tick sequences that step volume, pitch, arpeggio and duty cycle. Sonority instruments use the same idea. Every `ChipInstrument` has four macros, and with a loop point and a release point a short list of numbers becomes a fully playable instrument.
 
-## On this page
+## The four macros
 
-- Volume, arpeggio, pitch and duty macros
-- Loop and release points
-- Frame rate and tick timing
-- Classic recipes: echo, vibrato, fake chords
+| Macro | Step values | When empty | Typical use |
+| --- | --- | --- | --- |
+| **Volume** | 0–15 (4-bit level) | Constant 15 while the key is held | Attack/decay envelopes, echoes, tremolo, swells. |
+| **Arpeggio** | Semitone offsets (the editor shows ±24) | No offset | Fake chords, octave blips, slap attacks. |
+| **Pitch** | Offsets in **cents**, absolute or accumulated (**Relative**) | No offset | Scoops, vibrato, drum drops, lasers, sirens. |
+| **Duty** | 0–3: 12.5%, 25%, 50%, 75% | The instrument's **Duty** | Duty sweeps, bright attacks. For noise instruments odd values select the metallic short mode. |
 
-{/* TODO(phase2) */}
+All four run in parallel from step 0 when a note starts, one step per tick, and all four react to the same Note Off. The final pitch of a voice each tick is:
+
+```text
+note + Transpose + arpeggio step + (pitch step + Fine Tune + vibrato) / 100   semitones
+```
+
+plus the channel's pitch bend. Volume is `volume step × velocity / 127` (then times the release fade), rounded to 4 bits in authentic mode.
+
+<Note>
+  The Pitch macro is in **cents**, not tracker pitch units: `100` is one semitone. Use the Arpeggio macro for whole-semitone jumps and the Pitch macro for anything finer or for slides.
+</Note>
+
+## How a macro plays
+
+A `ChipMacro` has four fields:
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `Steps` | empty | The values. An empty macro is inactive. |
+| `Loop` | `-1` | Step index to loop back to, or −1 for none. |
+| `Release` | `-1` | Step index held (or looped up to) while the key is down, or −1 for none. |
+| `Speed` | `1` | Ticks per step. 2 plays every step twice as long. |
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Playing: Note On (step 0)
+  Playing --> Sustain: reached the release step while held
+  Sustain --> Sustain: loop Loop..Release or hold
+  Sustain --> Tail: Note Off
+  Playing --> Tail: Note Off before the release step
+  Playing --> End: last step, no loop
+  Tail --> End: last step, no loop after Release
+  Tail --> Tail: loop Loop..end if Loop > Release
+  End --> [*]: hold the last value
+```
+
+The rules, from `ChipMacroCursor`:
+
+1. Steps play from index 0 when a note starts, advancing one step every `Speed` ticks.
+2. With a **release point**, while the key is held the macro loops `[Loop..Release]` if `Loop` is at or before `Release`, otherwise it holds on the release step.
+3. On **Note Off** it jumps to the step after the release point (if it hasn't passed it already) and plays on.
+4. At the **end** of the sequence it jumps back to `Loop` if there is a loop and it lies after the release point (or there is no release point); otherwise it holds the last value.
+
+### Loop and release combinations
+
+Each row shows the values a macro produces over its first ticks (`Simulate(ticks, releaseTick)`); **↑** marks the tick the key is released.
+
+| Steps | Loop | Release | Behaviour | Ticks |
+| --- | --- | --- | --- | --- |
+| `15 12 9 6 3 0` | −1 | −1 | Plays once, holds the last value. | `15 12 9 6 3 0 0 0 0 0` |
+| `0 4 7` | 0 | −1 | Loops forever. | `0 4 7 0 4 7 0 4 7 0` |
+| `15 12 10 8 10` | 3 | −1 | Plays an attack, then loops the end (`8 10`). | `15 12 10 8 10 8 10 8 10 8` |
+| `4 8 12 15 10 5 0` | −1 | 3 | Holds step 3 while held, plays the tail on release. | `4 8 12 15 15 15 15 ↑10 5 0 0` |
+| `15 13 11 10 9 10 9 6 4 2 1 0` | 3 | 6 | Sustain loop `10 9 10 9` while held, tail on release. | `15 13 11 10 9 10 9 10 9 10 ↑6 4 2 1 0 0` |
+| `12 12 8 4 8` | 3 | 1 | Holds 12 while held; after release plays on and loops `4 8` forever. | `12 12 12 12 12 12 ↑8 4 8 4 8 4` |
+
+### How a note ends
+
+The **volume macro** decides when a voice stops:
+
+- If the volume macro has finished (no loop left to play) on a value of **0**, the voice ends. A one-shot volume macro ending in 0 is how drums and plucks stop on their own, even without a Note Off.
+- On Note Off, if the volume macro has its own release section, that section plays out. If it has **no release point**, has already finished, or loops forever after its release point, the voice instead fades linearly over **Release Ticks** (0 = cut immediately).
+- An instrument with an empty volume macro sounds at constant level 15 until Note Off, then fades over Release Ticks.
+
+<Callout icon="lightbulb">
+  For a sustained instrument with a natural tail, put the release point at the end of the attack/decay and write the tail after it: the tail plays exactly as written. For instruments that should simply stop, leave the release point off and set **Release Ticks** to a few ticks to avoid clicks.
+</Callout>
+
+## Frame rate and tick timing
+
+Macros step at the synth's **Macro Tick Rate**, 60 Hz by default (the NTSC video frame rate the old drivers ran at); set 50 Hz for PAL timing. The asset allows 10–240 Hz.
+
+| Tick rate | One tick | 8-step macro at Speed 1 |
+| --- | --- | --- |
+| 50 Hz (PAL) | 20 ms | 160 ms |
+| 60 Hz (NTSC, default) | 16.7 ms | 133 ms |
+| 120 Hz | 8.3 ms | 67 ms |
+
+Everything measured in ticks scales with the rate: macro steps (times `Speed`), **Vibrato Delay**, **Release Ticks**, and the 240-tick automatic release of drum hits. Doubling the tick rate makes every arpeggio twice as fast. The built-in vibrato rate is in Hz, so it is not affected.
+
+Unlike a real music driver, which ticks all channels together, each voice counts ticks **from its own Note On**, at sample accuracy. A macro always starts on step 0 at the exact sample its note starts, so arpeggios and drum envelopes don't jitter against the song's timing.
+
+<Info>
+  Arpeggio speed is a tick-rate decision. At 60 Hz a three-note arpeggio cycles 20 times a second, the classic shimmer. For a slower, more audible arpeggio set the macro's **Speed** to 2 or 3 rather than lowering the tick rate (which would slow every other macro too).
+</Info>
+
+## Editing macros in the Inspector
+
+Select an instrument in a **Chiptune PSG** asset's **Instruments** tab (or a drum sound in the **Drum Kit** tab). The **Macros** section has one editor per macro:
+
+<Columns cols={2}>
+  <Card title="Draw" icon="pencil">
+    Each macro is a bar graph. **Click or drag** across it to set step values. Steps from the loop point on are tinted; a blue **L** marker shows the loop point and an orange **R** marker the end of the release step.
+  </Card>
+  <Card title="Shape" icon="sliders-horizontal">
+    **Length** (0–256, 0 turns the macro off), **Loop** and **Release** (−1 for none) and **Speed** (1–64 ticks per step). **Clear** empties the macro.
+  </Card>
+  <Card title="Pitch extras" icon="audio-lines">
+    The Pitch macro has a graph range picker (**±100c**, **±400c**, **±1200c**, **±2400c**) and a **Relative (slide)** toggle that accumulates steps tick by tick.
+  </Card>
+  <Card title="Presets" icon="sparkles">
+    **Presets ▾** fills a macro with a ready-made shape (listed below), loop and release points included.
+  </Card>
+</Columns>
+
+Press **▶ Audition** after each change: the editor applies your edits and plays a run and a chord with the current settings, so you hear the macros exactly as a MIDI player will.
+
+<AccordionGroup>
+  <Accordion title="Volume presets" icon="volume-2">
+    | Preset | Steps | Loop / Release / Speed |
+    | --- | --- | --- |
+    | Sustain | `15 14 13 12` | − / − / 1 |
+    | Pluck | `15 13 11 9 8 7 6 5 4 3 2 1 0` | − / − / 1 |
+    | Slow Swell (release tail) | `2 4 6 8 10 12 12 10 8 6 4 2 0` | − / 6 / 2 |
+    | Tremolo (release tail) | `15 12 15 12 9 6 3 0` | 0 / 3 / 1 |
+    | Echo | `15 12 9 6 3 0 0 8 6 4 2 0 0 4 3 2 1 0` | − / − / 1 |
+    | Drum Hit | `15 12 8 5 3 1 0` | − / − / 1 |
+  </Accordion>
+  <Accordion title="Arpeggio presets" icon="music-4">
+    | Preset | Steps | Loop |
+    | --- | --- | --- |
+    | Major (0 4 7) | `0 4 7` | 0 |
+    | Minor (0 3 7) | `0 3 7` | 0 |
+    | Octave (0 12) | `0 12` | 0 |
+    | Power (0 7 12) | `0 7 12` | 0 |
+    | Major 7th (0 4 7 11) | `0 4 7 11` | 0 |
+    | Octave Blip (12 then 0) | `12 0` | − |
+  </Accordion>
+  <Accordion title="Pitch presets (cents)" icon="trending-up">
+    | Preset | Steps | Loop |
+    | --- | --- | --- |
+    | Scoop Up | `-150 -90 -50 -20 -5 0` | − |
+    | Fall Off (relative) | `0 -60` | 1 |
+    | Kick Drop | `0 -500 -900 -1300 -1700 -2000 -2200 -2400` | − |
+    | Fast Vibrato | `0 15 25 15 0 -15 -25 -15` | 0 |
+    | Siren | `0 200 400 600 800 1000 1200 1000 800 600 400 200` | 0 |
+
+    "Fall Off" is meant for **Relative** mode: it subtracts 60 cents every tick after the first.
+  </Accordion>
+  <Accordion title="Duty presets" icon="activity">
+    | Preset | Steps | Loop / Speed |
+    | --- | --- | --- |
+    | PWM Sweep | `0 1 2 1` | 0 / 4 |
+    | Bright Attack (50% → 25%) | `2 2 1` | − / 1 |
+    | Thin Attack (12.5% → 50%) | `0 1 2` | − / 1 |
+    | Flutter | `1 2` | 0 / 1 |
+  </Accordion>
+</AccordionGroup>
+
+## Classic recipes
+
+<AccordionGroup>
+  <Accordion title="Fake chords with an arpeggio" icon="music-4" defaultOpen>
+    One channel, one note, three pitches cycling every tick: the defining sound of chiptune.
+
+    - **Arpeggio:** `0 4 7`, loop 0 (major), `0 3 7` (minor), `0 7 12` (power), `0 4 7 11` (major 7th).
+    - **Volume:** a gentle decay such as `14 13 12 12 11 11 10`.
+    - Play the chord's root note. The built-in **Major Arp**, **Minor Arp**, **Octave Arp** and **Power Arp** instruments are exactly this.
+  </Accordion>
+  <Accordion title="Echo without a second channel" icon="repeat">
+    Write the echo into the volume macro: a hit, silence, a quieter repeat, silence, a quieter one still.
+
+    - **Volume:** `15 13 11 9 7 5 4 3 2 1 0 0 0 8 7 5 4 3 2 1 0 0 0 4 3 2 2 1 1 0` (the built-in **Echo Lead**).
+    - The gaps between the repeats set the echo time: at 60 Hz, 13 ticks ≈ 217 ms. Raise **Speed** for longer echoes.
+  </Accordion>
+  <Accordion title="Delayed vibrato" icon="audio-waveform">
+    Two ways:
+
+    - **Built-in vibrato** (smooth, any rate): **Depth** 15–25 cents, **Rate** 5–6 Hz, **Delay** 15–20 ticks so the note starts straight. The built-in leads use this.
+    - **Pitch macro** (stepped, tracker style): a straight start and a looping wobble, e.g. steps `0 0 0 0 0 0 0 0 10 20 10 0 -10 -20 -10 0` with loop 8.
+
+    Mod-wheel vibrato is added on top of either.
+  </Accordion>
+  <Accordion title="Duty sweep (PWM)" icon="activity">
+    Cycle the duty while the note holds to animate the tone colour.
+
+    - **Duty:** `0 1 2 1`, loop 0, **Speed** 4 (the **PWM Lead**), or a one-shot `2 2 1` for a bright attack that settles to 25%.
+  </Accordion>
+  <Accordion title="Pitch scoop and brass stab" icon="trending-up">
+    Start below the note and slide up into it.
+
+    - **Pitch:** `-150 -90 -50 -20 -5 0` (absolute).
+    - **Volume:** `11 14 15 14 13 12 12 11` for a slight swell.
+  </Accordion>
+  <Accordion title="Laser and falling zaps" icon="zap">
+    A **relative** pitch macro keeps adding its step, so a two-step loop makes a continuous dive.
+
+    - **Pitch:** `0 -120`, loop 1, **Relative** on: −120 cents every tick.
+    - **Volume:** a fast decay to 0 so the zap ends on its own.
+    - Use a looping relative step on a noise instrument (`0 -60`, loop 1) for an explosion whose roar drops in pitch.
+  </Accordion>
+  <Accordion title="Kick and tom drums from a triangle" icon="drum">
+    A triangle swept down fast sounds like a kick.
+
+    - **Waveform:** Triangle. **Pitch:** `0 -500 -900 -1300 -1700 -2000 -2200 -2400` (Kick Drop). **Volume:** `15 15 15 15 14 12 10 8 0`.
+    - Map it in the drum kit with a **Layer** of short noise (`15 7 0`) for the beater click.
+  </Accordion>
+  <Accordion title="Slap bass and octave blips" icon="guitar">
+    One tick an octave up gives a percussive attack.
+
+    - **Arpeggio:** `12 12 0` (one-shot). **Duty:** `2 1 0`. **Volume:** a short decay. That is the built-in **Slap Bass**.
+  </Accordion>
+  <Accordion title="Pads that swell and fade" icon="cloud">
+    Put the release point at the top of the swell and let the tail fade after Note Off.
+
+    - **Volume:** `2 3 4 5 6 7 8 9 10 10 9 8 7 6 5 4 3 2 1 0`, release 9, **Speed** 2 (the **Soft Pad**). While held it rises and holds at 10; on release it fades down to 0 and the voice ends.
+  </Accordion>
+</AccordionGroup>
+
+## Building instruments in code
+
+Macros and instruments are plain serializable classes, so you can build a whole set in code. `ChipMacro.Once(...)` plays once, `ChipMacro.Looped(...)` loops all steps, and the constructor takes loop, release and speed.
+
+```csharp Building a chip instrument set
+using StefanWebb.Sound.Synths.Chip;
+using UnityEngine;
+
+public static class CustomInstruments
+{
+    public static ChipInstrumentSet Build()
+    {
+        var lead = new ChipInstrument("Hero Lead", ChipWaveform.Pulse)
+        {
+            Duty = ChipDuty.Quarter,
+            // Attack, decay to 10, sustain loop 10-9 while held, tail after Note Off.
+            VolumeMacro = new ChipMacro(new[] { 15, 13, 11, 10, 9, 10, 9, 6, 4, 2, 1, 0 }, loop: 3, release: 6),
+            DutyMacro = new ChipMacro(new[] { 2, 2, 1 }),          // bright 50% attack, then 25%
+            VibratoDepth = 20f, VibratoRate = 6f, VibratoDelay = 15,
+        };
+
+        var arp = new ChipInstrument("Minor 7 Arp", ChipWaveform.Pulse)
+        {
+            Duty = ChipDuty.Eighth,
+            VolumeMacro = ChipMacro.Once(14, 13, 12, 11, 11, 10),
+            ArpeggioMacro = ChipMacro.Looped(0, 3, 7, 10),
+        };
+
+        var zap = new ChipInstrument("Zap", ChipWaveform.Pulse)
+        {
+            Duty = ChipDuty.Eighth,
+            VolumeMacro = ChipMacro.Once(15, 14, 12, 10, 8, 6, 4, 2, 0),
+            PitchMacro = new ChipMacro(new[] { 0, -150 }, loop: 1), // -150 cents every tick...
+            PitchMacroRelative = true,                              // ...accumulated into a dive
+        };
+
+        var bass = new ChipInstrument("Saw Bass", ChipWaveform.Wavetable)
+        {
+            Wavetable = ChipWavetables.Saw(),
+            VolumeMacro = ChipMacro.Once(15, 15, 14, 13, 12),
+            ReleaseTicks = 3,
+        };
+
+        var set = new ChipInstrumentSet { Name = "My Set" };
+        set.Instruments.AddRange(new[] { lead, arp, zap, bass });
+        for (var p = 0; p < ChipInstrumentSet.ProgramCount; p++) set.ProgramMap[p] = 0; // everything plays the lead...
+        for (var p = 32; p < 40; p++) set.ProgramMap[p] = 3;                            // ...except basses
+        set.DrumKit = ChipBuiltInBank.CreateDrumKit();
+        return set;
+    }
+
+    public static ChipSynthesizer Make() => new ChipSynthesizer(Build(), maxVoices: 32);
+
+    public static void Preview()
+    {
+        var volume = new ChipMacro(new[] { 15, 13, 11, 10, 9, 10, 9, 6, 4, 2, 1, 0 }, loop: 3, release: 6);
+        int[] ticks = volume.Simulate(ticks: 20, releaseTick: 10);
+        Debug.Log(string.Join(" ", ticks)); // 15 13 11 10 9 10 9 10 9 10 6 4 2 1 0 0 0 0 0 0
+    }
+}
+```
+
+`ChipMacro.Simulate` runs the same cursor logic the synth uses, which makes it handy for unit tests and custom previews. `ChipWavetables` has the nine preset tables (`Sine`, `Saw`, `Square`, `Triangle`, `Organ`, `Soft`, `Buzz`, `Bass`, `Bell`) and `Generate(Func<double, double>)` to sample your own function into 32 four-bit steps.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="PSG synth guide" icon="gamepad-2" href="/synthesizers/chip/guide">
+    Channel types, the program map, the drum kit and authentic versus clean output.
+  </Card>
+  <Card title="How chiptune works" icon="graduation-cap" href="/synthesizers/chip/psg-chiptune">
+    Where macros, trackers and frame ticks came from.
+  </Card>
+</Columns>

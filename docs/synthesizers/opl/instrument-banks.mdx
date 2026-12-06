@@ -1,16 +1,218 @@
 ---
-title: "SBI, IBK and OP2 banks"
+title: "SBI, IBK, OP2 and WOPL banks"
 sidebarTitle: "Instrument banks"
-description: "Load classic OPL instrument formats into the OPL synthesizer."
+description: "Import classic OPL instrument formats as bank assets, inspect and audition every patch, export to other formats, and mix banks with the built-in instruments."
 icon: "folder-open"
 ---
 
-The OPL world has its own instrument formats. Sonority loads single instruments (SBI), 128-instrument banks (IBK) and the OP2 format used by a classic shooter engine.
+The OPL world has its own instrument formats. Sonority reads all four common ones: single instruments (**SBI**), 128-instrument banks (**IBK**), the DMX **OP2** format used by a classic shooter engine, and **WOPL**, the modern OPL3 bank format with four-operator and pseudo four-operator patches. Every format loads into the same model, an `OPLBank` of 128 melodic programs and 128 percussion slots, so the synth doesn't care where a patch came from.
 
-## On this page
+<Warning>
+  Sonority ships no commercial banks. Only load bank files you have the right to use, such as banks you made yourself or banks released under a permissive license.
+</Warning>
 
-- Supported formats and what they contain
-- Importing banks and mapping them to programs
-- Mixing banks with the built-in instruments
+## Supported formats
 
-{/* TODO(phase2) */}
+| Format | Extension | Contains | Loads into |
+| --- | --- | --- | --- |
+| **Sound Blaster Instrument** | `.sbi` | One two-operator instrument: a 32-character name and 11 register bytes. | Melodic program 0. |
+| **Instrument Bank** | `.ibk` | 128 two-operator instruments with a transpose each, plus 128 nine-character names. | Melodic programs 0–127. No drums. |
+| **DMX OPL-2 bank** ("GENMIDI") | `.op2` | 128 melodic and 47 percussion instruments, each with one or two voices, a fine-tune for the second voice, a fixed note and a 32-character name. | Melodic 0–127 and percussion keys 35–81. |
+| **WOPL** (OPL3 Bank Editor / libADLMIDI) | `.wopl` | General MIDI banks of two-op, four-op and pseudo four-op instruments with note and velocity offsets, plus bank-wide tremolo and vibrato depth. Versions 1–3. | Melodic 0–127 and percussion 0–127 (by key). |
+
+The format is detected from the file's **magic bytes** (`SBI\x1A`, `IBK\x1A`, `#OPL_II#`, `WOPL3-BANK\0`) and only falls back to the extension when there are none, so a misnamed file still loads.
+
+### What each loader reads
+
+<AccordionGroup>
+  <Accordion title="SBI" icon="file">
+    - **Read:** the name (bytes 4–35) and the 11 register bytes at offset 36: the `0x20`, `0x40`, `0x60`, `0x80` and `0xE0` registers of modulator and carrier, and the `0xC0` feedback/connection byte.
+    - **Ignored:** the padding bytes 47–51 (some editors store extra data there).
+    - **Result:** one two-operator instrument in melodic program 0 of an otherwise empty bank. Because empty programs fall back to the first non-empty program, **every melodic program plays this instrument**, which is exactly what you want for a lead or bass patch on its own synth. The percussion channel is silent.
+  </Accordion>
+  <Accordion title="IBK" icon="folder">
+    - **Read:** 128 records of 16 bytes (the 11 SBI register bytes plus a signed transpose in semitones at byte 12, stored as the instrument's note offset) and the 128 names that follow.
+    - **Ignored:** the per-instrument percussion-voice byte (byte 11) and the reserved bytes. Records whose 11 register bytes are all zero load as empty slots.
+    - **Result:** melodic programs 0–127. **IBK has no percussion**, so the drum channel is silent; see [Mixing banks](#mixing-banks) for adding drums.
+  </Accordion>
+  <Accordion title="OP2 (DMX GENMIDI)" icon="crosshair">
+    - **Read:** for each of the 175 instruments, the flags (bit 0 **fixed pitch**, bit 2 **double voice**), the fine-tune byte (stored as the second voice's detune: `(fine − 128) / 64` semitones), the fixed note, both voices (operator registers, feedback/connection and a signed 16-bit note offset each) and the name. The key-scale field is accepted both in register position and as a plain 0–3 value.
+    - **Mapping:** instruments 0–127 are melodic programs; 128–174 are percussion keys **35–81**. Double-voice instruments become `DoubleVoice` patches that layer both voices; single-voice instruments become `TwoOp`.
+    - **Ignored:** other flag bits. Instruments whose first voice is all zeros load as empty slots.
+  </Accordion>
+  <Accordion title="WOPL" icon="layers">
+    - **Read:** versions 1, 2 and 3. The bank-wide **deep tremolo** and **deep vibrato** flags; the first bank's name (version 2 and later). For each instrument: the name, both note offsets, the velocity offset, the second-voice detune (in 1/64 semitone), the percussion key, the flags (**4-op**, **pseudo 4-op**, **blank**), both `0xC0` bytes and all four operators.
+    - **Mapping:** 4-op instruments become `FourOp` patches (true four-operator voices on OPL3, folded to two-op voices on OPL2); pseudo 4-op instruments become `DoubleVoice`. On percussion instruments a non-zero percussion key becomes the fixed note; zero means "play at the MIDI key".
+    - **Ignored:** additional melodic and percussion banks (GS/XG variation banks; only the **first** of each is loaded), the volume model, and the version 3 key-on/key-off delays.
+  </Accordion>
+</AccordionGroup>
+
+## Importing a bank
+
+<Steps>
+  <Step title="Drop the file into your project">
+    Copy a `.op2`, `.wopl`, `.ibk` or `.sbi` file anywhere under `Assets/`. Sonority's `OPLBankImporter` (a ScriptedImporter for those four extensions) turns it into an **OPL Bank** asset named after the file.
+  </Step>
+  <Step title="Inspect it">
+    Select the asset. The header shows the bank name, the **Source** (for example `Op2 file (read-only)`), how many melodic and percussion instruments it holds, and its LFO depth.
+  </Step>
+  <Step title="Assign it to a synth">
+    Drag the bank onto the **Bank** field of an [OPL synthesizer asset](/synthesizers/opl/guide#inspector-settings). Every `MidiPlayer` or `SynthesizerSource` that uses that synth asset now plays the bank (players pick it up the next time they create their synth).
+  </Step>
+</Steps>
+
+<Warning>
+  If a file can't be read, the importer logs `Could not read OPL bank '<path>': <reason>` and still creates an asset, but with an **empty** bank, so every note is silent. Check the Console when an imported bank plays nothing.
+</Warning>
+
+### The bank Inspector
+
+<Columns cols={2}>
+  <Card title="Browse" icon="list">
+    Two tabs, **Melodic (128)** and **Percussion (keys 35–81+)**, list every non-empty slot with its number (and note name for drums), name and a kind label: `2-op FM`, `2-op additive`, `double voice` or `4-op mode 0–3`. A **Search** box filters by name.
+  </Card>
+  <Card title="Audition" icon="play">
+    The **▶** button on each row renders the instrument offline and plays it in Edit Mode: an arpeggio and chord at the chosen **Note** (24–96) for melodic patches, two hits at the drum's own key for percussion. Pick the chip (**OPL2/OPL3**) and **Authentic/Clean** rendering for the preview; **Stop** cuts it.
+  </Card>
+  <Card title="Inspect" icon="search">
+    Expand a row for a summary (feedback, connection, the second voice's detune, fixed note, note offset) and an operator table: AR, DR, SL, RR, MUL, TL, KSL, waveform and the EG/VIB/AM/KSR flags. Below it, every field of the instrument.
+  </Card>
+  <Card title="Export" icon="download">
+    **Export** writes the bank as `.op2`, `.wopl` or `.ibk`, for use in other OPL tools or as a backup of an edited bank.
+  </Card>
+</Columns>
+
+Imported banks are **read-only**: the fields are shown but disabled, because reimporting would overwrite your edits.
+
+## Editing banks
+
+To edit instruments, create an editable bank: **Assets > Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**. You get a copy of the whole built-in bank stored in the asset itself; expand any instrument in the Inspector and change its operators, feedback, connection, kind, offsets or fixed note. Changes apply to synthesizers created afterwards.
+
+To start from an imported bank instead, copy its data into a new asset with a small editor script:
+
+```csharp Editor/MakeEditableOplBank.cs
+using StefanWebb.Sound;
+using UnityEditor;
+using UnityEngine;
+
+public static class MakeEditableOplBank
+{
+    [MenuItem("Assets/Make Editable Copy of OPL Bank", true)]
+    private static bool Validate() => Selection.activeObject is OPLBankAsset;
+
+    [MenuItem("Assets/Make Editable Copy of OPL Bank")]
+    private static void Run()
+    {
+        var source = (OPLBankAsset)Selection.activeObject;
+        var copy = ScriptableObject.CreateInstance<OPLBankAsset>();
+        copy.SetBank(source.Bank.Clone(), source.SourceFormat);
+
+        var path = AssetDatabase.GenerateUniqueAssetPath(
+            System.IO.Path.ChangeExtension(AssetDatabase.GetAssetPath(source), null) + " (editable).asset");
+        AssetDatabase.CreateAsset(copy, path);
+        Selection.activeObject = copy;
+    }
+}
+```
+
+Instruments can also be written in code. `OPLOperatorParams.Make` takes the register fields by name, and `OPLInstrument` has factories for each voice structure:
+
+```csharp Writing patches in code
+using StefanWebb.Sound.Synths.OPL;
+
+public static class CustomPatch
+{
+    public static OPLBank Make()
+    {
+        OPLInstrument bell = OPLInstrument.TwoOp("Glass Bell",
+            modulator: OPLOperatorParams.Make(attack: 15, decay: 4, sustainLevel: 15, release: 5, multiplier: 7, totalLevel: 24),
+            carrier:   OPLOperatorParams.Make(attack: 15, decay: 2, sustainLevel: 15, release: 5, multiplier: 2, totalLevel: 0, keyScaleRate: true),
+            feedback: 2, connection: 0);
+
+        OPLInstrument thump = OPLInstrument.TwoOp("Thump",
+            OPLOperatorParams.Make(15, 8, 15, 8, 0, 12),
+            OPLOperatorParams.Make(15, 5, 15, 5, 1, 0),
+            feedback: 5, connection: 0).WithFixedNote(36);
+
+        OPLBank bank = OPLBuiltInBank.Create();  // a fresh, editable copy of the built-in bank
+        bank.Melodic[14] = bell;                 // Tubular Bells
+        bank.Percussion[36] = thump;             // Bass Drum 1
+        return bank;
+    }
+}
+```
+
+`OPLInstrument.FourOp(...)` builds an OPL3 four-operator patch (connection mode 0–3), and `OPLInstrument.DoubleVoice(...)` layers two two-operator voices with an optional detune.
+
+## Mixing banks
+
+A bank is just two arrays of instruments, so combining banks is a matter of copying slots. A common case: an IBK or SBI file has great melodic sounds but no drums. Load it, then fill the percussion slots from the built-in bank (or the other way round):
+
+```csharp Loading and combining banks
+using System.IO;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.OPL;
+using UnityEngine;
+
+public static class BankLoading
+{
+    public static OPLSynthesizer FromFile(string path)
+    {
+        byte[] data = File.ReadAllBytes(path);
+        OPLBankFormat format = OPLBankFile.Detect(data, path);   // Op2, Wopl, Ibk, Sbi or Unknown
+        OPLBank bank = OPLBankFile.Load(data, path);             // throws InvalidDataException if unreadable
+
+        bank.Count(out int melodic, out int percussion);
+        Debug.Log($"{bank.Name}: {format}, {melodic} melodic, {percussion} percussion");
+
+        if (percussion == 0)                                      // IBK/SBI: borrow the built-in drums
+        {
+            OPLBank builtIn = OPLBuiltInBank.Instance;
+            for (int key = 0; key < 128; key++) bank.Percussion[key] = builtIn.Percussion[key].Clone();
+        }
+
+        return new OPLSynthesizer(new OPLSynthesizerSettings(), bank);
+    }
+
+    // Start from the built-in bank and replace one program with an SBI instrument.
+    public static OPLBank Mixed(string sbiPath)
+    {
+        OPLBank bank = OPLBuiltInBank.Create();
+        bank.Melodic[(int)GeneralMidiProgram.LeadSquare] = OPLBankFile.ReadSbi(File.ReadAllBytes(sbiPath));
+        bank.Name = "Built-in + my lead";
+        return bank;
+    }
+}
+```
+
+<Callout icon="lightbulb">
+  You don't always need to merge banks. [Channel routing](/midi/channel-routing) can send the drum channel to a second OPL synth (with another bank) or to a different synth entirely, while the melodic channels stay on the first.
+</Callout>
+
+`OPLBuiltInBank.Instance` is shared and should be treated as read-only; `OPLBuiltInBank.Create()` and `OPLBank.Clone()` give you copies you can change freely. Synths created from an `OPLBankAsset` always receive a deep copy, so editing an asset never disturbs a running synth.
+
+## Exporting
+
+`OPLBankFile.Save(bank, format)` (and the Inspector's **Export** buttons) write any bank in any format, with the limits of the target format:
+
+| Target | What is kept | What is approximated or lost |
+| --- | --- | --- |
+| `.wopl` (version 3) | Everything the synth uses: all three voice kinds, offsets, velocity offset, detune, fixed notes, LFO depth flags. | Nothing relevant. The best format for round trips. |
+| `.op2` | Melodic 0–127, percussion keys 35–81, double voices, fixed notes, detune. | Four-op patches are stored as double voices of their two operator pairs. Percussion outside 35–81 is dropped. |
+| `.ibk` | Melodic programs, first operator pair, note offset. | Percussion, second voices, four-op structure. |
+| `.sbi` (code only) | Melodic program 0, first operator pair. | Everything else. |
+
+```csharp
+File.WriteAllBytes("MyBank.wopl", OPLBankFile.Save(bank, OPLBankFormat.Wopl));
+```
+
+## Banks that ship with Sonority
+
+The package contains the built-in bank in two file formats, in `Packages/com.stefanwebb.sound/SoundBanks/OPL`:
+
+| File | Notes |
+| --- | --- |
+| `SonorityFM-AdLib-GM.wopl` | The built-in **Sonority FM-AdLib GM** bank, bit-exact. Open it in an OPL3 bank editor, or use it as a starting point. |
+| `SonorityFM-AdLib-GM.op2` | The same bank as a DMX GENMIDI file. Its three four-op patches (Electric Piano 1, Pad 1 and Pad 7) are stored as double voices, as the format requires. |
+
+Both import as read-only OPL Bank assets. The package's unit tests check that they always match the built-in bank. Assigning either to a synth sounds the same as leaving **Bank** empty (apart from the four-op approximation in the `.op2`).
