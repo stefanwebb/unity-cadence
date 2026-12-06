@@ -2,7 +2,7 @@
   "name": "com.stefanwebb.sound",
   "version": "0.1.0",
   "displayName": "Sonority Sound System",
-  "description": "A complete game sound subsystem: pooled sound effects triggered by events, a General MIDI player with SoundFont 2 wavetable synthesis, DX7-style FM, MT-32-style LA and OPL/chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers. Integrates with Zero-Alloc Events (com.stefanwebb.events) when installed.",
+  "description": "A complete game sound subsystem: pooled sound effects triggered by events, a General MIDI player with SoundFont 2 wavetable synthesis, DX7-style FM, LA-like and OPL/chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers. Integrates with Zero-Alloc Events (com.stefanwebb.events) when installed.",
   "unity": "6000.0",
   "license": "MIT",
   "author": {

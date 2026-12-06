@@ -16,7 +16,7 @@ This repo is the Unity project that hosts it, plus demos (`Assets/Sonority Demos
 | `Tools/dotnet/UnityCheck.*` | — | Fast compile checks of Runtime/Editor against Unity's DLLs (netstandard2.1, C# 9). |
 
 Namespaces: `StefanWebb.Sound` (Unity-facing types), `StefanWebb.Sound.Midi`, `StefanWebb.Sound.Synthesis`,
-`StefanWebb.Sound.Dsp`, `StefanWebb.Sound.Synths.SoundFont|DX7|MT32|OPL|Chip`, `StefanWebb.Sound.Music`,
+`StefanWebb.Sound.Dsp`, `StefanWebb.Sound.Synths.SoundFont|DX7|LA|OPL|Chip`, `StefanWebb.Sound.Music`,
 `StefanWebb.Sound.Sfxr`, `StefanWebb.Sound.Events` (event-bus integration), `StefanWebb.Sound.Editor`.
 
 ## Contracts (read these first)
@@ -56,7 +56,7 @@ Namespaces: `StefanWebb.Sound` (Unity-facing types), `StefanWebb.Sound.Midi`, `S
 - Do not copy code from GPL/LGPL projects (Dexed, Munt, FluidSynth, Nuked-OPL, etc.). Implement from
   public specifications and your own knowledge of how the hardware works.
 - Trademark names (Yamaha DX7, Roland MT-32, AdLib/OPL, General MIDI, iMUSE, Zelda) may be used only
-  descriptively ("DX7-compatible", "MT-32-style", "in the style of iMUSE"). No logos or game assets.
+  descriptively ("DX7-compatible", "MT-32-compatible SysEx", "in the style of iMUSE"). No logos or game assets.
 
 ## Verify before every commit
 
