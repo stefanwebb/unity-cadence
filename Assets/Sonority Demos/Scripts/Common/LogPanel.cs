@@ -28,7 +28,7 @@ namespace Sonority.Demos
         public void Add(string name, string data, Color color)
         {
             var row = DemoUI.Box("ev-line");
-            row.Add(DemoUI.Text(Time.time.ToString("0.00") + "s", "ev-time"));
+            row.Add(DemoUI.Text(Time.timeSinceLevelLoad.ToString("0.00") + "s", "ev-time")); // scene time, not session time
             var n = DemoUI.Text(name, "ev-name");
             n.style.color = color;
             row.Add(n);

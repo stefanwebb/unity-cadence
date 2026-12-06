@@ -282,7 +282,10 @@ namespace StefanWebb.Sound.Tests.MT32
 
             Note(s, 1, 60);
             Assert.True(s.GetPartActivity(0) > 0.9f);
-            TestUtil.Render(s, 1.5);
+            TestUtil.Render(s, 0.5);
+            Assert.True(s.GetPartActivity(0) > 0.9f); // stays lit while the key is held
+            Off(s, 1, 60);
+            TestUtil.Render(s, 1.0);
             Assert.True(s.GetPartActivity(0) < 0.05f);
         }
 

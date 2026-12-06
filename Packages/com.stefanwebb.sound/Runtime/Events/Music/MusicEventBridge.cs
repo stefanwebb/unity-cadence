@@ -28,7 +28,7 @@ namespace StefanWebb.Sound.Events
     [DisallowMultipleComponent]
     public sealed class MusicEventBridge : MonoBehaviour
     {
-        [Tooltip("Handle music requests raised on the event bus.")]
+        [Tooltip("Handle music requests raised on the event bus (can be toggled at runtime).")]
         [SerializeField] private bool handleRequests = true;
 
         [Tooltip("Raise MusicStateChanged, MusicCueChanged, MusicMarker and MusicStingerPlayed.")]
@@ -44,25 +44,46 @@ namespace StefanWebb.Sound.Events
         /// <summary>The bridged director.</summary>
         public MusicDirector Director => _director != null ? _director : (_director = GetComponent<MusicDirector>());
 
+        /// <summary>Whether music requests raised on the bus are handled. Takes effect immediately, also at runtime.</summary>
+        public bool HandleRequests
+        {
+            get => handleRequests;
+            set => handleRequests = value;
+        }
+
+        /// <summary>
+        /// Whether <see cref="MusicStateChanged"/>, <see cref="MusicCueChanged"/>, <see cref="MusicMarker"/> and
+        /// <see cref="MusicStingerPlayed"/> are raised. Takes effect immediately, also at runtime.
+        /// </summary>
+        public bool RaiseNotifications
+        {
+            get => raiseNotifications;
+            set => raiseNotifications = value;
+        }
+
+        /// <summary>
+        /// Whether <see cref="MusicBeat"/> and <see cref="MusicBar"/> are raised. Takes effect immediately, also at
+        /// runtime (turning it on adds a <see cref="MusicClock"/> if there is none).
+        /// </summary>
+        public bool RaiseBeats
+        {
+            get => raiseBeats;
+            set
+            {
+                raiseBeats = value;
+                if (value && isActiveAndEnabled) EnsureClock();
+            }
+        }
+
         private void OnEnable()
         {
             _director = GetComponent<MusicDirector>();
-            if (raiseNotifications)
-            {
-                _director.StateChanged += OnState;
-                _director.CueChanged += OnCue;
-                _director.MusicMarker += OnMarker;
-                _director.StingerPlayed += OnStinger;
-            }
-            if (raiseBeats)
-            {
-                _clock = GetComponent<MusicClock>();
-                if (_clock == null) _clock = gameObject.AddComponent<MusicClock>();
-                _clock.Source = _director;
-                _clock.BeatReached += OnBeat;
-                _clock.BarReached += OnBar;
-            }
-            if (!handleRequests) return;
+            // Always subscribed; each handler checks its toggle, so changing them at runtime works.
+            _director.StateChanged += OnState;
+            _director.CueChanged += OnCue;
+            _director.MusicMarker += OnMarker;
+            _director.StingerPlayed += OnStinger;
+            if (raiseBeats) EnsureClock();
             _subs.Add(EventBus.SubscribeTo<SetMusicStateRequest>(OnSetState));
             _subs.Add(EventBus.SubscribeTo<SetMusicParameterRequest>(OnSetParameter));
             _subs.Add(EventBus.SubscribeTo<SetMusicHookRequest>(OnSetHook));
@@ -70,6 +91,16 @@ namespace StefanWebb.Sound.Events
             _subs.Add(EventBus.SubscribeTo<PlayStingerRequest>(OnPlayStinger));
             _subs.Add(EventBus.SubscribeTo<TriggerMusicCommandRequest>(OnTrigger));
             _subs.Add(EventBus.SubscribeTo<PlayMusicRequest>(OnPlayMusic));
+        }
+
+        private void EnsureClock()
+        {
+            if (_clock != null) return;
+            _clock = GetComponent<MusicClock>();
+            if (_clock == null) _clock = gameObject.AddComponent<MusicClock>();
+            _clock.Source = Director;
+            _clock.BeatReached += OnBeat;
+            _clock.BarReached += OnBar;
         }
 
         private void OnDisable()
@@ -85,6 +116,7 @@ namespace StefanWebb.Sound.Events
             {
                 _clock.BeatReached -= OnBeat;
                 _clock.BarReached -= OnBar;
+                _clock = null;
             }
             foreach (var s in _subs) s.Dispose();
             _subs.Clear();
@@ -94,6 +126,7 @@ namespace StefanWebb.Sound.Events
 
         private void OnSetState(ref SetMusicStateRequest e)
         {
+            if (!handleRequests) return;
             if (string.IsNullOrEmpty(e.State)) return;
             switch (e.Mode)
             {
@@ -105,32 +138,38 @@ namespace StefanWebb.Sound.Events
 
         private void OnSetParameter(ref SetMusicParameterRequest e)
         {
+            if (!handleRequests) return;
             if (!string.IsNullOrEmpty(e.Parameter)) _director.SetParameter(e.Parameter, e.Value);
         }
 
         private void OnSetHook(ref SetMusicHookRequest e)
         {
+            if (!handleRequests) return;
             if (!string.IsNullOrEmpty(e.Hook)) _director.SetHook(e.Hook, e.Value);
         }
 
         private void OnPlayCue(ref PlayCueRequest e)
         {
+            if (!handleRequests) return;
             if (!string.IsNullOrEmpty(e.Cue)) _director.RequestCue(e.Cue);
         }
 
         private void OnPlayStinger(ref PlayStingerRequest e)
         {
+            if (!handleRequests) return;
             if (e.Stinger != null) _director.PlayStinger(e.Stinger);
             else if (!string.IsNullOrEmpty(e.StingerName)) _director.PlayStinger(e.StingerName);
         }
 
         private void OnTrigger(ref TriggerMusicCommandRequest e)
         {
+            if (!handleRequests) return;
             if (!string.IsNullOrEmpty(e.CommandId)) _director.Trigger(e.CommandId);
         }
 
         private void OnPlayMusic(ref PlayMusicRequest e)
         {
+            if (!handleRequests) return;
             if (e.Stop)
             {
                 _director.Stop(e.FadeSeconds);
@@ -142,16 +181,34 @@ namespace StefanWebb.Sound.Events
 
         // ---- Notifications ----------------------------------------------------------------------
 
-        private void OnState(string prev, string now) => EventBus.Raise(new MusicStateChanged { Previous = prev, Current = now });
+        private void OnState(string prev, string now)
+        {
+            if (raiseNotifications) EventBus.Raise(new MusicStateChanged { Previous = prev, Current = now });
+        }
 
-        private void OnCue(string prev, string now) => EventBus.Raise(new MusicCueChanged { Previous = prev, Current = now });
+        private void OnCue(string prev, string now)
+        {
+            if (raiseNotifications) EventBus.Raise(new MusicCueChanged { Previous = prev, Current = now });
+        }
 
-        private void OnMarker(string name) => EventBus.Raise(new MusicMarker { Name = name });
+        private void OnMarker(string name)
+        {
+            if (raiseNotifications) EventBus.Raise(new MusicMarker { Name = name });
+        }
 
-        private void OnStinger(MusicStinger s, double t) => EventBus.Raise(new MusicStingerPlayed { Stinger = s, DspTime = t });
+        private void OnStinger(MusicStinger s, double t)
+        {
+            if (raiseNotifications) EventBus.Raise(new MusicStingerPlayed { Stinger = s, DspTime = t });
+        }
 
-        private void OnBeat(MusicPosition p) => EventBus.Raise(new MusicBeat { Bar = p.Bar, Beat = p.Beat, Bpm = (float)p.Bpm, Position = p });
+        private void OnBeat(MusicPosition p)
+        {
+            if (raiseBeats) EventBus.Raise(new MusicBeat { Bar = p.Bar, Beat = p.Beat, Bpm = (float)p.Bpm, Position = p });
+        }
 
-        private void OnBar(MusicPosition p) => EventBus.Raise(new MusicBar { Bar = p.Bar, Position = p });
+        private void OnBar(MusicPosition p)
+        {
+            if (raiseBeats) EventBus.Raise(new MusicBar { Bar = p.Bar, Position = p });
+        }
     }
 }

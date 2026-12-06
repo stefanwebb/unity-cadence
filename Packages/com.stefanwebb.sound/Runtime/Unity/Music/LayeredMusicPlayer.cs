@@ -74,13 +74,13 @@ namespace StefanWebb.Sound
         private InteractiveMusicEngine _music;
         private MusicStateMachine _sm;
         private MidiClockTracker _clock;
-        private SoundBusRouting _routing;
         private int[][] _channels = Array.Empty<int[]>();
         private readonly float[] _applied = new float[16];
         private double _appliedTempo = -1;
         private int _appliedTranspose = int.MinValue;
         private float _baseTempo = 1f;
         private string _currentSong;
+        private Action _stopMusic;
         private readonly List<MusicState> _overlays = new List<MusicState>();
         private readonly List<string> _paramNames = new List<string>();
 
@@ -151,15 +151,30 @@ namespace StefanWebb.Sound
                 return;
             }
             _sm.TryConsumeSongChange(out _, out _);
+            MidiPlayer.CancelFadeOut(); // playing again during a fading Stop cancels the fade
             _music.Attach(MidiPlayer.Engine);
             _music.Play(song);
             ApplyMix(true);
         }
 
-        /// <summary>Stops the music.</summary>
-        public void Stop() => _music?.Stop();
+        /// <summary>Stops the music immediately (release tails continue).</summary>
+        public void Stop()
+        {
+            var player = MidiPlayer;
+            if (player != null) player.CancelFadeOut();
+            _music?.Stop();
+        }
 
-        void IMusicPlayer.Stop(float fadeSeconds) => Stop();
+        /// <summary>
+        /// Fades the output out over <paramref name="fadeSeconds"/> (unscaled time), then stops. 0 = <see cref="Stop()"/>.
+        /// Playing again during the fade cancels it.
+        /// </summary>
+        public void Stop(float fadeSeconds)
+        {
+            var player = MidiPlayer;
+            if (player == null || _music == null) { Stop(); return; }
+            player.FadeOutAndStop(fadeSeconds, _stopMusic ?? (_stopMusic = () => _music?.Stop()));
+        }
 
         /// <summary>Sets the base state.</summary>
         public bool SetState(string state)
@@ -236,12 +251,12 @@ namespace StefanWebb.Sound
         // ---- IMusicPlayer ---------------------------------------------------------------------
 
         /// <inheritdoc/>
+        /// <remarks>Sets <see cref="StefanWebb.Sound.MidiPlayer.Bus"/>; no <see cref="SoundBusRouting"/> is added, so the bus
+        /// volume applies once. Don't also put a SoundBusRouting on this GameObject.</remarks>
         public void SetOutputBus(SoundBus bus)
         {
-            if (_routing == null) _routing = GetComponent<SoundBusRouting>();
-            if (_routing == null && bus == null) return;
-            if (_routing == null) _routing = gameObject.AddComponent<SoundBusRouting>();
-            _routing.Bus = bus;
+            var player = MidiPlayer;
+            if (player != null) player.Bus = bus;
         }
 
         /// <inheritdoc/>

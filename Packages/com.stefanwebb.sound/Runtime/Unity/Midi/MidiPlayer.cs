@@ -115,6 +115,10 @@ namespace StefanWebb.Sound
         private AudioClip _carrier;
         private MidiSequence _sequence;       // what the engine has loaded (or should load)
         private bool _pendingPlay;
+        private float _fadeGain = 1f, _fadeRate;
+        private bool _fadingOut, _awaitingStop;
+        private long _stopFrames;
+        private Action _fadeStop;
         private readonly float[] _channelGain = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
         private int _muteMask, _soloMask;
         private readonly List<ISynthesizer> _synths = new List<ISynthesizer>();
@@ -366,6 +370,7 @@ namespace StefanWebb.Sound
         /// <summary>Plays (or resumes) the current song.</summary>
         public void Play()
         {
+            CancelFadeOut();
             if (_sequence == null && song != null) _sequence = song.Sequence;
             if (_sequence == null)
             {
@@ -403,8 +408,71 @@ namespace StefanWebb.Sound
         /// <summary>Stops and rewinds. With <paramref name="immediate"/>, release tails are cut.</summary>
         public void Stop(bool immediate = false)
         {
+            CancelFadeOut();
             _pendingPlay = false;
             Engine?.Stop(immediate);
+        }
+
+        /// <summary>
+        /// Fades the output to silence over <paramref name="seconds"/> (unscaled time), then stops, cuts any remaining
+        /// sound and restores the output gain. <paramref name="stop"/> replaces the plain <see cref="Stop(bool)"/> at
+        /// the end (music players use it to stop their own engine). With <paramref name="seconds"/> &lt;= 0, or if
+        /// nothing is playing, it stops at once. <see cref="Play()"/>, <see cref="Stop(bool)"/> or
+        /// <see cref="CancelFadeOut"/> during the fade cancel it and restore the gain.
+        /// </summary>
+        public void FadeOutAndStop(float seconds, Action stop = null)
+        {
+            if (seconds <= 0f || Engine == null || !IsPlaying)
+            {
+                if (stop != null) { CancelFadeOut(); stop(); }
+                else Stop();
+                return;
+            }
+            _fadeStop = stop;
+            _fadingOut = true;
+            _awaitingStop = false;
+            _fadeRate = Mathf.Max(_fadeGain, 0.001f) / seconds;
+        }
+
+        /// <summary>True while <see cref="FadeOutAndStop"/> is fading or waiting for the stop to take effect.</summary>
+        public bool IsFadingOut => _fadingOut || _awaitingStop;
+
+        /// <summary>Cancels a <see cref="FadeOutAndStop"/> in progress and restores the output gain.</summary>
+        public void CancelFadeOut()
+        {
+            if (!_fadingOut && !_awaitingStop && _fadeGain >= 1f) return;
+            _fadingOut = _awaitingStop = false;
+            _fadeStop = null;
+            _fadeGain = 1f;
+            UpdateOutputGain();
+        }
+
+        private void UpdateFade()
+        {
+            var engine = Engine;
+            if (_fadingOut)
+            {
+                _fadeGain = Mathf.Max(0f, _fadeGain - _fadeRate * Time.unscaledDeltaTime);
+                if (_fadeGain > 0f && engine != null && engine.State == SequencerState.Playing) return;
+                _fadingOut = false;
+                var stop = _fadeStop;
+                _fadeStop = null;
+                _fadeGain = 0f;
+                _pendingPlay = false;
+                if (stop != null)
+                {
+                    try { stop(); }
+                    catch (Exception ex) { Debug.LogException(ex, this); }
+                }
+                else engine?.Stop(true);
+                if (engine == null) { CancelFadeOut(); return; }
+                engine.Panic(); // queued after the stop: nothing sounds when the gain comes back
+                _stopFrames = engine.RenderedFrames;
+                _awaitingStop = true;
+                return;
+            }
+            // Keep the gain at 0 until the audio thread has executed the stop, then restore it.
+            if (_awaitingStop && (engine == null || engine.RenderedFrames != _stopFrames)) CancelFadeOut();
         }
 
         /// <summary>Pauses (notes are released).</summary>
@@ -559,6 +627,9 @@ namespace StefanWebb.Sound
         private void OnDisable()
         {
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+            _fadingOut = _awaitingStop = false; // a fade in progress ends with the engine
+            _fadeStop = null;
+            _fadeGain = 1f;
             Teardown();
         }
 
@@ -583,6 +654,7 @@ namespace StefanWebb.Sound
 
         private void Update()
         {
+            if (_fadingOut || _awaitingStop) UpdateFade();
             UpdateOutputGain();
             var engine = Engine;
             if (engine == null) return;
@@ -693,7 +765,7 @@ namespace StefanWebb.Sound
         private void UpdateOutputGain()
         {
             if (_source == null) _source = GetComponent<AudioSource>();
-            _gain = SynthAudioOutput.ComputeHostGain(_output, volume, bus, _source, spatialize);
+            _gain = SynthAudioOutput.ComputeHostGain(_output, volume * _fadeGain, bus, _source, spatialize);
         }
 
         private void SetSequence(MidiSequence sequence)

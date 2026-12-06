@@ -59,7 +59,7 @@ namespace StefanWebb.Sound
         private InteractiveMusicEngine _music;
         private MidiClockTracker _clock;
         private InteractiveSong _builtFor;
-        private SoundBusRouting _routing;
+        private Action _stopMusic;
         private readonly List<string> _warnings = new List<string>();
         private readonly List<MusicCommand> _commandScratch = new List<MusicCommand>();
         private readonly List<string> _hookNames = new List<string>();
@@ -174,14 +174,29 @@ namespace StefanWebb.Sound
                 Debug.LogWarning($"[Sonority] {name}: no cue '{cue}'.", this);
                 return;
             }
+            MidiPlayer.CancelFadeOut(); // playing again during a fading Stop cancels the fade
             Attach(MidiPlayer.Engine);
             _music.Play(cue, entryMarker);
         }
 
-        /// <summary>Stops the music.</summary>
-        public void Stop() => _music?.Stop();
+        /// <summary>Stops the music immediately (release tails continue).</summary>
+        public void Stop()
+        {
+            var player = MidiPlayer;
+            if (player != null) player.CancelFadeOut();
+            _music?.Stop();
+        }
 
-        void IMusicPlayer.Stop(float fadeSeconds) => Stop();
+        /// <summary>
+        /// Fades the output out over <paramref name="fadeSeconds"/> (unscaled time), then stops. 0 = <see cref="Stop()"/>.
+        /// Playing again during the fade cancels it.
+        /// </summary>
+        public void Stop(float fadeSeconds)
+        {
+            var player = MidiPlayer;
+            if (player == null || _music == null) { Stop(); return; }
+            player.FadeOutAndStop(fadeSeconds, _stopMusic ?? (_stopMusic = () => _music?.Stop()));
+        }
 
         /// <summary>Requests a cue through the transitions table. Returns false if unknown.</summary>
         public bool RequestCue(string cue)
@@ -279,12 +294,12 @@ namespace StefanWebb.Sound
         public float GetParameter(string parameter) => GetHook(parameter);
 
         /// <inheritdoc/>
+        /// <remarks>Sets <see cref="StefanWebb.Sound.MidiPlayer.Bus"/>; no <see cref="SoundBusRouting"/> is added, so the bus
+        /// volume applies once. Don't also put a SoundBusRouting on this GameObject.</remarks>
         public void SetOutputBus(SoundBus bus)
         {
-            if (_routing == null) _routing = GetComponent<SoundBusRouting>();
-            if (_routing == null && bus == null) return;
-            if (_routing == null) _routing = gameObject.AddComponent<SoundBusRouting>();
-            _routing.Bus = bus;
+            var player = MidiPlayer;
+            if (player != null) player.Bus = bus;
         }
 
         /// <inheritdoc/>
