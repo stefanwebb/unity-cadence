@@ -59,6 +59,8 @@ namespace StefanWebb.Sound.Synths.OPL
         private const int ControlBlock = 64;
         private const int MaxPool = 128;
         private const int UnlimitedUnits = 256;
+        private const int GhostCount = 8;
+        private const int FadeBlocks = 3;
 
         private sealed class Voice
         {
@@ -73,7 +75,7 @@ namespace StefanWebb.Sound.Synths.OPL
             public bool FollowsPitch;
             public float CurrentPitch = float.NaN;
             public float Gain, TargetGain, PanL, PanR;
-            public bool Killing;
+            public int FadeLeft;
 
             public Voice() { Core = new OPLChannelCore(Ops, 0, 1, 2, 3); }
         }
@@ -81,6 +83,7 @@ namespace StefanWebb.Sound.Synths.OPL
         private readonly OPLSynthesizerSettings _settings;
         private OPLBank _bank;
         private Voice[] _voices;
+        private Voice[] _ghosts;
         private int _budgetUnits;
         private int _maxFourOp;
         private long _serial;
@@ -157,6 +160,8 @@ namespace StefanWebb.Sound.Synths.OPL
             var pool = Math.Min(MaxPool, _budgetUnits);
             _voices = new Voice[pool];
             for (var i = 0; i < pool; i++) _voices[i] = new Voice();
+            _ghosts = new Voice[GhostCount];
+            for (var i = 0; i < GhostCount; i++) _ghosts[i] = new Voice();
 
             var authentic = _settings.RenderMode == OPLRenderMode.Authentic;
             var engineRate = authentic ? OPLTables.ChipRate : sampleRate;
@@ -179,6 +184,7 @@ namespace StefanWebb.Sound.Synths.OPL
         {
             if (_voices == null) return;
             foreach (var v in _voices) KillVoice(v);
+            foreach (var v in _ghosts) KillVoice(v);
             _tb.Reset();
             _resPos = 0;
             _s0L = _s0R = _s1L = _s1R = 0f;
@@ -191,7 +197,7 @@ namespace StefanWebb.Sound.Synths.OPL
         {
             v.Active = false;
             v.Gate = false;
-            v.Killing = false;
+            v.FadeLeft = 0;
             for (var k = 0; k < 4; k++) v.Ops[k].Kill();
             v.Core.ResetFeedback();
         }
@@ -366,9 +372,28 @@ namespace StefanWebb.Sound.Synths.OPL
                 }
                 if (victim == null) return false;
                 var group = victim.Group;
-                foreach (var v in _voices) if (v.Active && v.Group == group) KillVoice(v);
+                for (var i = 0; i < _voices.Length; i++) if (_voices[i].Active && _voices[i].Group == group) StealVoice(i);
             }
             return false;
+        }
+
+        // Frees pool slot i at once; the stolen voice keeps sounding for a few milliseconds as a fading
+        // "ghost" (outside the channel budget) so stealing does not click.
+        private void StealVoice(int i)
+        {
+            var victim = _voices[i];
+            for (var g = 0; g < _ghosts.Length; g++)
+            {
+                if (_ghosts[g].Active) continue;
+                var fresh = _ghosts[g];
+                _ghosts[g] = victim;
+                victim.FadeLeft = FadeBlocks;
+                victim.Gate = false;
+                _voices[i] = fresh;
+                KillVoice(fresh);
+                return;
+            }
+            KillVoice(victim);
         }
 
         /// <inheritdoc/>
@@ -386,6 +411,7 @@ namespace StefanWebb.Sound.Synths.OPL
         protected override void OnAllSoundOff(int channel)
         {
             foreach (var v in _voices) if (v.Active && v.Channel == channel) KillVoice(v);
+            foreach (var v in _ghosts) if (v.Active && v.Channel == channel) KillVoice(v);
         }
 
         /// <inheritdoc/>
@@ -477,6 +503,13 @@ namespace StefanWebb.Sound.Synths.OPL
                         if (!v.Active) continue;
                         RenderVoice(v, engineCount);
                         if (v.Core.CarriersSilent) KillVoice(v);
+                    }
+                    foreach (var v in _ghosts)
+                    {
+                        if (!v.Active) continue;
+                        v.TargetGain = v.Gain * (v.FadeLeft - 1) / v.FadeLeft;
+                        RenderVoice(v, engineCount);
+                        if (--v.FadeLeft <= 0 || v.Core.CarriersSilent) KillVoice(v);
                     }
                 }
 

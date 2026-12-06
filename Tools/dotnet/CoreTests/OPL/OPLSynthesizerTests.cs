@@ -99,6 +99,26 @@ namespace StefanWebb.Sound.Tests.OPL
             Assert.Equal(4, s.ActiveVoiceCount / 2);
         }
 
+        [Theory]
+        [InlineData(OPLRenderMode.Clean)]
+        [InlineData(OPLRenderMode.Authentic)]
+        public void Stealing_DoesNotClick(OPLRenderMode mode)
+        {
+            var s = Make(mode, OPLChipMode.OPL2);
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(0, 73)); // flute: steady, nearly sinusoidal
+            for (var i = 0; i < 9; i++) s.ProcessMidiMessage(MidiMessage.NoteOn(0, 36 + i, 110)); // low notes: small slopes
+            var (steady, _) = TestUtil.Render(s, 0.3);
+            float MaxJump(float[] x, int from) { var m = 0f; for (var i = from + 1; i < x.Length; i++) m = Math.Max(m, Math.Abs(x[i] - x[i - 1])); return m; }
+            var normal = MaxJump(steady, 4800);
+            s.ProcessMidiMessage(MidiMessage.NoteOn(0, 46, 110)); // forces a steal
+            var (after, _) = TestUtil.Render(s, 0.05);
+            var joined = new float[steady.Length + after.Length];
+            steady.CopyTo(joined, 0); after.CopyTo(joined, steady.Length);
+            var jump = MaxJump(joined, steady.Length - 2);
+            Assert.True(jump < normal * 1.5f, $"steal jump {jump} vs steady {normal}");
+            Assert.Equal(9, s.ActiveVoiceCount);
+        }
+
         [Fact]
         public void Velocity_ScalesLevel()
         {
