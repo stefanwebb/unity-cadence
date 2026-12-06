@@ -145,3 +145,6 @@ TestResults/
 .DS_Store
 node_modules/
 .unity-lock/
+
+# Claude Code worktrees and local settings
+.claude/
