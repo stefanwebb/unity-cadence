@@ -788,6 +788,9 @@ namespace StefanWebb.Sound.Midi
 
         private void SetPosition(long tick, double exactFrame)
         {
+            // Inside a listener callback the jump destination becomes the "current event" position, so
+            // further scheduling from the same callback (e.g. from OnTransition) is relative to it.
+            if (_inDispatch) _dispatchTick = tick;
             _index = _seq != null ? _seq.IndexOfTick(tick) : 0;
             _anchorTick = tick;
             _anchorFrame = exactFrame;
