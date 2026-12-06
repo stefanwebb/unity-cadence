@@ -1,0 +1,258 @@
+---
+title: "LA synth address map"
+sidebarTitle: "Address map"
+description: "Every address the MT-32-style LA synth implements: memory areas, patch, rhythm, timbre and system layouts, the 58 partial parameters, and what each write does."
+icon: "map"
+---
+
+export const MemoryMap = () => {
+  const rows = [
+    { addr: "03 00 00", name: "Patch temp", size: "9 × 16 bytes", color: "#6D3AE8" },
+    { addr: "03 01 10", name: "Rhythm setup", size: "85 × 4 bytes", color: "#8B5CF6" },
+    { addr: "04 00 00", name: "Timbre temp", size: "8 × 246 bytes", color: "#B44CF0" },
+    { addr: "05 00 00", name: "Patch memory", size: "128 × 8 bytes", color: "#E08CFF" },
+    { addr: "08 00 00", name: "Timbre memory", size: "64 × 256 bytes", color: "#FF8A3D" },
+    { addr: "10 00 00", name: "System", size: "23 bytes", color: "#FFB547" },
+    { addr: "20 00 00", name: "Display", size: "20 bytes", color: "#FFD27A" },
+    { addr: "7F 00 00", name: "Reset", size: "any write", color: "#9CA3AF" },
+  ];
+  return (
+    <div style={{ margin: "1.5rem 0", display: "grid", gap: "6px" }}>
+      {rows.map((r) => (
+        <div key={r.addr} style={{ display: "grid", gridTemplateColumns: "6.5rem 1fr 7rem", alignItems: "center", gap: "12px" }}>
+          <code style={{ fontSize: "0.85rem" }}>{r.addr}</code>
+          <div style={{ borderRadius: "6px", padding: "6px 12px", background: r.color, color: "#140F2E", fontWeight: 600 }}>{r.name}</div>
+          <span style={{ fontSize: "0.8rem", opacity: 0.75 }}>{r.size}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+This is the reference for the LA synth's parameter memory: the addresses it implements, the byte layout of each area, and what happens when you write to it. For how to send messages, see [SysEx and the LCD display](/synthesizers/la/sysex-and-display). The layout follows the MT-32's published MIDI implementation, so setup files written for that family of modules land in the right places.
+
+## Addresses
+
+A Roland address is three 7-bit bytes, written `aa bb cc`. Sonority's API packs them into one integer:
+
+```text
+packed = (aa << 14) | (bb << 7) | cc        e.g. 10 00 16  →  0x40016
+```
+
+Packed addresses are linear: the byte after `03 01 7F` is `03 02 00`, and adding 1 to the packed value gets there. All the offsets on this page are byte counts you can add to a packed address. When an offset is 128 or more, the 7-bit form is shown too (offset 130 is `01 02`).
+
+| Helper | Returns |
+|---|---|
+| `MT32Address.Pack(aa, bb, cc)` / `Unpack(address, out aa, out bb, out cc)` | Packs or splits an address |
+| `MT32Address.ToHex(address)` | `"aa bb cc"` |
+| `MT32Address.PatchTempAddress(part, offset)` | Patch temp of part 0–7, or 8 for rhythm |
+| `MT32Address.RhythmKeyAddress(key, offset)` | Rhythm setup of key 24–108 |
+| `MT32Address.TimbreTempAddress(part, offset)` | Timbre temp of part 0–7 |
+| `MT32Address.PatchMemoryAddress(patch, offset)` | Patch memory entry 0–127 |
+| `MT32Address.TimbreMemoryAddress(slot, offset)` | Timbre memory slot 0–63 |
+| `MT32Address.SystemAddress(offset)` | System area |
+| `MT32Address.Decode(address, out index, out offset)` | The `MT32Area` an address falls in, the entry index (part, key, patch or slot) and the byte offset within it |
+
+Offsets within entries are constants in `MT32PatchOffset`, `MT32SystemOffset`, `MT32TimbreOffset` and `MT32PartialOffset`.
+
+## Memory areas
+
+<MemoryMap />
+
+| Area | `MT32Area` | First address | Last address | Layout |
+|---|---|---|---|---|
+| Patch temp | `PatchTemp` | `03 00 00` | `03 01 0F` | 9 entries × 16 bytes: parts 1–8, then rhythm |
+| Rhythm setup temp | `RhythmSetupTemp` | `03 01 10` | `03 03 63` | 85 keys × 4 bytes: keys 24–108 |
+| Timbre temp | `TimbreTemp` | `04 00 00` | `04 0F 2F` | 8 parts × 246 bytes |
+| Patch memory | `PatchMemory` | `05 00 00` | `05 07 7F` | 128 patches × 8 bytes |
+| Timbre memory | `TimbreMemory` | `08 00 00` | `08 7F 75` | 64 slots × 246 bytes, on a 256-byte (`02 00`) stride |
+| System | `System` | `10 00 00` | `10 00 16` | 23 bytes |
+| Display | `Display` | `20 00 00` | `20 00 13` | 20 ASCII characters |
+| Reset | `Reset` | `7F 00 00` | `7F 7F 7F` | Writing anything resets all parameters |
+
+### Rules for writes
+
+- Each data byte is written to consecutive addresses, masked to 7 bits. One message can run across neighbouring areas: a write starting at the rhythm part's level (`03 01 08`) carries on into key 24's entry at `03 01 10`.
+- Bytes that land on unmapped addresses are skipped, including the last 10 bytes of each 256-byte timbre memory slot. When read, those padding bytes return 0.
+- Side effects are applied once, after the whole message is written.
+
+### What a write does
+
+| Area written | Effect |
+|---|---|
+| Patch temp, bytes 0–1 (timbre group and number) of part 1–8 | The part copies the selected timbre into its timbre temp. `GetPartProgram(part)` then returns −1, because the part no longer matches a program. |
+| Patch temp, other bytes | Stored. Key shift, fine tune, assign mode and the reverb switch apply to the next notes; level, pan and bend range apply at once. |
+| Rhythm setup | Applies to the next hit on that key. |
+| Timbre temp | Stored. The part's next notes use it; notes already sounding keep the parameters they started with. |
+| Patch memory | Applies at the next program change to that patch. |
+| Timbre memory | Rhythm keys that use the slot hear it on their next hit. Parts that already loaded it keep their copy until their next program change or patch temp write. |
+| System | Applied at once: master tune, reverb, master volume and MIDI channels. The partial reserve applies to the next voice allocation. |
+| Display | Shown on the LCD (see [display messages](/synthesizers/la/sysex-and-display#display-messages)). |
+| Reset | Every area returns to its power-on value, voices stop, controllers reset and the LCD shows the power-up message. Startup SysEx is not replayed. |
+
+## Patch temp
+
+`03 00 00 + part × 16`. Parts 1–8 are at `03 00 00`, `03 00 10`, `03 00 20` … `03 00 70`, and the rhythm part is at `03 01 00`.
+
+| Offset | Constant | Range | Meaning |
+|---|---|---|---|
+| 0 | `TimbreGroup` | 0–3 | 0 = A (presets 0–63), 1 = B (presets 64–127), 2 = I (timbre memory), 3 = R (rhythm timbres) |
+| 1 | `TimbreNumber` | 0–63 | Timbre within the group |
+| 2 | `KeyShift` | 0–48 | −24 to +24 semitones (24 = none) |
+| 3 | `FineTune` | 0–100 | −50 to +50 cents (50 = none) |
+| 4 | `BenderRange` | 0–24 | Pitch-bend range in semitones |
+| 5 | `AssignMode` | 0–3 | POLY 1–4. 0 releases a key that is still sounding before replaying it, 1 cuts it, 2 and 3 let repeated keys overlap. |
+| 6 | `ReverbSwitch` | 0–1 | Send the part to the reverb |
+| 7 | | | Unused |
+| 8 | `OutputLevel` | 0–100 | Part level; CC 7 writes it. Gain follows the square of the level. |
+| 9 | `Panpot` | 0–14 | 0 = right, 7 = centre, 14 = left; CC 10 writes it |
+| 10–15 | | | Unused |
+
+The rhythm part's entry uses only the output level, which scales the whole kit. Its group, number and other patch bytes are ignored, and every rhythm key has its own pan.
+
+At reset, each melodic part holds the patch for its default program (see [default parts](/synthesizers/la/guide#default-parts)) with level 80 and centre pan.
+
+## Patch memory
+
+`05 00 00 + patch × 8`. Patch *n* is what program change *n* selects: patch 0 at `05 00 00`, patch 64 at `05 04 00`, patch 127 at `05 07 78`. Each entry is the first 8 bytes of the patch temp layout above (offsets 0–7). At reset, patch *n* selects group A number *n* for *n* below 64 and group B number *n* − 64 above, with a bend range of 12 and reverb on.
+
+`MT32Patch` reads and writes this layout with musical values: `MT32Patch.FromBytes(bytes)`, `patch.ToBytes()`, `MT32Patch.Default(program)`.
+
+## Rhythm setup
+
+`03 01 10 + (key − 24) × 4`, for keys 24–108.
+
+| Offset | Range | Meaning |
+|---|---|---|
+| 0 | 0–127 | Timbre: 0–63 = timbre memory I-1 to I-64, 64–127 = rhythm timbre R-1 onward |
+| 1 | 0–100 | Output level. 0 silences the key. |
+| 2 | 0–14 | Panpot: 0 = right, 7 = centre, 14 = left |
+| 3 | 0–1 | Reverb switch |
+
+| Key | Address | Key | Address |
+|---|---|---|---|
+| 24 | `03 01 10` | 49 | `03 01 74` |
+| 35 | `03 01 3C` | 60 | `03 02 20` |
+| 36 | `03 01 40` | 86 | `03 03 08` |
+| 38 | `03 01 48` | 87 | `03 03 0C` |
+| 42 | `03 01 58` | 108 | `03 03 60` |
+
+`MT32RhythmKey` wraps the 4 bytes. The default values for every key are on the [presets page](/synthesizers/la/presets#rhythm-key-map).
+
+## Timbres
+
+Timbre temp entries start at `04 00 00 + part × 246`; timbre memory slots at `08 00 00 + slot × 256`. Both use the same 246-byte timbre layout.
+
+| Part | Timbre temp | | Slot | Timbre memory |
+|---|---|---|---|---|
+| 1 | `04 00 00` | | I-1 | `08 00 00` |
+| 2 | `04 01 76` | | I-2 | `08 02 00` |
+| 3 | `04 03 6C` | | I-3 | `08 04 00` |
+| 4 | `04 05 62` | | I-4 | `08 06 00` |
+| 5 | `04 07 58` | | … | … |
+| 6 | `04 09 4E` | | I-63 | `08 7C 00` |
+| 7 | `04 0B 44` | | I-64 | `08 7E 00` |
+| 8 | `04 0D 3A` | | | |
+
+Slot I-*n* starts at `08` (2*n* − 2, in hex) `00`. At reset, timbre memory holds copies of preset group A, a convenient starting point for editing.
+
+### Timbre common parameters
+
+| Offset | Constant | Range | Meaning |
+|---|---|---|---|
+| 0–9 | `Name` | ASCII | Timbre name, 10 characters, padded with spaces |
+| 10 (`0A`) | `Structure12` | 0–12 | Structure 1–13 of partials 1 and 2 (see [the 13 structures](/synthesizers/la/guide#the-13-structures)) |
+| 11 (`0B`) | `Structure34` | 0–12 | Structure of partials 3 and 4 |
+| 12 (`0C`) | `PartialMute` | 0–15 | Bit *n* set = partial *n* + 1 sounds. 1 = partial 1 only, 3 = partials 1 and 2, 15 = all four. |
+| 13 (`0D`) | `EnvMode` | 0–1 | 0 = normal, 1 = no sustain: envelopes run through while the key is held, and rhythm notes ignore Note Off |
+| 14–71 (`0E`–`47`) | `FirstPartial` | | Partial 1 (58 bytes) |
+| 72–129 (`48`–`01 01`) | | | Partial 2 |
+| 130–187 (`01 02`–`01 3B`) | | | Partial 3 |
+| 188–245 (`01 3C`–`01 75`) | | | Partial 4 |
+
+Partial *n* (0–3) starts at `MT32TimbreOffset.FirstPartial + n × MT32PartialParams.Size`, that is 14 + 58*n*.
+
+### Partial parameters
+
+The 58 bytes of each partial. **Shown as** is the value an editor displays (raw value plus an offset), as the Timbre Editor and `MT32Parameters.Partial` present it. Envelope times map 0–100 onto roughly 1 ms to 12 s on an exponential curve.
+
+| Offset | Hex | Group | Parameter | Raw | Shown as | Notes |
+|---|---|---|---|---|---|---|
+| 0 | `00` | WG | Pitch Coarse | 0–96 | −36 to +60 | Semitones; raw 36 = no transposition |
+| 1 | `01` | WG | Pitch Fine | 0–100 | −50 to +50 | Cents |
+| 2 | `02` | WG | Pitch Key Follow | 0–16 | | −1, −1/2, −1/4, 0, 1/8, 1/4, 3/8, 1/2, 5/8, 3/4, 7/8, 1, 5/4, 3/2, 2, s1, s2 (11 = 1, normal tracking; 3 = fixed pitch) |
+| 3 | `03` | WG | Bender Switch | 0–1 | | Follow pitch bend |
+| 4 | `04` | WG | Waveform | 0–3 | | Bit 0: sawtooth instead of square (synth partials). Bit 1 (PCM bank 2) is ignored: there is one bank. |
+| 5 | `05` | WG | PCM Wave | 0–127 | | Wave number, for PCM partials (see [PCM waves](/synthesizers/la/presets#pcm-waves)) |
+| 6 | `06` | WG | Pulse Width | 0–100 | | Square wave pulse width |
+| 7 | `07` | WG | PW Velocity Sens | 0–14 | −7 to +7 | |
+| 8 | `08` | P-ENV | Depth | 0–10 | | Pitch envelope depth |
+| 9 | `09` | P-ENV | Velocity Sens | 0–3 | | |
+| 10 | `0A` | P-ENV | Time Key Follow | 0–4 | | |
+| 11–14 | `0B`–`0E` | P-ENV | Time 1–4 | 0–100 | | Time 4 is the release |
+| 15–17 | `0F`–`11` | P-ENV | Level 0–2 | 0–100 | −50 to +50 | Start level, then the levels after times 1 and 2 |
+| 18 | `12` | P-ENV | Sustain Level | 0–100 | −50 to +50 | |
+| 19 | `13` | P-ENV | End Level | 0–100 | −50 to +50 | Level after the release |
+| 20 | `14` | P-LFO | Rate | 0–100 | | |
+| 21 | `15` | P-LFO | Depth | 0–100 | | |
+| 22 | `16` | P-LFO | Mod Sens | 0–100 | | How much the mod wheel (CC 1) adds |
+| 23 | `17` | TVF | Cutoff | 0–100 | | Synth partials only; PCM partials bypass the filter |
+| 24 | `18` | TVF | Resonance | 0–30 | | |
+| 25 | `19` | TVF | Key Follow | 0–14 | | Same ratios as pitch key follow, without s1 and s2 |
+| 26 | `1A` | TVF | Bias Point | 0–127 | | 0–63: below key 33 + *n* (A1 to C7); 64–127: above key 33 + (*n* − 64) |
+| 27 | `1B` | TVF | Bias Level | 0–14 | −7 to +7 | |
+| 28 | `1C` | TVF ENV | Depth | 0–100 | | |
+| 29 | `1D` | TVF ENV | Velocity Sens | 0–100 | | |
+| 30 | `1E` | TVF ENV | Depth Key Follow | 0–4 | | |
+| 31 | `1F` | TVF ENV | Time Key Follow | 0–4 | | |
+| 32–36 | `20`–`24` | TVF ENV | Time 1–5 | 0–100 | | Time 5 is the release |
+| 37–39 | `25`–`27` | TVF ENV | Level 1–3 | 0–100 | | |
+| 40 | `28` | TVF ENV | Sustain Level | 0–100 | | |
+| 41 | `29` | TVA | Level | 0–100 | | Partial level |
+| 42 | `2A` | TVA | Velocity Sens | 0–100 | −50 to +50 | |
+| 43 | `2B` | TVA | Bias Point 1 | 0–127 | | As TVF bias point |
+| 44 | `2C` | TVA | Bias Level 1 | 0–12 | −12 to 0 | Attenuation away from the bias point |
+| 45 | `2D` | TVA | Bias Point 2 | 0–127 | | |
+| 46 | `2E` | TVA | Bias Level 2 | 0–12 | −12 to 0 | |
+| 47 | `2F` | TVA ENV | Time Key Follow | 0–4 | | |
+| 48 | `30` | TVA ENV | Time Velocity Follow | 0–4 | | |
+| 49–53 | `31`–`35` | TVA ENV | Time 1–5 | 0–100 | | Time 5 is the release |
+| 54–56 | `36`–`38` | TVA ENV | Level 1–3 | 0–100 | | |
+| 57 | `39` | TVA ENV | Sustain Level | 0–100 | | |
+
+`MT32PartialParams` has fluent setters that take musical values for each group (`Square`, `Saw`, `Pcm`, `Pitch`, `Lfo`, `PitchEnv`, `Filter`, `FilterBias`, `FilterEnv`, `Level`, `LevelBias`, `AmpEnv`), plus an indexer for raw bytes. `MT32Parameters.Partial` describes every parameter (group, name, offset, maximum, display offset) for building your own editors.
+
+## System area
+
+`10 00 00`, 23 bytes.
+
+| Offset | Address | Constant | Range | Default | Meaning |
+|---|---|---|---|---|---|
+| 0 | `10 00 00` | `MasterTune` | 0–127 | 64 | 64 = A440, about 0.8 cent per step |
+| 1 | `10 00 01` | `ReverbMode` | 0–3 | 0 | Room, Hall, Plate, Tap delay |
+| 2 | `10 00 02` | `ReverbTime` | 0–7 | 5 | |
+| 3 | `10 00 03` | `ReverbLevel` | 0–7 | 3 | 0 = off |
+| 4–12 | `10 00 04`–`10 00 0C` | `PartialReserve` | 0–32 each | 3, 10, 6, 4, 3, 0, 0, 0, 6 | Parts 1–8, then rhythm. Should total 32 or less. |
+| 13–21 | `10 00 0D`–`10 00 15` | `MidiChannel` | 0–16 each | 1–8, 9 | MIDI channel (0-based) of parts 1–8, then rhythm. 16 = off. Defaults shown for the standard mapping. |
+| 22 | `10 00 16` | `MasterVolume` | 0–100 | 100 | Gain follows the square of the value |
+
+The reverb, master volume and channel defaults come from the synth asset's Inspector settings, re-applied at every reset.
+
+## Display
+
+`20 00 00`, 20 bytes of ASCII. A write starting at the first byte replaces the whole line (the rest becomes spaces); a write starting later edits the line in place. Bytes outside 32–126 show as spaces.
+
+## Reset
+
+Any write to `7F xx xx` restores all areas to their power-on values. `MT32SysEx.AllParametersReset()` sends `F0 41 10 16 12 7F 00 00 01 00 F7`.
+
+## Reading memory from code
+
+| API | Thread | Notes |
+|---|---|---|
+| `synth.EnqueueSysEx(MT32SysEx.Request(address, size))`, then `synth.TryDequeueReply(out reply)` | Any | RQ1 round trip; replies are DT1 messages with up to 256 data bytes each. See [data requests](/synthesizers/la/sysex-and-display#data-requests-rq1). |
+| `synth.ReadMemory(address, span)` | Audio thread | Reads up to `span.Length` bytes, stopping at the first unmapped address. Returns the number read. |
+| `synth.Memory` | Audio thread | The `MT32Memory` object: raw arrays per area (`PatchTemp`, `RhythmSetup`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`) and accessors such as `GetPatchTemp(part)`, `GetTimbreTemp(part)`, `GetPatch(n)`, `GetMemoryTimbre(slot)`, `GetRhythmKey(key)`, `Read` and `ReadByte`. Reading it from another thread is fine for display purposes, but values may be mid-update. |
+| `synth.WriteMemory(address, data)` | Audio thread | Writes exactly like a DT1 message, with all side effects, without building one. |
+
+An `MT32Memory` can also be created on its own (`new MT32Memory()` starts at power-on defaults) and turned into a setup file with `MT32SysEx.CreateDump`.

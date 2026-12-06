@@ -1,16 +1,147 @@
 ---
 title: "Play a DX7 bank you own"
 sidebarTitle: "Load a DX7 bank"
-description: "Import a 32-voice .syx cartridge and play its patches through the FM synth."
+description: "Import a 32-voice .syx cartridge, choose voices, assign them to MIDI channels, and play a song or live notes through Sonority's FM synth."
 icon: "atom"
 ---
 
-If you own DX7 patch banks, this recipe imports one and plays it through Sonority's FM synthesizer.
+If you own DX7 patch banks (from a cartridge you bought, a librarian you programmed, or a designer who licensed them to you), this recipe imports one and plays it through Sonority's [FM synthesizer](/synthesizers/fm/guide): first a song whose channels use your voices, then live notes from a script.
 
-## On this page
+<Info>
+  **You'll need:** a `.syx` file containing a DX7 32-voice bulk dump (usually 4104 bytes) or single-voice dumps, a `.mid` file, and a GameObject with a `MidiPlayer`. Time: about ten minutes.
+</Info>
 
-- Importing the `.syx`
-- Choosing voices
-- Assigning voices to channels
+<Warning>
+  Factory DX7 cartridges and many banks shared online are copyrighted. Only ship banks whose licence allows redistribution in a game. See [A note on patch copyright](/synthesizers/fm/syx-banks#a-note-on-patch-copyright).
+</Warning>
 
-{/* TODO(phase2) */}
+## 1. Import the `.syx`
+
+<Steps>
+  <Step title="Copy the file into your project" icon="download">
+    Put it in, say, `Assets/Audio/DX7/MyCartridge.syx`. Unity imports it as a `SysExAsset`.
+  </Step>
+  <Step title="Create a DX7 FM asset" icon="file-plus">
+    Choose **Create > Sonority > Synthesizers > DX7 FM** and name it *My DX7*.
+  </Step>
+  <Step title="Add the bank" icon="hard-drive-download">
+    Drag *MyCartridge* into the asset's **Voice Banks (.syx)** list. Add more cartridges if you have them: the second answers programs 32–63, the third 64–95.
+  </Step>
+  <Step title="Switch to bank mode" icon="toggle-left">
+    Untick **General MIDI Mapping**. With it on, program numbers are treated as General MIDI and always select built-in patches; off, Program Change picks voices from your banks.
+  </Step>
+</Steps>
+
+The Inspector now lists *Bank 1: MyCartridge (programs 0–31)* with all 32 voice names. **Click** a voice to hear it; **double-click** to open it in the [patch editor](/synthesizers/fm/patch-editor).
+
+<Note>
+  If a bank shows a *checksum missing or wrong* warning, the file is slightly damaged or was saved by a lenient tool. The voices still load, with any out-of-range values clamped, which is usually exactly what the original instrument would do.
+</Note>
+
+## 2. Choose voices
+
+Program numbers in bank mode are simply *bank × 32 + voice − 1*:
+
+| You want | Program |
+| --- | --- |
+| Voice 1 of the first bank | 0 |
+| Voice 12 of the first bank | 11 |
+| Voice 1 of the second bank | 32 |
+| Voice 32 of the second bank | 63 |
+
+Write the voice list down as you audition. The patch editor numbers voices 01–32 just like the hardware, so *voice 12* in the editor is program 11.
+
+## 3. Assign voices to channels
+
+There are two ways to tell each channel which voice to play. Use whichever matches how your music is made.
+
+<Tabs>
+  <Tab title="In the asset (no song changes)">
+    Open **Initial Programs** on the DX7 FM asset and set a program for each channel. The Inspector shows the voice name next to each number:
+
+    | Channel | Program | Voice |
+    | --- | --- | --- |
+    | Channel 1 | 4 | *your lead* |
+    | Channel 2 | 17 | *your bass* |
+    | Channel 3 | 20 | *your pad* |
+
+    Every synth created from the asset starts with these, and returns to them after a reset. A Program Change in the song still overrides them.
+  </Tab>
+  <Tab title="In the song">
+    Put a **Program Change** at the start of each track in your DAW or MIDI editor, using the program numbers above. This is the most portable option: the song carries its own setup.
+
+    If your DAW numbers programs from 1, add one to every number in the table.
+  </Tab>
+  <Tab title="From code">
+    Send Program Changes through the player before or during playback (channels are zero-based in code):
+
+    ```csharp
+    player.Send(MidiMessage.ProgramChange(0, 4));   // MIDI channel 1 → voice 5 of bank 1
+    player.Send(MidiMessage.ProgramChange(1, 17));  // MIDI channel 2 → voice 18 of bank 1
+    ```
+  </Tab>
+</Tabs>
+
+<Callout icon="lightbulb">
+  Each MIDI channel is an independent DX7 with its own patch: unlike the original instrument, Sonority's FM synth is 16-part multitimbral. Use **Polyphony / Channel** to stop a sustained pad from starving the lead, and **Total Voices** to cap CPU.
+</Callout>
+
+## 4. Play a song
+
+Set the `MidiPlayer`'s **Song** to your `.mid` file and its **Synthesizer** to *My DX7*, then press Play. If the song uses channel 10 for drums, remember that in bank mode channel 10 is an ordinary channel. For drums, either assign a percussive voice from your bank, or route channel 10 to another synth with [channel routing](/midi/channel-routing): a SoundFont Sampler with Sonority GM gives you a General MIDI kit under your FM voices.
+
+## 5. Play live notes
+
+For stingers, menus or musical sound effects, host the same asset on a `SynthesizerSource` and play notes from a script:
+
+```csharp CartridgeKeys.cs
+using System.Collections;
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class CartridgeKeys : MonoBehaviour
+{
+    [SerializeField] private SynthesizerSource source; // Synthesizer = My DX7 (GM mapping off)
+    [SerializeField, Range(0, 127)] private int program = 11; // voice 12 of the first bank
+
+    public void PlayFanfare() => StartCoroutine(Fanfare());
+
+    private IEnumerator Fanfare()
+    {
+        source.ProgramChange(0, program);
+        int[] notes = { 60, 64, 67, 72 };
+        foreach (var n in notes)
+        {
+            source.NoteOn(0, n, 110);
+            yield return new WaitForSeconds(0.12f);
+            source.NoteOff(0, n);
+        }
+    }
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="I hear the built-in sounds, not my bank" icon="shuffle">
+    **General MIDI Mapping** is still on. Untick it on the DX7 FM asset (and call `Rebuild()` on a player that's already running, or re-enter Play Mode).
+  </Accordion>
+  <Accordion title="'contains no DX7 voice data'" icon="file-x">
+    The file isn't a DX7 voice dump. It might be a performance dump, a dump for a different Yamaha model (the DX7II and TX802 use extended formats), or a different manufacturer's data. Sonority reads DX7 32-voice bulk dumps, single-voice dumps and headerless 4096-byte voice memory.
+  </Accordion>
+  <Accordion title="Program numbers above 31 play the wrong bank" icon="hash">
+    Programs wrap around the loaded banks: with one bank, programs 32–63 play the same 32 voices again. Add the other cartridges to **Voice Banks** in the order your songs expect.
+  </Accordion>
+  <Accordion title="A voice sounds different from my hardware" icon="git-compare">
+    Sonority's FM engine is a re-creation, not a chip emulation, and it's clean by default. Turn on **Vintage Mode** for the original's lo-fi converter character. Pitch-bend step and portamento glissando are not implemented. See [Differences from the original hardware](/synthesizers/fm/guide#differences-from-the-original-hardware).
+  </Accordion>
+</AccordionGroup>
+
+<Columns cols={2}>
+  <Card title="Loading DX7 .syx banks" icon="hard-drive-download" href="/synthesizers/fm/syx-banks">
+    Formats, SysEx at runtime and banks in code.
+  </Card>
+  <Card title="FM patch editor" icon="sliders-vertical" href="/synthesizers/fm/patch-editor">
+    Tweak a voice or build your own bank.
+  </Card>
+</Columns>

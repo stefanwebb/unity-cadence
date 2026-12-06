@@ -153,7 +153,8 @@
               "synthesizers/fm/how-fm-works",
               "synthesizers/fm/guide",
               "synthesizers/fm/syx-banks",
-              "synthesizers/fm/patch-editor"
+              "synthesizers/fm/patch-editor",
+              "synthesizers/fm/patch-list"
             ]
           },
           {
@@ -162,7 +163,9 @@
             "pages": [
               "synthesizers/la/la-synthesis",
               "synthesizers/la/guide",
-              "synthesizers/la/sysex-and-display"
+              "synthesizers/la/sysex-and-display",
+              "synthesizers/la/presets",
+              "synthesizers/la/address-map"
             ]
           },
           {

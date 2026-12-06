@@ -1,0 +1,519 @@
+---
+title: "Presets and the rhythm key map"
+sidebarTitle: "Presets and rhythm map"
+description: "All 128 preset timbres of the LA synth with program numbers, structures and partial counts, the 46 rhythm timbres, the default drum key map, the General MIDI translation table and the 128 PCM waves."
+icon: "list-music"
+---
+
+The LA synth's 128 preset timbres use the standard MT-32 instrument names and order, so a program change in MT-32 music picks a similar instrument. Every timbre is an original design in the LA style: PCM attack transients and loops from Sonority's procedural wave bank, layered with synthesized partials. None of the original unit's sounds or ROM data are used.
+
+## Reading the tables
+
+| Column | Meaning |
+|---|---|
+| **Program** | The program number you send in code, 0–127: `MidiMessage.ProgramChange(channel, program)` |
+| **No.** | The same number counted from 1, as most sequencers and MT-32 documentation show it |
+| **Tone** | Group and number: A01–A64 are programs 0–63, B01–B64 are programs 64–127 |
+| **Structures** | The structure of partials 1+2, and of partials 3+4 when the timbre uses them (S = synth, P = PCM; see [the 13 structures](/synthesizers/la/guide#the-13-structures)) |
+| **Partials** | How many partials each note uses from the [32-partial pool](/synthesizers/la/guide#partials-reserve-and-voice-allocation) |
+
+At reset, program *n* selects preset *n*. A game that writes its own patches can make any program select any timbre, including user timbres in timbre memory. `MT32Presets.Names[program]` returns a name and `MT32Presets.GetPreset(program)` an editable copy of the timbre.
+
+## Preset timbres
+
+<Tabs>
+  <Tab title="Group A (programs 0–63)" icon="piano">
+    Keyboards, organs, synth brass and bass, synth effects and pads, strings and plucked strings.
+
+    #### Pianos
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 0 | 1 | A01 | AcouPiano1 | P + S | 2 |
+    | 1 | 2 | A02 | AcouPiano2 | P + S / S + S | 3 |
+    | 2 | 3 | A03 | AcouPiano3 | P + P | 2 |
+
+    #### Electric pianos
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 3 | 4 | A04 | ElecPiano1 | P + S | 2 |
+    | 4 | 5 | A05 | ElecPiano2 | S + Ring(S,S) | 2 |
+    | 5 | 6 | A06 | ElecPiano3 | P + P | 2 |
+    | 6 | 7 | A07 | ElecPiano4 | P + S / S + Ring(S,S) | 4 |
+    | 7 | 8 | A08 | Honkytonk | P + S | 4 |
+
+    #### Organs and accordion
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 8 | 9 | A09 | Elec Org 1 | P + P | 2 |
+    | 9 | 10 | A10 | Elec Org 2 | S + S | 2 |
+    | 10 | 11 | A11 | Elec Org 3 | P + S | 2 |
+    | 11 | 12 | A12 | Elec Org 4 | S + S | 4 |
+    | 12 | 13 | A13 | Pipe Org 1 | P + P | 2 |
+    | 13 | 14 | A14 | Pipe Org 2 | P + P / S + S | 4 |
+    | 14 | 15 | A15 | Pipe Org 3 | S + S | 2 |
+    | 15 | 16 | A16 | Accordion | P + P | 2 |
+
+    #### Harpsichords and clavinets
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 16 | 17 | A17 | Harpsi 1 | P + S | 2 |
+    | 17 | 18 | A18 | Harpsi 2 | P + P | 2 |
+    | 18 | 19 | A19 | Harpsi 3 | S + S | 2 |
+    | 19 | 20 | A20 | Clavi 1 | P + S | 2 |
+    | 20 | 21 | A21 | Clavi 2 | S + S | 2 |
+    | 21 | 22 | A22 | Clavi 3 | P + Ring(P,S) | 2 |
+
+    #### Celestas
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 22 | 23 | A23 | Celesta 1 | P + P | 2 |
+    | 23 | 24 | A24 | Celesta 2 | S + Ring(S,S) | 2 |
+
+    #### Synth brass
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 24 | 25 | A25 | Syn Brass1 | S + S | 2 |
+    | 25 | 26 | A26 | Syn Brass2 | P + S / S + S | 3 |
+    | 26 | 27 | A27 | Syn Brass3 | S + S | 4 |
+    | 27 | 28 | A28 | Syn Brass4 | S + S | 2 |
+
+    #### Synth bass
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 28 | 29 | A29 | Syn Bass 1 | S + S | 2 |
+    | 29 | 30 | A30 | Syn Bass 2 | S + S | 1 |
+    | 30 | 31 | A31 | Syn Bass 3 | P + S | 2 |
+    | 31 | 32 | A32 | Syn Bass 4 | S + Ring(S,S) | 2 |
+
+    #### Synth effects and pads
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 32 | 33 | A33 | Fantasy | P + S / S + S | 4 |
+    | 33 | 34 | A34 | Harmo Pan | S \| S stereo | 2 |
+    | 34 | 35 | A35 | Chorale | P + P | 2 |
+    | 35 | 36 | A36 | Glasses | P + Ring(P,S) | 2 |
+    | 36 | 37 | A37 | Soundtrack | P + P / S + S | 4 |
+    | 37 | 38 | A38 | Atmosphere | P + S / S + S | 3 |
+    | 38 | 39 | A39 | Warm Bell | P + S | 2 |
+    | 39 | 40 | A40 | Funny Vox | P + S | 2 |
+    | 40 | 41 | A41 | Echo Bell | P + P | 2 |
+    | 41 | 42 | A42 | Ice Rain | P + S / S + S | 3 |
+    | 42 | 43 | A43 | Oboe 2001 | S + S | 2 |
+    | 43 | 44 | A44 | Echo Pan | S \| S stereo | 2 |
+    | 44 | 45 | A45 | DoctorSolo | S + S | 2 |
+    | 45 | 46 | A46 | Schooldaze | P + S | 2 |
+    | 46 | 47 | A47 | Bellsinger | P + P | 2 |
+    | 47 | 48 | A48 | SquareWave | S + S | 1 |
+
+    #### Strings
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 48 | 49 | A49 | Str Sect 1 | P + P / S + S | 4 |
+    | 49 | 50 | A50 | Str Sect 2 | P + P | 2 |
+    | 50 | 51 | A51 | Str Sect 3 | S + S | 4 |
+    | 51 | 52 | A52 | Pizzicato | P + S | 2 |
+    | 52 | 53 | A53 | Violin 1 | P + S | 2 |
+    | 53 | 54 | A54 | Violin 2 | P + P | 2 |
+    | 54 | 55 | A55 | Cello 1 | P + S | 2 |
+    | 55 | 56 | A56 | Cello 2 | P + P | 2 |
+    | 56 | 57 | A57 | Contrabass | P + S | 2 |
+
+    #### Plucked strings
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 57 | 58 | A58 | Harp 1 | P + S | 2 |
+    | 58 | 59 | A59 | Harp 2 | P + P | 2 |
+    | 59 | 60 | A60 | Guitar 1 | P + S | 2 |
+    | 60 | 61 | A61 | Guitar 2 | P + P | 2 |
+    | 61 | 62 | A62 | Elec Gtr 1 | P + S | 2 |
+    | 62 | 63 | A63 | Elec Gtr 2 | S + S | 2 |
+    | 63 | 64 | A64 | Sitar | P + P | 2 |
+  </Tab>
+  <Tab title="Group B (programs 64–127)" icon="drum">
+    Basses, winds, brass, mallets, ethnic instruments, percussion and effects.
+
+    #### Basses
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 64 | 65 | B01 | Acou Bass1 | P + S | 2 |
+    | 65 | 66 | B02 | Acou Bass2 | P + P | 2 |
+    | 66 | 67 | B03 | Elec Bass1 | P + S | 2 |
+    | 67 | 68 | B04 | Elec Bass2 | P + S | 2 |
+    | 68 | 69 | B05 | Slap Bass1 | P + S | 2 |
+    | 69 | 70 | B06 | Slap Bass2 | P + P | 2 |
+    | 70 | 71 | B07 | Fretless 1 | S + S | 2 |
+    | 71 | 72 | B08 | Fretless 2 | P + S | 2 |
+
+    #### Flutes and pipes
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 72 | 73 | B09 | Flute 1 | P + P | 2 |
+    | 73 | 74 | B10 | Flute 2 | P + P / S + S | 3 |
+    | 74 | 75 | B11 | Piccolo 1 | P + P | 2 |
+    | 75 | 76 | B12 | Piccolo 2 | S + S | 2 |
+    | 76 | 77 | B13 | Recorder | P + S | 2 |
+    | 77 | 78 | B14 | Pan Pipes | P + P | 2 |
+
+    #### Reeds
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 78 | 79 | B15 | Sax 1 | P + P | 2 |
+    | 79 | 80 | B16 | Sax 2 | P + P | 2 |
+    | 80 | 81 | B17 | Sax 3 | S + S | 2 |
+    | 81 | 82 | B18 | Sax 4 | P + P / S + S | 3 |
+    | 82 | 83 | B19 | Clarinet 1 | P + P | 2 |
+    | 83 | 84 | B20 | Clarinet 2 | S + S | 1 |
+    | 84 | 85 | B21 | Oboe | P + P | 2 |
+    | 85 | 86 | B22 | Engl Horn | P + S | 2 |
+    | 86 | 87 | B23 | Bassoon | P + S | 2 |
+    | 87 | 88 | B24 | Harmonica | P + P | 2 |
+
+    #### Brass
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 88 | 89 | B25 | Trumpet 1 | P + S | 2 |
+    | 89 | 90 | B26 | Trumpet 2 | P + P | 2 |
+    | 90 | 91 | B27 | Trombone 1 | P + S | 2 |
+    | 91 | 92 | B28 | Trombone 2 | P + P | 2 |
+    | 92 | 93 | B29 | Fr Horn 1 | P + S | 2 |
+    | 93 | 94 | B30 | Fr Horn 2 | S + S | 2 |
+    | 94 | 95 | B31 | Tuba | P + S | 2 |
+    | 95 | 96 | B32 | Brs Sect 1 | P + P / S + S | 4 |
+    | 96 | 97 | B33 | Brs Sect 2 | S + S | 4 |
+
+    #### Mallets and bells
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 97 | 98 | B34 | Vibe 1 | P + P | 2 |
+    | 98 | 99 | B35 | Vibe 2 | P + S | 2 |
+    | 99 | 100 | B36 | Syn Mallet | S + Ring(S,S) | 2 |
+    | 100 | 101 | B37 | Windbell | P + Ring(P,S) | 2 |
+    | 101 | 102 | B38 | Glock | P + S | 2 |
+    | 102 | 103 | B39 | Tube Bell | P + Ring(P,S) | 2 |
+    | 103 | 104 | B40 | Xylophone | P + P | 1 |
+    | 104 | 105 | B41 | Marimba | P + P | 2 |
+
+    #### Ethnic and blown
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 105 | 106 | B42 | Koto | P + S | 2 |
+    | 106 | 107 | B43 | Sho | P + P | 2 |
+    | 107 | 108 | B44 | Shakuhachi | P + P | 2 |
+    | 108 | 109 | B45 | Whistle 1 | P + P | 1 |
+    | 109 | 110 | B46 | Whistle 2 | S + S | 1 |
+    | 110 | 111 | B47 | BottleBlow | P + P | 2 |
+    | 111 | 112 | B48 | BreathPipe | P + P | 2 |
+
+    #### Pitched percussion
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 112 | 113 | B49 | Timpani | P + P | 1 |
+    | 113 | 114 | B50 | MelodicTom | P + P | 1 |
+    | 114 | 115 | B51 | Deep Snare | P + P | 2 |
+    | 115 | 116 | B52 | Elec Perc1 | S + S | 1 |
+    | 116 | 117 | B53 | Elec Perc2 | Ring(S,S) | 2 |
+    | 117 | 118 | B54 | Taiko | P + P | 1 |
+    | 118 | 119 | B55 | Taiko Rim | P + P | 2 |
+    | 119 | 120 | B56 | Cymbal | P + P | 1 |
+    | 120 | 121 | B57 | Castanets | P + P | 1 |
+    | 121 | 122 | B58 | Triangle | P + P | 1 |
+    | 122 | 123 | B59 | Orche Hit | P + P | 2 |
+
+    #### Effects
+
+    | Program | No. | Tone | Name | Structures | Partials |
+    |---|---|---|---|---|---|
+    | 123 | 124 | B60 | Telephone | S + Ring(S,S) | 2 |
+    | 124 | 125 | B61 | Bird Tweet | P + S | 2 |
+    | 125 | 126 | B62 | OneNoteJam | P + S / S + S | 3 |
+    | 126 | 127 | B63 | WaterBells | P + Ring(P,S) | 2 |
+    | 127 | 128 | B64 | JungleTune | P + S | 2 |
+  </Tab>
+</Tabs>
+
+<Callout icon="lightbulb">
+Partial counts are a composing budget. A four-partial string pad holding a four-note chord uses half the pool on its own; a one-partial `SquareWave` lead costs one partial per note. Preset B49–B64 percussion and effects are mostly one or two partials and work well layered over a busy score.
+</Callout>
+
+## Rhythm timbres
+
+The rhythm part plays rhythm timbres R-1 to R-46 (and user timbres from timbre memory). A rhythm setup entry selects one by **value**: 64 + the timbre's index, so R-1 is 64. Values 0–63 select timbre memory I-1 to I-64 instead. R-1 to R-30 follow the order of the drum sounds on the original's default key map; R-31 onward are extras. All play at a fixed pitch with the *no sustain* envelope mode. Most are a single PCM partial; Elec SD layers two PCM waves, and Elec Kick layers a synthesized kick with a pitch drop over a PCM click.
+
+| Timbre | Value | Name | Timbre | Value | Name |
+|---|---|---|---|---|---|
+| R-1 | 64 | Acou BD | R-24 | 87 | Low Agogo |
+| R-2 | 65 | Rim Shot | R-25 | 88 | Cabasa |
+| R-3 | 66 | Acou SD | R-26 | 89 | Maracas |
+| R-4 | 67 | Hand Clap | R-27 | 90 | Smba Whis S |
+| R-5 | 68 | Elec SD | R-28 | 91 | Smba Whis L |
+| R-6 | 69 | Acou Low Tom | R-29 | 92 | Quijada |
+| R-7 | 70 | Closed HH | R-30 | 93 | Claves |
+| R-8 | 71 | Open HH 2 | R-31 | 94 | Kick 2 |
+| R-9 | 72 | Acou Mid Tom | R-32 | 95 | Low Tom 2 |
+| R-10 | 73 | Open HH 1 | R-33 | 96 | Mid Tom 2 |
+| R-11 | 74 | Acou Hi Tom | R-34 | 97 | Hi Tom 2 |
+| R-12 | 75 | Crash Cym | R-35 | 98 | Ride Bell |
+| R-13 | 76 | Ride Cym | R-36 | 99 | Splash Cym |
+| R-14 | 77 | Tambourine | R-37 | 100 | Castanets |
+| R-15 | 78 | Cowbell | R-38 | 101 | Triangle |
+| R-16 | 79 | High Bongo | R-39 | 102 | Wood Blk Hi |
+| R-17 | 80 | Low Bongo | R-40 | 103 | Wood Blk Lo |
+| R-18 | 81 | Mt Hi Conga | R-41 | 104 | Elec Tom |
+| R-19 | 82 | High Conga | R-42 | 105 | Orche Hit |
+| R-20 | 83 | Low Conga | R-43 | 106 | Timpani |
+| R-21 | 84 | Hi Timbale | R-44 | 107 | Taiko |
+| R-22 | 85 | Lo Timbale | R-45 | 108 | Elec Kick |
+| R-23 | 86 | High Agogo | R-46 | 109 | Pedal HH |
+
+`MT32RhythmBank.GetName(index)` returns a name (index 0 = R-1) and `MT32RhythmBank.GetTimbre(index)` an editable copy.
+
+## Rhythm key map
+
+The default kit on the rhythm part (channel 10, index `9`). Keys not listed are silent (level 0) until a rhythm setup assigns them; the map can hold keys 24–108. Pan is shown as on the unit: R = right, L = left, C = centre. The last column shows what General MIDI puts on the same key, so you can see where a GM drum track and the default kit agree.
+
+| Key | Note | Sound | Timbre | Level | Pan | Reverb | GM drum on this key |
+|---|---|---|---|---|---|---|---|
+| 27 | D#1 | Kick 2 | R-31 | 90 | C | off | High Q |
+| 28 | E1 | Elec Kick | R-45 | 95 | C | off | Slap |
+| 29 | F1 | Pedal HH | R-46 | 70 | R1 | on | Scratch Push |
+| 31 | G1 | Claves | R-30 | 70 | L1 | on | Sticks |
+| 33 | A1 | Castanets | R-37 | 75 | R1 | on | Metronome Click |
+| 34 | A#1 | Orche Hit | R-42 | 80 | C | on | Metronome Bell |
+| 35 | B1 | Acou BD | R-1 | 100 | C | off | Acoustic Bass Drum |
+| 36 | C2 | Acou BD | R-1 | 100 | C | off | Bass Drum 1 |
+| 37 | C#2 | Rim Shot | R-2 | 85 | R1 | on | Side Stick |
+| 38 | D2 | Acou SD | R-3 | 95 | C | on | Acoustic Snare |
+| 39 | D#2 | Hand Clap | R-4 | 90 | L1 | on | Hand Clap |
+| 40 | E2 | Elec SD | R-5 | 95 | C | on | Electric Snare |
+| 41 | F2 | Acou Low Tom | R-6 | 95 | L3 | on | Low Floor Tom |
+| 42 | F#2 | Closed HH | R-7 | 80 | R2 | on | Closed Hi-Hat |
+| 43 | G2 | Acou Low Tom | R-6 | 95 | L2 | on | High Floor Tom |
+| 44 | G#2 | Open HH 2 | R-8 | 75 | R2 | on | Pedal Hi-Hat |
+| 45 | A2 | Acou Mid Tom | R-9 | 95 | L1 | on | Low Tom |
+| 46 | A#2 | Open HH 1 | R-10 | 80 | R2 | on | Open Hi-Hat |
+| 47 | B2 | Acou Mid Tom | R-9 | 95 | C | on | Low-Mid Tom |
+| 48 | C3 | Acou Hi Tom | R-11 | 95 | R1 | on | Hi-Mid Tom |
+| 49 | C#3 | Crash Cym | R-12 | 85 | R3 | on | Crash Cymbal 1 |
+| 50 | D3 | Acou Hi Tom | R-11 | 95 | R2 | on | High Tom |
+| 51 | D#3 | Ride Cym | R-13 | 80 | L3 | on | Ride Cymbal 1 |
+| 52 | E3 | Splash Cym | R-36 | 75 | R4 | on | Chinese Cymbal |
+| 53 | F3 | Ride Bell | R-35 | 80 | L3 | on | Ride Bell |
+| 54 | F#3 | Tambourine | R-14 | 80 | R3 | on | Tambourine |
+| 55 | G3 | Splash Cym | R-36 | 80 | R3 | on | Splash Cymbal |
+| 56 | G#3 | Cowbell | R-15 | 80 | L2 | on | Cowbell |
+| 57 | A3 | Crash Cym | R-12 | 85 | L3 | on | Crash Cymbal 2 |
+| 58 | A#3 | Quijada | R-29 | 80 | L1 | on | Vibraslap |
+| 59 | B3 | Ride Cym | R-13 | 75 | R3 | on | Ride Cymbal 2 |
+| 60 | C4 | High Bongo | R-16 | 85 | R3 | on | Hi Bongo |
+| 61 | C#4 | Low Bongo | R-17 | 85 | R2 | on | Low Bongo |
+| 62 | D4 | Mt Hi Conga | R-18 | 85 | L2 | on | Mute Hi Conga |
+| 63 | D#4 | High Conga | R-19 | 85 | L2 | on | Open Hi Conga |
+| 64 | E4 | Low Conga | R-20 | 85 | L3 | on | Low Conga |
+| 65 | F4 | Hi Timbale | R-21 | 85 | R2 | on | High Timbale |
+| 66 | F#4 | Lo Timbale | R-22 | 85 | R1 | on | Low Timbale |
+| 67 | G4 | High Agogo | R-23 | 75 | R4 | on | High Agogo |
+| 68 | G#4 | Low Agogo | R-24 | 75 | R3 | on | Low Agogo |
+| 69 | A4 | Cabasa | R-25 | 75 | L3 | on | Cabasa |
+| 70 | A#4 | Maracas | R-26 | 75 | L4 | on | Maracas |
+| 71 | B4 | Smba Whis S | R-27 | 75 | L1 | on | Short Whistle |
+| 72 | C5 | Smba Whis L | R-28 | 75 | L1 | on | Long Whistle |
+| 73 | C#5 | Quijada | R-29 | 80 | R1 | on | Short Guiro |
+| 75 | D#5 | Claves | R-30 | 80 | C | on | Claves |
+| 76 | E5 | Wood Blk Hi | R-39 | 80 | R2 | on | Hi Wood Block |
+| 77 | F5 | Wood Blk Lo | R-40 | 80 | L2 | on | Low Wood Block |
+| 80 | G#5 | Triangle | R-38 | 65 | R3 | on | Mute Triangle |
+| 81 | A5 | Triangle | R-38 | 70 | R3 | on | Open Triangle |
+| 82 | A#5 | Elec Tom | R-41 | 90 | C | on | Shaker |
+| 83 | B5 | Timpani | R-43 | 85 | C | on | Jingle Bell |
+| 84 | C6 | Taiko | R-44 | 90 | C | on | Belltree |
+
+Change a key with `MT32SysEx.RhythmKey(key, new MT32RhythmKey(timbre, level, pan, reverb))`, or read the defaults with `MT32RhythmBank.DefaultKey(key)`. In Play mode the asset's Inspector shows the live key map under **Rhythm Key Map**.
+
+## General MIDI translation
+
+When **Translate Gm Programs** is on (see [Playing General MIDI files](/synthesizers/la/guide#playing-general-midi-files)), each GM program change is replaced by the closest preset from `MT32Presets.GmToMT32`:
+
+<Accordion title="GM program to MT-32 preset table" icon="languages">
+
+| GM | GM instrument | MT-32 preset | GM | GM instrument | MT-32 preset |
+|---|---|---|---|---|---|
+| 0 | Acoustic Grand Piano | 0 AcouPiano1 | 64 | Soprano Sax | 78 Sax 1 |
+| 1 | Bright Acoustic Piano | 1 AcouPiano2 | 65 | Alto Sax | 79 Sax 2 |
+| 2 | Electric Grand Piano | 2 AcouPiano3 | 66 | Tenor Sax | 80 Sax 3 |
+| 3 | Honky-tonk Piano | 7 Honkytonk | 67 | Baritone Sax | 81 Sax 4 |
+| 4 | Electric Piano 1 | 3 ElecPiano1 | 68 | Oboe | 84 Oboe |
+| 5 | Electric Piano 2 | 4 ElecPiano2 | 69 | English Horn | 85 Engl Horn |
+| 6 | Harpsichord | 16 Harpsi 1 | 70 | Bassoon | 86 Bassoon |
+| 7 | Clavinet | 19 Clavi 1 | 71 | Clarinet | 82 Clarinet 1 |
+| 8 | Celesta | 22 Celesta 1 | 72 | Piccolo | 74 Piccolo 1 |
+| 9 | Glockenspiel | 101 Glock | 73 | Flute | 72 Flute 1 |
+| 10 | Music Box | 23 Celesta 2 | 74 | Recorder | 76 Recorder |
+| 11 | Vibraphone | 97 Vibe 1 | 75 | Pan Flute | 77 Pan Pipes |
+| 12 | Marimba | 104 Marimba | 76 | Blown Bottle | 110 BottleBlow |
+| 13 | Xylophone | 103 Xylophone | 77 | Shakuhachi | 107 Shakuhachi |
+| 14 | Tubular Bells | 102 Tube Bell | 78 | Whistle | 108 Whistle 1 |
+| 15 | Dulcimer | 105 Koto | 79 | Ocarina | 109 Whistle 2 |
+| 16 | Drawbar Organ | 8 Elec Org 1 | 80 | Lead 1 (square) | 47 SquareWave |
+| 17 | Percussive Organ | 10 Elec Org 3 | 81 | Lead 2 (sawtooth) | 44 DoctorSolo |
+| 18 | Rock Organ | 11 Elec Org 4 | 82 | Lead 3 (calliope) | 111 BreathPipe |
+| 19 | Church Organ | 12 Pipe Org 1 | 83 | Lead 4 (chiff) | 75 Piccolo 2 |
+| 20 | Reed Organ | 14 Pipe Org 3 | 84 | Lead 5 (charang) | 62 Elec Gtr 2 |
+| 21 | Accordion | 15 Accordion | 85 | Lead 6 (voice) | 39 Funny Vox |
+| 22 | Harmonica | 87 Harmonica | 86 | Lead 7 (fifths) | 33 Harmo Pan |
+| 23 | Tango Accordion | 15 Accordion | 87 | Lead 8 (bass + lead) | 28 Syn Bass 1 |
+| 24 | Acoustic Guitar (nylon) | 59 Guitar 1 | 88 | Pad 1 (new age) | 32 Fantasy |
+| 25 | Acoustic Guitar (steel) | 60 Guitar 2 | 89 | Pad 2 (warm) | 36 Soundtrack |
+| 26 | Electric Guitar (jazz) | 61 Elec Gtr 1 | 90 | Pad 3 (polysynth) | 26 Syn Brass3 |
+| 27 | Electric Guitar (clean) | 61 Elec Gtr 1 | 91 | Pad 4 (choir) | 34 Chorale |
+| 28 | Electric Guitar (muted) | 62 Elec Gtr 2 | 92 | Pad 5 (bowed) | 49 Str Sect 2 |
+| 29 | Overdriven Guitar | 62 Elec Gtr 2 | 93 | Pad 6 (metallic) | 35 Glasses |
+| 30 | Distortion Guitar | 62 Elec Gtr 2 | 94 | Pad 7 (halo) | 46 Bellsinger |
+| 31 | Guitar Harmonics | 61 Elec Gtr 1 | 95 | Pad 8 (sweep) | 33 Harmo Pan |
+| 32 | Acoustic Bass | 64 Acou Bass1 | 96 | FX 1 (rain) | 41 Ice Rain |
+| 33 | Electric Bass (finger) | 66 Elec Bass1 | 97 | FX 2 (soundtrack) | 36 Soundtrack |
+| 34 | Electric Bass (pick) | 67 Elec Bass2 | 98 | FX 3 (crystal) | 100 Windbell |
+| 35 | Fretless Bass | 70 Fretless 1 | 99 | FX 4 (atmosphere) | 37 Atmosphere |
+| 36 | Slap Bass 1 | 68 Slap Bass1 | 100 | FX 5 (brightness) | 38 Warm Bell |
+| 37 | Slap Bass 2 | 69 Slap Bass2 | 101 | FX 6 (goblins) | 39 Funny Vox |
+| 38 | Synth Bass 1 | 28 Syn Bass 1 | 102 | FX 7 (echoes) | 40 Echo Bell |
+| 39 | Synth Bass 2 | 29 Syn Bass 2 | 103 | FX 8 (sci-fi) | 43 Echo Pan |
+| 40 | Violin | 52 Violin 1 | 104 | Sitar | 63 Sitar |
+| 41 | Viola | 53 Violin 2 | 105 | Banjo | 60 Guitar 2 |
+| 42 | Cello | 54 Cello 1 | 106 | Shamisen | 105 Koto |
+| 43 | Contrabass | 56 Contrabass | 107 | Koto | 105 Koto |
+| 44 | Tremolo Strings | 49 Str Sect 2 | 108 | Kalimba | 45 Schooldaze |
+| 45 | Pizzicato Strings | 51 Pizzicato | 109 | Bagpipe | 106 Sho |
+| 46 | Orchestral Harp | 57 Harp 1 | 110 | Fiddle | 52 Violin 1 |
+| 47 | Timpani | 112 Timpani | 111 | Shanai | 84 Oboe |
+| 48 | String Ensemble 1 | 48 Str Sect 1 | 112 | Tinkle Bell | 101 Glock |
+| 49 | String Ensemble 2 | 49 Str Sect 2 | 113 | Agogo | 126 WaterBells |
+| 50 | Synth Strings 1 | 50 Str Sect 3 | 114 | Steel Drums | 126 WaterBells |
+| 51 | Synth Strings 2 | 50 Str Sect 3 | 115 | Woodblock | 120 Castanets |
+| 52 | Choir Aahs | 34 Chorale | 116 | Taiko Drum | 117 Taiko |
+| 53 | Voice Oohs | 34 Chorale | 117 | Melodic Tom | 113 MelodicTom |
+| 54 | Synth Voice | 34 Chorale | 118 | Synth Drum | 115 Elec Perc1 |
+| 55 | Orchestra Hit | 122 Orche Hit | 119 | Reverse Cymbal | 119 Cymbal |
+| 56 | Trumpet | 88 Trumpet 1 | 120 | Guitar Fret Noise | 62 Elec Gtr 2 |
+| 57 | Trombone | 90 Trombone 1 | 121 | Breath Noise | 111 BreathPipe |
+| 58 | Tuba | 94 Tuba | 122 | Seashore | 119 Cymbal |
+| 59 | Muted Trumpet | 89 Trumpet 2 | 123 | Bird Tweet | 124 Bird Tweet |
+| 60 | French Horn | 92 Fr Horn 1 | 124 | Telephone Ring | 123 Telephone |
+| 61 | Brass Section | 95 Brs Sect 1 | 125 | Helicopter | 116 Elec Perc2 |
+| 62 | Synth Brass 1 | 24 Syn Brass1 | 126 | Applause | 119 Cymbal |
+| 63 | Synth Brass 2 | 25 Syn Brass2 | 127 | Gunshot | 114 Deep Snare |
+
+</Accordion>
+
+## PCM waves
+
+PCM partials play one of 128 waves from `MT32PcmBank.Shared`, generated in code at 32 kHz the first time an LA synth is created. Choose one with `MT32PartialParams.Pcm(wave)` and the `MT32Pcm` constants (for example `MT32Pcm.PianoAttack` or `MT32Pcm.ChoirAah`), or from the drop-down in the [Timbre Editor](/synthesizers/la/guide#the-timbre-editor).
+
+| Range | Contents |
+|---|---|
+| 0–31 | Percussion one-shots: kicks, snares, toms, hi-hats, cymbals and Latin percussion |
+| 32–62 | Tonal attack transients: hammers, plucks, bows, breaths, mallets and bells |
+| 63–79 | Loops: whistle, choirs, strings, flute, reed and brass, organs and accordion, vibes, electric piano, bell, glass, noise and breath |
+| 80–95 | Single-cycle spectra: sine, triangle, pulses, organ and reed shapes |
+| 96–103 | More instrument loops: piano, bright strings, sitar, harmonica, sax, shakuhachi, sho, bottle |
+| 104–127 | Generated single-cycle "Spectrum 17–40" loops |
+
+<Accordion title="All 128 PCM waves" icon="audio-waveform">
+
+| Wave | Name | Type | Wave | Name | Type |
+|---|---|---|---|---|---|
+| 0 | Kick 1 | one-shot | 64 | Choir Aah | loop |
+| 1 | Kick 2 | one-shot | 65 | Choir Ooh | loop |
+| 2 | Snare 1 | one-shot | 66 | Strings | loop |
+| 3 | Snare 2 | one-shot | 67 | Flute Loop | loop |
+| 4 | Rim Shot | one-shot | 68 | Reed Loop | loop |
+| 5 | Hand Clap | one-shot | 69 | Brass Loop | loop |
+| 6 | Tom | one-shot | 70 | Organ Loop | loop |
+| 7 | Elec Tom | one-shot | 71 | Pipe Loop | loop |
+| 8 | HiHat Cls | one-shot | 72 | Accordion | loop |
+| 9 | HiHat Open | one-shot | 73 | Vibes Loop | loop |
+| 10 | HiHat Pedl | one-shot | 74 | EPno Loop | loop |
+| 11 | Crash Cym | one-shot | 75 | Bell Loop | loop |
+| 12 | Ride Cym | one-shot | 76 | Glass Loop | loop |
+| 13 | Ride Bell | one-shot | 77 | White Noise | loop |
+| 14 | Cowbell | one-shot | 78 | Pink Noise | loop |
+| 15 | Conga Slap | one-shot | 79 | Breath Loop | loop |
+| 16 | Conga Open | one-shot | 80 | Sine | loop |
+| 17 | Bongo | one-shot | 81 | Triangle | loop |
+| 18 | Timbale | one-shot | 82 | Odd Harm | loop |
+| 19 | Agogo | one-shot | 83 | Hollow | loop |
+| 20 | Cabasa | one-shot | 84 | Bright | loop |
+| 21 | Maracas | one-shot | 85 | Nasal | loop |
+| 22 | Claves | one-shot | 86 | Vox | loop |
+| 23 | Quijada | one-shot | 87 | Bassy | loop |
+| 24 | Tambourine | one-shot | 88 | Bell Spec | loop |
+| 25 | Castanets | one-shot | 89 | Pulse 25% | loop |
+| 26 | Triangle | one-shot | 90 | Pulse 12% | loop |
+| 27 | Timpani | one-shot | 91 | Saw Soft | loop |
+| 28 | Taiko | one-shot | 92 | Organ 2 | loop |
+| 29 | Orch Hit | one-shot | 93 | Organ 3 | loop |
+| 30 | Splash Cym | one-shot | 94 | Clarinet | loop |
+| 31 | Wood Block | one-shot | 95 | Oboe | loop |
+| 32 | Piano Atk | one-shot | 96 | Piano Loop | loop |
+| 33 | EPiano Atk | one-shot | 97 | Strings 2 | loop |
+| 34 | Flute Atk | one-shot | 98 | Sitar Loop | loop |
+| 35 | Bow Atk | one-shot | 99 | Harmonica | loop |
+| 36 | Brass Atk | one-shot | 100 | Sax Loop | loop |
+| 37 | Guitar Atk | one-shot | 101 | Shakuhachi | loop |
+| 38 | Slap Atk | one-shot | 102 | Sho Loop | loop |
+| 39 | Bass Atk | one-shot | 103 | Bottle Loop | loop |
+| 40 | Bell Atk | one-shot | 104 | Spectrum 17 | loop |
+| 41 | Mallet Atk | one-shot | 105 | Spectrum 18 | loop |
+| 42 | Vibes | one-shot | 106 | Spectrum 19 | loop |
+| 43 | Marimba | one-shot | 107 | Spectrum 20 | loop |
+| 44 | Xylophone | one-shot | 108 | Spectrum 21 | loop |
+| 45 | Glock | one-shot | 109 | Spectrum 22 | loop |
+| 46 | Tube Bell | one-shot | 110 | Spectrum 23 | loop |
+| 47 | Harp Atk | one-shot | 111 | Spectrum 24 | loop |
+| 48 | Koto Atk | one-shot | 112 | Spectrum 25 | loop |
+| 49 | Sitar Atk | one-shot | 113 | Spectrum 26 | loop |
+| 50 | Harpsi Atk | one-shot | 114 | Spectrum 27 | loop |
+| 51 | Clavi Atk | one-shot | 115 | Spectrum 28 | loop |
+| 52 | Pizz Atk | one-shot | 116 | Spectrum 29 | loop |
+| 53 | Steel Drum | one-shot | 117 | Spectrum 30 | loop |
+| 54 | Noise Burst | one-shot | 118 | Spectrum 31 | loop |
+| 55 | Breath | one-shot | 119 | Spectrum 32 | loop |
+| 56 | Click | one-shot | 120 | Spectrum 33 | loop |
+| 57 | Thump | one-shot | 121 | Spectrum 34 | loop |
+| 58 | Bird | one-shot | 122 | Spectrum 35 | loop |
+| 59 | Kalimba | one-shot | 123 | Spectrum 36 | loop |
+| 60 | Organ Clik | one-shot | 124 | Spectrum 37 | loop |
+| 61 | Reed Atk | one-shot | 125 | Spectrum 38 | loop |
+| 62 | Celesta | one-shot | 126 | Spectrum 39 | loop |
+| 63 | Whistle | loop | 127 | Spectrum 40 | loop |
+
+</Accordion>
+
+One-shot waves end on their own (with a short fade on the tail), so a PCM partial playing one is finished when the wave is, even if the key is held. Pair it with a synth partial or a looped wave for a sustained sound: that's the LA recipe.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="LA synth guide" icon="monitor-speaker" href="/synthesizers/la/guide">
+    Parts, the rhythm part, partial reserve and reverb.
+  </Card>
+  <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
+    Upload timbres, remap rhythm keys and point patches at your own sounds.
+  </Card>
+</Columns>

@@ -1,18 +1,384 @@
 ---
 title: "Using the SoundFont sampler"
 sidebarTitle: "Sampler guide"
-description: "Play MIDI through SoundFont 2 banks: loading .sf2 files, choosing presets, reverb and chorus, and polyphony settings."
+description: "Play MIDI through SoundFont 2 banks: creating the sampler asset, importing .sf2 and .dls files, bank and preset selection, reverb and chorus, polyphony, interpolation and memory."
 icon: "library"
 ---
 
-The SoundFont sampler is Sonority's general-purpose General MIDI synth. It loads SoundFont 2 banks, plays them with full generator and modulator support, and falls back to the built-in Sonority GM bank when you have not supplied one.
+The SoundFont sampler is Sonority's general-purpose General MIDI synth. It plays SoundFont 2 banks with their generators, envelopes, LFOs, filters and modulators, follows General MIDI and GS conventions for banks and drum kits, and falls back to the built-in [Sonority GM](/synthesizers/soundfont/sonority-gm) bank when you haven't supplied one. If you're new to samplers, read [Wavetables and SoundFonts](/synthesizers/soundfont/wavetable-synthesis) first.
 
-## On this page
+<Columns cols={3}>
+  <Card title="Zero assets" icon="sparkles">
+    Leave the bank empty and it plays the procedurally generated **Sonority GM**: 128 programs and 8 drum kits.
+  </Card>
+  <Card title="Bring your own" icon="file-audio">
+    Drop in any SoundFont 2 (`.sf2`) or DLS (`.dls`) bank. Layer a small custom bank over a big GM one.
+  </Card>
+  <Card title="Real-time safe" icon="gauge">
+    No allocations or locks while rendering. Voices, effects and channel state are preallocated.
+  </Card>
+</Columns>
 
-- Creating a SoundFont synthesizer asset
-- Importing and assigning `.sf2` banks
-- Bank and preset selection, percussion on channel 10
-- Reverb, chorus, polyphony and interpolation quality
-- Memory and loading considerations
+## Set it up in a minute
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the sampler asset">
+    In the Project window choose **Create > Sonority > Synthesizers > SoundFont Sampler**. This creates a `SoundFontSynthesizerAsset` named *SoundFont Sampler*.
+  </Step>
+  <Step title="Pick a bank (or don't)">
+    Leave **Sound Font** empty to use the built-in Sonority GM bank, or drag an imported `.sf2` / `.dls` asset into it. See [Importing banks](#importing-sf2-and-dls-banks) below.
+  </Step>
+  <Step title="Assign it to a player">
+    Select a GameObject with a [`MidiPlayer`](/midi/midi-player), set its **Song** to a `.mid` asset and its **Synthesizer** to the sampler asset. For live notes from code, use a [`SynthesizerSource`](/midi/synthesizer-source) instead.
+  </Step>
+  <Step title="Press Play">
+    The player creates its own synthesizer instance when it's enabled, at the output sample rate, and starts the song.
+  </Step>
+</Steps>
+
+<Warning>
+  A `MidiPlayer` with **no** synthesizer asset falls back to a plain sine synth, not to Sonority GM. To hear the built-in General MIDI bank you need a SoundFont Sampler asset (with its bank left empty) in the **Synthesizer** field.
+</Warning>
+
+## Inspector reference
+
+`SoundFontSynthesizerAsset` (namespace `StefanWebb.Sound`) configures every synth created from it. Changing a field affects synths created afterwards; call `Rebuild()` on a playing `MidiPlayer` or `SynthesizerSource` to apply it immediately.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Sound Font** | `SoundFontAsset` | none | The bank to play. Empty means the built-in procedural Sonority GM bank. If the bank fails to parse, an error is logged and Sonority GM is used instead. |
+| **Fallback Sound Font** | `SoundFontAsset` | none | A second bank searched for programs the main bank lacks, for example a big GM bank behind a small custom one. |
+| **Procedural Gm Fallback** | `bool` | `false` | With a main bank assigned and no fallback bank, let Sonority GM fill in any missing programs. |
+| **Polyphony** | `int` (8–256) | `128` | Maximum simultaneous voices. Released and quiet voices are stolen first. |
+| **Interpolation** | `SampleInterpolation` | `Hermite` | Resampling quality: `Hermite` (best), `Linear` (cheaper) or `None` (gritty, lo-fi). |
+| **Reverb Level** | `float` (0–2) | `0.6` | Output level of the reverb bus. `0` switches the reverb off entirely. |
+| **Reverb Room Size** | `float` (0–1) | `0.65` | Tail length: larger values give longer tails. |
+| **Reverb Damping** | `float` (0–1) | `0.45` | High-frequency damping of the reverb tail. |
+| **Chorus Level** | `float` (0–3) | `1.2` | Output level of the chorus bus. `0` switches the chorus off entirely. |
+| **Master Volume** | `float` (0–2) | `1` | Overall output gain of the synth. |
+
+<Note>
+  A *preset* in a SoundFont uses one or more *zones* that each play one sample. Polyphony counts zones, not notes: a layered stereo piano can use two or four voices per key.
+</Note>
+
+## Importing `.sf2` and `.dls` banks
+
+Copy a bank into your `Assets` folder and Sonority's importers turn it into a `SoundFontAsset`:
+
+| Extension | Importer | What happens |
+| --- | --- | --- |
+| `.sf2` | `SoundFontImporter` | The file is validated on import. Structural errors are reported as import errors (the asset is still created, so references survive once you fix the file); recoverable problems appear as import warnings (the first 20 are listed). |
+| `.dls` | `DlsImporter` | DLS Level 1 and Level 2 collections are converted to the SoundFont model by `DlsReader` and stored as `.sf2` data, so they play exactly like any other bank. |
+
+Select the imported asset to open its Inspector:
+
+<Columns cols={3}>
+  <Card title="Bank Info" icon="info">
+    The bank's INFO fields: name, version, sound engine, engineers, copyright, comments and so on.
+  </Card>
+  <Card title="Statistics" icon="chart-column">
+    Preset count (melodic and drum kits), instruments and zones, samples, bit depth, **playback memory** and file size.
+  </Card>
+  <Card title="Preset browser" icon="list-music">
+    A searchable list of every preset as `bank:program`. **Double-click** a preset (or press **Preview**) to hear a short phrase without entering Play Mode.
+  </Card>
+</Columns>
+
+<Callout icon="lightbulb">
+  Need an editable copy of the built-in bank? **Assets > Create > Sonority > General MIDI SoundFont (.sf2)** writes Sonority GM as a real `.sf2` file into the selected folder. Open it in any SoundFont editor, or assign it like any other bank.
+</Callout>
+
+## How presets are chosen
+
+A SoundFont labels each preset with a **bank** (0–127, or 128 for drum kits) and a **program** (0–127). The sampler picks one per MIDI channel using General MIDI and GS rules:
+
+- **Bank Select MSB (CC 0)** sets the bank. Like GS hardware it is latched: the new bank takes effect at the next **Program Change**.
+- **Channel 10** (index `9` in code, `GeneralMidi.PercussionChannel`) is the percussion channel. It always looks in bank 128, and the program number chooses the drum **kit**.
+- A GS **"Use for rhythm part"** SysEx message can turn any other channel into a drum channel (or channel 10 back into a melodic one).
+- General MIDI 2 bank numbers are understood: bank **120** selects the rhythm bank, bank **121** maps to bank 0.
+
+When the exact preset doesn't exist, the sampler degrades gracefully instead of going silent:
+
+```mermaid
+flowchart LR
+  subgraph Melodic["Melodic channel"]
+    direction TB
+    M1["bank B, program P"] -->|missing| M2["bank 0, program P"]
+    M2 -->|missing| M3["program P in any bank"]
+    M3 -->|missing| M4["bank 0, program 0"]
+    M4 -->|missing| M5["first melodic preset"]
+  end
+  subgraph Drums["Percussion channel"]
+    direction TB
+    D1["bank 128, program P<br/>(the kit)"] -->|missing| D2["bank 128, program 0<br/>(standard kit)"]
+    D2 -->|missing| D3["first drum kit"]
+  end
+```
+
+Each step searches **every** bank in order (main bank, then fallback), so a fallback bank fills gaps before the sampler resorts to a different program.
+
+### Selecting presets from code
+
+Channels are zero-based in C#: `0` is MIDI channel 1 and `9` is the drum channel.
+
+```csharp OrganPad.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+public sealed class OrganPad : MonoBehaviour
+{
+    [SerializeField] private SynthesizerSource source;
+
+    public void PlayChurchOrgan()
+    {
+        source.ControlChange(0, MidiController.BankSelectMsb, 0); // bank 0 (General MIDI)
+        source.ProgramChange(0, 19);                               // 19 = Church Organ
+        source.NoteOn(0, 48, 90);
+        source.NoteOn(0, 55, 90);
+        source.NoteOn(0, 60, 90);
+    }
+
+    public void SwitchKit()
+    {
+        source.ProgramChange(GeneralMidi.PercussionChannel, 25); // channel 10: Analog Kit
+        source.NoteOn(GeneralMidi.PercussionChannel, 36, 120);  // kick
+    }
+
+    public void MakeChannel11Drums()
+    {
+        // GS "Use for rhythm part": part A (MIDI channel 11) plays drum kits from bank 128.
+        int address = (0x40 << 14) | (0x1A << 7) | 0x15;
+        source.SendSysEx(SysEx.RolandDataSet(0x10, 0x42, address, new byte[] { 0x02 }));
+    }
+}
+```
+
+## Controllers and expression
+
+Every SoundFont zone carries the ten **default modulators** of the SF2 specification, plus whatever modulators the bank author added. Sonority adds four optional "sound controller" defaults on top.
+
+| Source | Effect | Where it comes from |
+| --- | --- | --- |
+| Note velocity | Loudness (GM concave curve) and filter cutoff | SF2 defaults |
+| CC 1 mod wheel, channel pressure | Vibrato depth | SF2 defaults |
+| CC 7 volume, CC 11 expression | Attenuation | SF2 defaults |
+| CC 10 pan | Stereo position | SF2 defaults |
+| CC 91, CC 93 | Reverb and chorus send | SF2 defaults |
+| Pitch wheel | Pitch, scaled by the RPN 0 bend range | SF2 defaults |
+| CC 71 / 74 | Filter resonance / brightness | Sonority extra |
+| CC 73 / 72 | Attack / release time | Sonority extra |
+| Poly and channel pressure, any CC | Whatever the bank's own modulators route them to | Bank modulators |
+
+The shared synthesizer base handles the rest identically on every Sonority synth: the sustain pedal (CC 64), RPN 0/1/2 (pitch-bend range, fine and coarse tune), all-notes-off, all-sound-off, reset-all-controllers and the GM, GS and XG reset messages.
+
+<Note>
+  The sound-controller extras are neutral at their centre value of 64, so files that never send them sound exactly as authored. Turn them off with `SoundFontSynthesizer.UseSoundControllers = false`.
+</Note>
+
+## Reverb and chorus
+
+The sampler has two effect **send buses** in the classic GS layout: each voice sends to a stereo reverb and a stereo chorus according to its preset's send amounts plus CC 91 and CC 93. The asset exposes the bus levels, room size and damping; the core synth adds width and chorus rate and depth.
+
+<Tabs>
+  <Tab title="Reverb">
+    | Setting | Asset field | Core property | Default |
+    | --- | --- | --- | --- |
+    | Bus level | Reverb Level | `ReverbLevel` | 0.6 |
+    | Tail length | Reverb Room Size | `ReverbRoomSize` | 0.65 |
+    | High-frequency damping | Reverb Damping | `ReverbDamping` | 0.45 |
+    | Stereo width | | `ReverbWidth` | 1 |
+  </Tab>
+  <Tab title="Chorus">
+    | Setting | Asset field | Core property | Default |
+    | --- | --- | --- | --- |
+    | Bus level | Chorus Level | `ChorusLevel` | 1.2 |
+    | LFO rate (Hz) | | `ChorusRateHz` | 0.5 |
+    | Depth (ms) | | `ChorusDepthMs` | 3 |
+  </Tab>
+</Tabs>
+
+Both effects switch themselves off once their input has been silent for longer than their tail, so an idle sampler costs almost nothing. Set a level to `0` to remove an effect completely, for example when your AudioMixer group already has a reverb.
+
+## Polyphony, stealing and quality
+
+<AccordionGroup>
+  <Accordion title="Voice stealing" icon="users">
+    When all voices are busy, the sampler steals the voice with the lowest score: **released** voices first, then the **quietest**, then the **oldest**. A small reserve of extra voices (an eighth of the polyphony, at least 8) lets a stolen voice fade out over a few milliseconds instead of being cut, so stealing doesn't click.
+  </Accordion>
+  <Accordion title="Exclusive classes (choke groups)" icon="hand">
+    Zones with the same *exclusive class* on the same channel cut each other off: the classic case is a closed hi-hat silencing an open one. Banks set this per zone; [wave soundbanks](/synthesizers/soundfont/wave-soundbanks) expose it as **Choke Group**.
+  </Accordion>
+  <Accordion title="Interpolation" icon="spline">
+    | Mode | Cost | Character |
+    | --- | --- | --- |
+    | `Hermite` | Highest | 4-point, third-order: clean, the default |
+    | `Linear` | Lower | Slightly duller highs on heavily transposed samples |
+    | `None` | Lowest | Nearest sample: aliasing, crunchy, deliberately retro |
+
+    Interpolation can be changed at any time on a running synth through the core `Interpolation` property.
+  </Accordion>
+  <Accordion title="Attenuation convention" icon="volume-1">
+    Most SoundFonts were voiced on EMU hardware, which applies only 40% of a zone's `initialAttenuation`. Sonority does the same by default (`AttenuationScale = 0.4`), so third-party banks sound balanced. Set it to `1.0` for the literal specification value. Velocity, CC 7 and CC 11 are never scaled.
+  </Accordion>
+  <Accordion title="Headroom" icon="audio-lines">
+    Every voice is multiplied by `Gain` (default `0.7`) before the effects, leaving room for dense General MIDI arrangements. Use the asset's **Master Volume** for the overall level and `Gain` only if a particular bank clips or sounds thin.
+  </Accordion>
+</AccordionGroup>
+
+### Tuning the core synth from your own asset
+
+The asset exposes the common settings. To reach the rest (`Gain`, `AttenuationScale`, `ReverbWidth`, chorus rate and depth, `UseSoundControllers`), wrap it in your own `SynthesizerAsset`:
+
+```csharp TunedSoundFontAsset.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synthesis;
+using StefanWebb.Sound.Synths.SoundFont;
+using UnityEngine;
+
+[CreateAssetMenu(menuName = "My Game/Tuned SoundFont Sampler")]
+public sealed class TunedSoundFontAsset : SynthesizerAsset
+{
+    [SerializeField] private SoundFontSynthesizerAsset baseSettings;
+
+    public override ISynthesizer CreateSynthesizer()
+    {
+        var synth = (SoundFontSynthesizer)baseSettings.CreateSynthesizer();
+        synth.AttenuationScale = 1f;   // literal SF2 attenuation instead of the EMU 0.4 convention
+        synth.Gain = 0.5f;             // more headroom for a dense mix (default 0.7)
+        synth.ReverbWidth = 0.6f;
+        synth.ChorusRateHz = 0.8f;
+        synth.ChorusDepthMs = 4f;
+        synth.UseSoundControllers = false; // ignore CC 71–74
+        return synth;
+    }
+}
+```
+
+## Layering banks
+
+The sampler can search **several banks in order**. That lets you replace a handful of instruments without building a whole General MIDI bank:
+
+```mermaid
+flowchart LR
+  P["Program Change<br/>channel 3, program 33"] --> A{"Custom bank<br/>has 0:33?"}
+  A -- yes --> X["Play the custom<br/>finger bass"]
+  A -- no --> B{"Fallback bank<br/>has 0:33?"}
+  B -- yes --> Y["Play the fallback's<br/>preset"]
+  B -- no --> Z["Fallback chain<br/>(see above)"]
+```
+
+In the Inspector, set **Fallback Sound Font**, or tick **Procedural Gm Fallback** to use Sonority GM as the safety net. In code, pass a list to the `SoundFontSynthesizer` constructor:
+
+```csharp LayeredBanks.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.SoundFont;
+
+public static class LayeredBanks
+{
+    public static SoundFontSynthesizer Create(SoundFontAsset custom)
+    {
+        // Search order: the custom bank first, then the built-in GM bank for everything else.
+        var synth = new SoundFontSynthesizer(new[] { custom.SoundFont, ProceduralGeneralMidiBank.Shared }, polyphony: 96)
+        {
+            Interpolation = SampleInterpolation.Linear,
+            ReverbLevel = 0.4f,
+        };
+        return synth;
+    }
+}
+```
+
+<Note>
+  A synthesizer you construct yourself is not initialized yet. Hosts such as `MidiPlayer` call `Initialize(sampleRate)` for you; if you render it directly (for example offline), call `Initialize` first. See [Custom synthesizers](/synthesizers/custom-synthesizers) for the full contract.
+</Note>
+
+## Memory and loading
+
+A `SoundFontAsset` stores the raw file bytes and parses them **lazily**, the first time a synth needs them. The parsed bank is immutable and shared, thread-safely, by every synthesizer that plays it, so ten `MidiPlayer`s on one bank cost one copy of the samples.
+
+| What | Cost | Notes |
+| --- | --- | --- |
+| Sample memory | 4 bytes per sample point | Samples are held as 32-bit floats, roughly **twice** the size of 16-bit sample data in the file. The Inspector's *Playback memory* line shows the exact figure. |
+| First use of a bank | Parse + build playback data | Noticeable for large banks; do it during loading. |
+| Sonority GM | About a second of CPU, once per session | Generated in code and cached for the lifetime of the process. |
+| Unity import | The `.sf2` bytes are stored in the asset | They ship with your build like any other asset. |
+
+### Avoiding a first-note hitch
+
+`MidiPlayer` and `SynthesizerSource` create their synthesizer in `OnEnable`, on the main thread. If the bank isn't ready, that frame pays for parsing (or for generating Sonority GM). Warm it up during a loading screen instead:
+
+```csharp MusicBootstrap.cs
+using System.Threading.Tasks;
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class MusicBootstrap : MonoBehaviour
+{
+    [SerializeField] private SoundFontSynthesizerAsset sampler;
+    [SerializeField] private GameObject music; // holds the MidiPlayer; starts inactive
+
+    private async void Start()
+    {
+        // The built-in Sonority GM bank: generated once per session, on a worker thread.
+        await SoundFontSynthesizerAsset.PreloadProceduralBankAsync();
+
+        // An assigned .sf2: parse it and build its playback data off the main thread.
+        var bank = sampler.soundFont;
+        if (bank != null) await Task.Run(() => bank.Preload());
+
+        // MidiPlayer creates its synthesizer in OnEnable, which is now instant.
+        music.SetActive(true);
+    }
+}
+```
+
+| Method | Thread | What it does |
+| --- | --- | --- |
+| `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` | Starts a worker task | Generates Sonority GM if it hasn't been generated yet. Safe to call repeatedly. |
+| `SoundFontAsset.Preload()` | Any | Parses the bank and builds its playback data. Returns `false` if the bank is invalid. |
+| `SoundFontSynthesizerAsset.Preload()` | Main | Prepares the main bank (or Sonority GM) and the fallback bank. |
+
+## What's supported
+
+<AccordionGroup>
+  <Accordion title="Supported" icon="circle-check" defaultOpen>
+    - SoundFont **2.01–2.04** files, including **24-bit** samples (`sm24`, version 2.04 and later)
+    - **DLS Level 1 and 2** collections (converted on import)
+    - Preset and instrument zones, global zones, key and velocity ranges, additive preset offsets
+    - Volume and modulation **DAHDSR envelopes**, vibrato and modulation **LFOs**, a resonant **low-pass filter**
+    - Default and custom **modulators** with linear, concave, convex and switch curves, unipolar and bipolar sources
+    - Loop modes: no loop, continuous loop, and loop-until-release
+    - Exclusive classes, stereo sample pairs, sample-rate conversion and pitch correction
+    - GS rhythm-part SysEx and GM2 bank numbers
+  </Accordion>
+  <Accordion title="Not supported" icon="circle-x">
+    - **SF3** (Ogg Vorbis-compressed) banks: they are rejected with an error. Convert them back to SF2 in a SoundFont editor.
+    - **Linked modulators** (a modulator whose destination is another modulator): they evaluate to 0.
+    - **Linked sample chains** beyond simple stereo pairs: played as mono.
+    - **NRPN** edits (GS/XG NRPN part parameters and SF2 NRPN generator offsets) are ignored.
+    - **Sostenuto** (CC 66) and **soft pedal** (CC 67) have no effect; the sustain pedal (CC 64) works.
+    - DLS waves that aren't 8- or 16-bit PCM are skipped with an import warning; multichannel DLS waves use their first channel.
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+  Many SoundFonts found online are not licensed for redistribution in a game. Check the terms before you ship one. See [Use your own SoundFont](/cookbook/your-own-soundfont) and [Legal & credits](/resources/legal).
+</Warning>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="The Sonority GM bank" icon="sparkles" href="/synthesizers/soundfont/sonority-gm">
+    What's inside the built-in bank and how it was made.
+  </Card>
+  <Card title="Wave soundbanks" icon="waves" href="/synthesizers/soundfont/wave-soundbanks">
+    Build instruments from your own AudioClips.
+  </Card>
+  <Card title="Use your own SoundFont" icon="chef-hat" href="/cookbook/your-own-soundfont">
+    A step-by-step recipe, including licence checks.
+  </Card>
+  <Card title="Channel routing" icon="split" href="/midi/channel-routing">
+    Send the drums to the sampler and everything else to another synth.
+  </Card>
+</Columns>

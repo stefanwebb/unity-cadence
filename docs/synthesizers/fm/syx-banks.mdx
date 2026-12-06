@@ -1,17 +1,201 @@
 ---
 title: "Loading DX7 .syx banks"
 sidebarTitle: "DX7 .syx banks"
-description: "Import 32-voice DX7 SysEx cartridge files and single voices, and assign them to the FM synthesizer."
+description: "Import 32-voice DX7 SysEx cartridge files and single voices, assign them to the FM synthesizer, send patches over SysEx at runtime, and work with the formats in code."
 icon: "hard-drive-download"
 ---
 
-Decades of DX7 patches exist as `.syx` SysEx dumps. Sonority imports `.syx` files as SysEx assets and the FM synthesizer can read 32-voice bulk dumps and single-voice dumps from them.
+Decades of DX7 patches exist as `.syx` files: System Exclusive dumps of the instrument's voice memory. Sonority imports `.syx` files as `SysExAsset`s, and the FM synthesizer reads 32-voice bulk dumps, single-voice dumps and parameter changes from them, bit-compatibly with DX7 librarians and other DX7-format tools.
 
-## On this page
+## The formats
 
-- Importing `.syx` files
-- 32-voice packed banks versus single-voice dumps
-- Sending patches over SysEx at runtime
-- A note on patch copyright
+DX7 SysEx messages all start with `F0 43` (Yamaha's manufacturer ID) and end with `F7`. Sonority understands three of them, plus raw voice memory without a header:
 
-{/* TODO(phase2) */}
+| Format | Header | Size | Contains |
+| --- | --- | --- | --- |
+| **32-voice bulk dump** (VMEM) | `F0 43 0n 09 20 00` | 4104 bytes | A whole cartridge: 32 voices, 128 **packed** bytes each, then a checksum and `F7`. |
+| **Single-voice dump** (VCED) | `F0 43 0n 00 01 1B` | 163 bytes | One voice, 155 **unpacked** bytes (one parameter per byte), checksum and `F7`. |
+| **Parameter change** | `F0 43 1n gp pp vv F7` | 7 bytes | One parameter of the edit buffer: group 0 = voice parameter 0–155, group 2 = function parameter 64–77. |
+| Raw VMEM | none | 4096 bytes | The 32 × 128 bytes of a bulk dump without header or checksum, as some archives store them. |
+
+`n` is the **device channel** (0–15). For single-voice dumps and parameter changes it selects which MIDI channel's edit buffer changes; for bulk dumps it's ignored.
+
+```text
+F0 43 00 09 20 00  [ voice 1: 128 bytes ][ voice 2 ] ... [ voice 32 ]  cs  F7
+│  │  │  │  └──┴─ byte count: 20 00 = 4096 (7 bits per byte)
+│  │  │  └─ format 9: 32 voices
+│  │  └─ substatus 0 (dump), device channel 0
+│  └─ Yamaha
+└─ start of SysEx                                     checksum ┘   └ end of SysEx
+```
+
+The **checksum** is the two's complement of the 7-bit sum of the data bytes. Packed (VMEM) and unpacked (VCED) data describe exactly the same voice; the packed form just squeezes small parameters into shared bytes so 32 voices fit in 4 KB. Sonority converts between them losslessly: loading and saving a bank reproduces the original bytes.
+
+## Import a `.syx` file
+
+<Steps>
+  <Step title="Copy it into Assets">
+    Drop the `.syx` file anywhere under `Assets`. The importer turns it into a `SysExAsset`: the raw bytes plus the individual `F0 ... F7` messages it contains. (The same asset type carries MT-32 setups and any other device data.)
+  </Step>
+  <Step title="Add it to a DX7 FM asset">
+    Select your `DX7SynthesizerAsset` and add the asset to **Voice Banks (.syx)**. The list order decides the program ranges: the first bank answers programs 0–31, the second 32–63, and so on.
+  </Step>
+  <Step title="Turn General MIDI Mapping off">
+    With mapping on, program numbers are General MIDI programs and always pick built-in patches. Untick **General MIDI Mapping** so Program Change selects voices from your banks.
+  </Step>
+  <Step title="Check the voices">
+    The Inspector now lists your banks as *Bank 1: name (programs 0–31)* and so on. Click a voice to hear it, double-click to open it in the [patch editor](/synthesizers/fm/patch-editor).
+  </Step>
+</Steps>
+
+### What a file can contain
+
+`DX7Bank.LoadAll` (used by the asset) extracts everything it can find:
+
+```mermaid
+flowchart LR
+  F[".syx file"] --> S["SysExAsset<br/><small>bytes + F0…F7 messages</small>"]
+  S --> L["DX7Bank.LoadAll"]
+  L --> B1["Bulk dump → a bank<br/><small>'Name'</small>"]
+  L --> B2["2nd bulk dump → a bank<br/><small>'Name 2'</small>"]
+  L --> B3["Single-voice dumps → banks<br/>of up to 32 voices<br/><small>'Name (voices)'</small>"]
+  B1 --> SY["DX7 synth<br/><small>programs 0–31, 32–63, …</small>"]
+  B2 --> SY
+  B3 --> SY
+```
+
+- A file with **several bulk dumps** (some collections concatenate cartridges) becomes several banks, each taking the next 32 programs.
+- **Single-voice dumps** are gathered into extra banks of up to 32 voices, in file order; unused slots hold *INIT VOICE*.
+- A **headerless 4096-byte** file is read as raw voice memory.
+- A file with no DX7 voice data logs a warning and contributes nothing. If no banks load at all, the synth falls back to the built-in banks.
+
+<Note>
+  The decoders are forgiving, like the real instrument. A **wrong or missing checksum** is reported (the Inspector shows a warning on that bank) but the voices still load, and **out-of-range values** found in damaged dumps are clamped into range. A file holding a single bulk dump whose final `F7` is missing is still recognised.
+</Note>
+
+## Choosing voices
+
+In bank mode, Program Change picks a voice by number:
+
+| Program | Voice |
+| --- | --- |
+| 0–31 | Voices 1–32 of bank 1 |
+| 32–63 | Voices 1–32 of bank 2 |
+| 64–127 | Banks 3 and 4, wrapping around the loaded banks |
+
+**Bank Select** (CC 0, or CC 32 when CC 0 is 0) extends the range: the absolute voice is `bank × 128 + program`, taken modulo the number of loaded banks. Set each channel's starting voice with **Initial Programs**; the Inspector shows which voice each channel will get.
+
+## Sending patches over SysEx at runtime
+
+Everything the synth receives as SysEx is applied directly, just like on the hardware. Send messages through `MidiPlayer.SendSysEx`, `SynthesizerSource.SendSysEx`, the player's **Startup SysEx** list (sent whenever its synths are created), or as SysEx events inside a `.mid` file.
+
+| Message | Effect |
+| --- | --- |
+| Single-voice dump on device channel `n` | Replaces the edit buffer of MIDI channel `n + 1` (index `n`). Heard on the next note, until that channel's next Program Change. |
+| Voice parameter change (group 0) on channel `n` | Changes one parameter of channel `n`'s edit buffer, even on sounding notes. Parameter 155 switches operators on and off (bit 5 = OP1 … bit 0 = OP6). |
+| Function parameter change (group 2) on channel `n` | Changes channel `n`'s mono mode, bend range, portamento or controller routing. |
+| 32-voice bulk dump | Replaces the **first loaded bank** (the "internal memory"); channels playing from it switch to the new voices. Only heard in bank mode. |
+
+`DX7SysEx` builds every one of these for you:
+
+```csharp FmSysExDemo.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.DX7;
+using UnityEngine;
+
+public sealed class FmSysExDemo : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+
+    public void SendVoice()
+    {
+        DX7Patch patch = DX7BuiltInBanks.Create(1)[5];            // ORCH HIT from Sonority FM 2
+        player.SendSysEx(DX7SysEx.CreateSingleVoiceDump(patch, 2)); // device channel 2 = MIDI channel 3
+
+        // Tweak it: maximum feedback, and a pitch-bend range of 7 semitones on the same channel.
+        player.SendSysEx(DX7SysEx.CreateVoiceParameterChange(2, DX7Parameters.Feedback, 7));
+        player.SendSysEx(DX7SysEx.CreateFunctionParameterChange(2, DX7Parameters.FunctionPitchBendRange, 7));
+    }
+}
+```
+
+<Note>
+  In a `MidiPlayer` with [channel routing](/midi/channel-routing), SysEx goes to **every** synthesizer by default. Other synths ignore Yamaha messages, so DX7 dumps are safe to send alongside MT-32 setups.
+</Note>
+
+<Callout icon="lightbulb">
+  For edits from game code you don't need SysEx at all: `QueueOperatorParameter`, `QueueParameter`, `QueueFunctionParameter` and `QueuePatch` do the same thing without building messages. See [Editing patches live from code](/synthesizers/fm/guide#editing-patches-live-from-code).
+</Callout>
+
+## Working with banks in code
+
+The core types live in `StefanWebb.Sound.Synths.DX7` and don't depend on Unity:
+
+| Type | What it is |
+| --- | --- |
+| `DX7Patch` | One voice: six `DX7Operator`s plus the global parameters, every field holding the raw DX7 value. `new DX7Patch()` is an *INIT VOICE*. |
+| `DX7Bank` | 32 patches and a name. `FromSysEx`, `LoadAll`, `ToSysEx`, `Clone`. |
+| `DX7SysEx` | Encoders, decoders and validators for bulk dumps, single-voice dumps and parameter changes. |
+| `DX7Parameters` | Parameter numbers, names and ranges (`OperatorParameter`, `MaxValue`, `GetName`). |
+| `DX7BuiltInBanks` | Sonority FM 1 and 2: `Create(index)`, `CreateAll()`, `GetSysEx(index)`. |
+| `DX7GmMap` | The General MIDI program and drum maps onto the built-in banks. |
+
+<CodeGroup>
+```csharp ListVoices.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.DX7;
+using UnityEngine;
+
+public sealed class ListVoices : MonoBehaviour
+{
+    [SerializeField] private SysExAsset[] cartridges;
+
+    private void Start()
+    {
+        foreach (var asset in cartridges)
+            foreach (DX7Bank bank in DX7Bank.LoadAll(asset.Bytes, asset.name))
+                for (var v = 0; v < bank.Count; v++)
+                    Debug.Log($"{bank.Name} {v + 1:00} {bank[v].Name} (algorithm {bank[v].AlgorithmNumber})");
+    }
+}
+```
+
+```csharp SwapBanksAtRuntime.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synths.DX7;
+using UnityEngine;
+
+// Swaps the cartridges of a playing synth, e.g. per level.
+// The DX7 FM asset should have General MIDI Mapping turned off.
+public sealed class SwapBanksAtRuntime : MonoBehaviour
+{
+    [SerializeField] private SynthesizerSource source;
+    [SerializeField] private SysExAsset[] cartridges;
+
+    public void Apply()
+    {
+        // Decodes and compiles on the calling thread (allocates); the swap itself is queued
+        // to the audio thread, after which every channel re-selects its current program.
+        var banks = DX7SynthesizerAsset.LoadBanks(cartridges);
+        if (source.SynthesizerInstance is DX7Synthesizer dx7) dx7.SetBanks(banks);
+    }
+}
+```
+</CodeGroup>
+
+To write a bank, call `bank.ToSysEx()` (or `DX7SysEx.CreateBulkDump(patches)`) and save the bytes as a `.syx` file; `DX7SysEx.CreateSingleVoiceDump(patch)` does the same for one voice. The [patch editor](/synthesizers/fm/patch-editor) does both from its toolbar.
+
+## A note on patch copyright
+
+<Warning>
+  The original factory cartridges and most commercial DX7 banks are copyrighted, and many "free" banks online are copies of them. Sonority doesn't include any of them. Load banks you have the right to use, and if you ship a bank inside your game, make sure its licence allows redistribution. When in doubt, design your own in the [patch editor](/synthesizers/fm/patch-editor) or start from the [Sonority FM banks](/synthesizers/fm/patch-list), which are MIT-licensed. See [Legal & credits](/resources/legal).
+</Warning>
+
+<Columns cols={2}>
+  <Card title="Play a DX7 bank you own" icon="chef-hat" href="/cookbook/dx7-bank">
+    The import-to-playback recipe, start to finish.
+  </Card>
+  <Card title="FM synth guide" icon="atom" href="/synthesizers/fm/guide">
+    Bank mode, GM mapping, voices and controllers.
+  </Card>
+</Columns>
