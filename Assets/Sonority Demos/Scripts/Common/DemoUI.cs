@@ -111,11 +111,25 @@ namespace Sonority.Demos
                 onChange?.Invoke(e.newValue);
             });
             if (!string.IsNullOrEmpty(tooltip)) row.tooltip = tooltip;
+            s.userData = new SliderInfo { Value = v, Format = format };
             row.Add(l);
             row.Add(s);
             row.Add(v);
             parent?.Add(row);
             return s;
+        }
+
+        private sealed class SliderInfo
+        {
+            public Label Value;
+            public Func<float, string> Format;
+        }
+
+        /// <summary>Sets a slider made by <see cref="SliderRow"/> without notifying, updating its readout.</summary>
+        public static void SetSlider(Slider s, float value)
+        {
+            s.SetValueWithoutNotify(value);
+            if (s.userData is SliderInfo info) info.Value.text = info.Format != null ? info.Format(value) : value.ToString("0.00");
         }
 
         /// <summary>A styled toggle.</summary>

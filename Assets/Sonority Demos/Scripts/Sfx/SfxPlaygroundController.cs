@@ -159,7 +159,7 @@ namespace Sonority.Demos
             _voiceSummary = DemoUI.Text("", "sd-small", "sd-amber");
             _voiceSummary.style.marginTop = 4;
             voices.Add(_voiceSummary);
-            for (var i = 0; i < 9; i++)
+            for (var i = 0; i < 7; i++)
             {
                 var l = DemoUI.Text("", "sd-tiny");
                 l.style.color = new Color(0.85f, 0.82f, 0.95f);
@@ -443,15 +443,17 @@ namespace Sonority.Demos
         {
             switch (step)
             {
-                case 0: player.AutoMove = new Vector2(0.3f, 1f); break;
+                case 0: player.AutoMove = new Vector2(-0.35f, -1f); break;
                 case 1: Activate("crystal"); break;
-                case 2: Activate("bell"); Talk(); break;
-                case 3: Activate("bell"); Activate("bell"); Activate("bell"); break;
-                case 4: Swarm(); break;
-                case 5: Activate("gong"); Activate("gong"); break;
-                case 6: Activate("crates"); break;
-                case 7: Alarm(); player.AutoMove = Vector2.zero; break;
-                case 8: _lab.Generate(StefanWebb.Sound.Sfxr.SfxrPreset.LaserShoot); break;
+                case 2: Activate("crates"); break;
+                case 3: player.AutoMove = new Vector2(1f, 0f); break;
+                case 5: Activate("gong"); break;
+                case 6: Activate("gong"); player.AutoMove = new Vector2(0f, 0.6f); break;
+                case 7: _lab.Generate(StefanWebb.Sound.Sfxr.SfxrPreset.LaserShoot); break;
+                case 8: player.AutoMove = Vector2.zero; break;
+                case 9: Swarm(); Talk(); break;
+                case 10: Activate("bell"); Activate("bell"); break;
+                case 11: Alarm(); Activate("crystal"); break;
             }
         }
     }

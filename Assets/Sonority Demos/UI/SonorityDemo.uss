@@ -27,7 +27,8 @@
 .sd-header {
     flex-direction: row;
     align-items: center;
-    height: 64px;
+    height: 76px;
+    flex-shrink: 0;
     padding-left: 18px;
     padding-right: 18px;
     background-color: rgba(10, 7, 24, 0.86);
@@ -51,7 +52,7 @@
 .sd-chip--amber { background-color: rgba(255, 181, 71, 0.14); border-color: rgba(255, 181, 71, 0.5); color: var(--amber); }
 
 /* ---------- layout ---------- */
-.sd-body { flex-grow: 1; flex-direction: row; padding: 12px; }
+.sd-body { flex-grow: 1; flex-shrink: 1; flex-direction: row; padding: 12px; overflow: hidden; }
 .sd-column { width: 360px; flex-shrink: 0; }
 .sd-column--wide { width: 440px; }
 .sd-center { flex-grow: 1; }
@@ -64,6 +65,7 @@
     flex-direction: row;
     align-items: center;
     min-height: 36px;
+    flex-shrink: 0;
     padding-left: 18px;
     padding-right: 18px;
     background-color: rgba(10, 7, 24, 0.86);

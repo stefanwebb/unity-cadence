@@ -15,7 +15,7 @@ namespace Sonority.Demos
     {
         [SerializeField] private Camera followCamera;
         [SerializeField] private Transform ears;
-        [SerializeField] private Vector3 cameraOffset = new Vector3(0f, 15f, -13f);
+        [SerializeField] private Vector3 cameraOffset = new Vector3(0f, 21f, -15f);
         [SerializeField] private float walkSpeed = 4.5f;
         [SerializeField] private float runSpeed = 8.5f;
         [SerializeField] private float jumpSpeed = 6f;

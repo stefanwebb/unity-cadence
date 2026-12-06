@@ -100,7 +100,9 @@ namespace Sonority.Demos
                     continue;
                 }
                 it.Element.style.display = DisplayStyle.Flex;
-                var p = RuntimePanelUtils.CameraTransformWorldToPanel(_layer.panel, world, cam);
+                // Viewport → panel coordinates (the camera covers the whole panel).
+                var size = _layer.layout.size;
+                var p = new Vector2(view.x * size.x, (1f - view.y) * size.y);
                 var w = it.Element.resolvedStyle.width;
                 var h = it.Element.resolvedStyle.height;
                 it.Element.style.left = p.x - (float.IsNaN(w) ? 0 : w * 0.5f);

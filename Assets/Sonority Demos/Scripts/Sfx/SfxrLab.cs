@@ -38,8 +38,8 @@ namespace Sonority.Demos
 
         private static readonly SfxrParamId[] Editable =
         {
-            SfxrParamId.StartFrequency, SfxrParamId.Slide, SfxrParamId.SustainTime, SfxrParamId.DecayTime,
-            SfxrParamId.VibratoDepth, SfxrParamId.LowPassCutoff, SfxrParamId.SquareDuty, SfxrParamId.RepeatSpeed,
+            SfxrParamId.StartFrequency, SfxrParamId.Slide, SfxrParamId.DecayTime,
+            SfxrParamId.VibratoDepth, SfxrParamId.LowPassCutoff, SfxrParamId.RepeatSpeed,
         };
 
         /// <summary>Builds the panel.</summary>
@@ -130,7 +130,7 @@ namespace Sonority.Demos
             _info.text = SfxrPresets.DisplayName(_preset) + "  ·  " + p.waveType + "  ·  " + p.DurationSeconds.ToString("0.00") + " s  ·  seed " + p.seed;
             _code.text = p.ToCompactString();
             _syncing = true;
-            foreach (var (id, slider) in _sliders) slider.SetValueWithoutNotify(p[id]);
+            foreach (var (id, slider) in _sliders) DemoUI.SetSlider(slider, p[id]);
             _syncing = false;
             if (play) Play();
         }

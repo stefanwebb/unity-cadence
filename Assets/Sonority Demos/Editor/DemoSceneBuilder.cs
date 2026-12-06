@@ -92,11 +92,11 @@ namespace Sonority.Demos.Editor
         // ---- shared scaffolding ------------------------------------------------------------------
 
         /// <summary>Camera, post-processing volume, ambient light, fog and the dim key light.</summary>
-        internal static Camera Environment(Color fogColor, float fogDensity = 0.012f, bool listenerOnCamera = true)
+        internal static Camera Environment(Color fogColor, float fogDensity = 0.012f, bool listenerOnCamera = true, float keyIntensity = 0.6f, Color? ambient = null)
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.16f, 0.12f, 0.26f);
+            RenderSettings.ambientLight = ambient ?? new Color(0.16f, 0.12f, 0.26f);
             RenderSettings.fog = fogDensity > 0f;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = fogColor;
@@ -122,7 +122,7 @@ namespace Sonority.Demos.Editor
             var light = new GameObject("Key Light").AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(0.75f, 0.7f, 1f);
-            light.intensity = 0.6f;
+            light.intensity = keyIntensity;
             light.shadows = LightShadows.Soft;
             light.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
             return cam;

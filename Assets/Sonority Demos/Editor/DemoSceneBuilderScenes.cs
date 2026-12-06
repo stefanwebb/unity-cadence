@@ -7,6 +7,8 @@ namespace Sonority.Demos.Editor
     {
         public static void RegisterAll()
         {
+            DemoSceneBuilder.Register(DemoSceneSfx.SceneName, DemoSceneSfx.Build);
+            DemoSceneBuilder.Register(DemoSceneEvents.SceneName, DemoSceneEvents.Build);
         }
     }
 }
