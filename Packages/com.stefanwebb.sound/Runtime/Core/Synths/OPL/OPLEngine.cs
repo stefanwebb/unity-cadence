@@ -128,7 +128,8 @@ namespace StefanWebb.Sound.Synths.OPL
         }
 
         /// <summary>True once the operator can no longer be heard.</summary>
-        public bool IsSilent => Stage == OPLEnvelopeStage.Off || Att + LevelAtt >= OPLTables.MaxAttenuation - 8;
+        public bool IsSilent => Stage == OPLEnvelopeStage.Off ||
+                                (Stage != OPLEnvelopeStage.Attack && Att + LevelAtt >= OPLTables.MaxAttenuation - 8);
     }
 
     /// <summary>
