@@ -211,7 +211,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                         lp.Apply(data);
                     }
                     Click(data, rng, SampleRate, click * Peak(data), 2500, 0.003, 0.5, a);
-                }, SampleRate, 0.004, 0.22));
+                }, SampleRate, 0.004, 0.27));
 
         private static SampleSet PipeOrganSet(Context c) => c.Set("Pipe Organ", Roots(36, 48, 60, 72, 84, 96), (note, rng) =>
             Periodic(note, rng, (s, f0) =>
@@ -228,7 +228,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 }, rng);
                 s.AddNoise(200, 6000, f => LowPassMag(f, 2000, 1), 0.012, rng);
                 return fq;
-            }, 0.06, 4096, 1, (data, a, f) => Click(data, rng, SampleRate, 0.12 * Peak(data), Math.Min(8000, f * 3), 0.02, 2, a), SampleRate, 0.05, 0.22));
+            }, 0.06, 4096, 1, (data, a, f) => Click(data, rng, SampleRate, 0.12 * Peak(data), Math.Min(8000, f * 3), 0.02, 2, a), SampleRate, 0.05, 0.27));
 
         private static SampleSet ReedSet(Context c, string name, int[] roots, double slope, double formant, double cutoff, int voices, double detune, double breath) =>
             c.Set(name, roots, (note, rng) => Periodic(note, rng, (s, f0) =>
@@ -236,7 +236,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 var fq = AddHarmonicTone(s, f0, (n, f) => Reed(n, f, slope, formant, cutoff), rng, voices, detune);
                 if (breath > 0) s.AddNoise(300, 7000, f => Formant(f, formant, formant, 1) + 0.2, breath, rng);
                 return fq;
-            }, 0.03, voices > 1 || breath >= 0.02 ? 8192 : 4096, 1, null, SampleRate, 0.02, 0.2));
+            }, 0.03, voices > 1 || breath >= 0.02 ? 8192 : 4096, 1, null, SampleRate, 0.02, 0.26));
 
         private static SampleSet GuitarSet(Context c, string name, Func<int, Rng, double[]> excite, double t60, Action<float[]> post, bool loop = true) =>
             c.Set(name, Roots(40, 52, 64, 76), (note, rng) => Pluck(note, rng, excite, Expo(note, 40, t60, 30), 0.22, 0, post, loop, 0.5));
@@ -261,7 +261,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 var fq = AddHarmonicTone(s, f0, (n, f) => BowedString(n, f, scale), rng, voices, detune, 9000);
                 s.AddNoise(1500, 9000, f => HighPassMag(f, 2500, 1), 0.01, rng);
                 return fq;
-            }, 0.05, voices > 1 ? 16384 : 4096, 1, (data, a, f) => Click(data, rng, SampleRate, 0.05 * Peak(data), 3000, 0.015, 0.7, a), SampleRate, 0.04, 0.2));
+            }, 0.05, voices > 1 ? 16384 : 4096, 1, (data, a, f) => Click(data, rng, SampleRate, 0.05 * Peak(data), 3000, 0.015, 0.7, a), SampleRate, 0.04, 0.26));
 
         private static SampleSet ChoirSet(Context c, string name, bool ooh, int voices, double detune, double slope) =>
             c.Set(name, Roots(48, 60, 72, 84), (note, rng) => Periodic(note, rng, (s, f0) =>
@@ -269,7 +269,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 var fq = AddHarmonicTone(s, f0, (n, f) => Math.Pow(n, -slope) * Vowel(f, ooh), rng, voices, detune, 8000);
                 s.AddNoise(300, 8000, f => Vowel(f, ooh), 0.015, rng);
                 return fq;
-            }, 0.06, voices > 3 ? 16384 : 8192, 1, null, SampleRate, 0.05, 0.2));
+            }, 0.06, voices > 3 ? 16384 : 8192, 1, null, SampleRate, 0.05, 0.26));
 
         private static SampleSet BrassSet(Context c, string name, int[] roots, double cutoff, double formant, int order, int voices, double detune) =>
             c.Set(name, roots, (note, rng) => Periodic(note, rng, (s, f0) =>
@@ -277,7 +277,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 var fq = AddHarmonicTone(s, f0, (n, f) => Brass(n, f, cutoff, formant, order), rng, voices, detune, 9000);
                 s.AddNoise(500, 6000, f => Formant(f, formant, formant, 1), 0.006, rng);
                 return fq;
-            }, 0.03, voices > 1 ? 8192 : 4096, 1, null, SampleRate, 0.02, 0.2));
+            }, 0.03, voices > 1 ? 8192 : 4096, 1, null, SampleRate, 0.02, 0.26));
 
         private static SampleSet WindSet(Context c, string name, int[] roots, Func<int, double, double> amp, double breath, Func<double, double> breathShape,
             double chiff) => c.Set(name, roots, (note, rng) => Periodic(note, rng, (s, f0) =>
@@ -288,11 +288,11 @@ namespace StefanWebb.Sound.Synths.SoundFont
             }, 0.06, breath > 0 ? 8192 : 2048, 1, (data, a, f) =>
             {
                 if (chiff > 0) Click(data, rng, SampleRate, chiff * Peak(data), Math.Min(9000, f * 2.5), 0.012, 1.5, a);
-            }, SampleRate, 0.03, 0.2));
+            }, SampleRate, 0.03, 0.26));
 
         private static SampleSet SynthSet(Context c, string name, int[] roots, Func<int, double, double> amp, int voices, double detune, double maxHz = 9500) =>
             c.Set(name, roots, (note, rng) => Periodic(note, rng, (s, f0) => AddHarmonicTone(s, f0, amp, rng, voices, detune, maxHz),
-                0.01, voices > 1 ? 16384 : 2048, 1, null, SampleRate, 0.004, 0.2));
+                0.01, voices > 1 ? 16384 : 2048, 1, null, SampleRate, 0.004, 0.26));
 
         private static SampleSet InharmonicPadSet(Context c, string name, int[] roots, double[] ratioAmp, int voices, double detune) =>
             c.Set(name, roots, (note, rng) => Periodic(note, rng, (s, f0) =>
@@ -309,7 +309,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
                     }
                 }
                 return fq;
-            }, 0.02, voices > 1 ? 8192 : 4096, 1, null, SampleRate, 0.01, 0.2));
+            }, 0.02, voices > 1 ? 8192 : 4096, 1, null, SampleRate, 0.01, 0.26));
 
         // =====================================================================================================
         // Program table
@@ -592,7 +592,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var brassSection = BrassSet(c, "Brass Section", Roots(36, 48, 60, 72, 84), 3000, 900, 3, 4, 9);
             var mutedTpt = c.Set("Muted Trumpet", Roots(58, 70, 82), (note, rng) => Periodic(note, rng, (s, f0) =>
                 AddHarmonicTone(s, f0, (n, f) => (n == 1 ? 3.0 : 1.0) * Math.Pow(n, -0.3) * (Formant(f, 1800, 700, 2.5) + 0.06) * LowPassMag(f, 5000, 4) * HighPassMag(f, 650, 2), rng, 1, 0, 9000),
-                0.03, 4096, 1, null, SampleRate, 0.02, 0.2));
+                0.03, 4096, 1, null, SampleRate, 0.02, 0.26));
 
             Layer BrassL(SampleSet set, double attack, double filterHz, double modToFilter, double vib) => new Layer
             {
@@ -624,16 +624,16 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var saxLow = ReedSet(c, "Tenor Sax", Roots(38, 50, 62), 0.85, 450, 4500, 1, 0, 0.03);
             var oboe = c.Set("Oboe", Roots(60, 72, 84), (note, rng) => Periodic(note, rng, (s, f0) =>
                 AddHarmonicTone(s, f0, (n, f) => (n == 1 ? 0.35 : 1.0) * Math.Pow(n, -0.5) * (Formant(f, 1100, 500, 3) + Formant(f, 2800, 900, 1.5) + 0.2) * LowPassMag(f, 5000, 3), rng, 1, 0, 9000),
-                0.03, 4096, 1, null, SampleRate, 0.02, 0.2));
+                0.03, 4096, 1, null, SampleRate, 0.02, 0.26));
             var bassoon = c.Set("Bassoon", Roots(36, 48, 60), (note, rng) => Periodic(note, rng, (s, f0) =>
                 AddHarmonicTone(s, f0, (n, f) => Math.Pow(n, -0.6) * (Formant(f, 480, 300, 3) + Formant(f, 1150, 500, 1.4) + 0.15) * LowPassMag(f, 3500, 3), rng, 1, 0, 9000),
-                0.03, 4096, 1, null, SampleRate, 0.02, 0.2));
+                0.03, 4096, 1, null, SampleRate, 0.02, 0.26));
             var clarinet = c.Set("Clarinet", Roots(52, 64, 76, 88), (note, rng) => Periodic(note, rng, (s, f0) =>
             {
                 var fq = AddHarmonicTone(s, f0, (n, f) => (f < 1500 ? ((n & 1) == 1 ? 1.0 : 0.07) : 0.45) / n * LowPassMag(f, 4500, 2), rng, 1, 0, 9000);
                 s.AddNoise(400, 6000, f => 1, 0.008, rng);
                 return fq;
-            }, 0.03, 4096, 1, null, SampleRate, 0.02, 0.2));
+            }, 0.03, 4096, 1, null, SampleRate, 0.02, 0.26));
 
             Layer ReedL(SampleSet set, double attack, double filterHz, double vib, int coarse = 0) => new Layer
             {
@@ -675,7 +675,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
             Layer Lead(SampleSet set, double filterHz = 0, double q = 0) => new Layer
             {
                 Set = set, Attack = 0.004, Release = 0.1, FilterHz = filterHz, FilterQ = q, KeyTrack = filterHz > 0 ? 0.6 : 0,
-                VibDelay = 0.5, VibHz = 5.5, VibCents = 8, Reverb = 0.2, Chorus = 0.1, VolumeDb = -3,
+                VibDelay = 0.5, VibHz = 5.5, VibCents = 8, Reverb = 0.2, Chorus = 0.1, VolumeDb = -1,
             };
             Program(c, 0, 80, GeneralMidi.ProgramNames[80], Lead(square, 4000));
             Program(c, 0, 81, GeneralMidi.ProgramNames[81], Lead(saw, 4500, 4));
@@ -767,7 +767,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var kalimba = MalletSet(c, "Kalimba", Roots(60, 72, 84), 1.0, 24, new[] { 1, 1, 1.0, 5.6, 0.25, 0.1, 14.8, 0.08, 0.03 }, 0.15, 2500);
             var bagpipe = c.Set("Bagpipe", Roots(60, 72, 84), (note, rng) => Periodic(note, rng, (s, f0) =>
                 AddHarmonicTone(s, f0, (n, f) => Math.Pow(n, -0.4) * (1 + Formant(f, 1300, 900, 2)) * LowPassMag(f, 5000, 3), rng, 1, 0, 9000),
-                0.03, 4096, 1, null, SampleRate, 0.02, 0.2));
+                0.03, 4096, 1, null, SampleRate, 0.02, 0.26));
 
             Program(c, 0, 104, GeneralMidi.ProgramNames[104], new Layer { Set = sitar, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.5, Reverb = 0.3 });
             Program(c, 0, 105, GeneralMidi.ProgramNames[105], new Layer { Set = banjo, Decay = 4, SustainDb = -100, KeyToDecay = 40, Release = 0.2, Reverb = 0.12 });

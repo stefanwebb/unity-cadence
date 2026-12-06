@@ -280,7 +280,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
         /// </summary>
         private static Gen Periodic(int note, Rng rng, Func<Spectrum, double, double> fill, double attackSeconds = 0.03,
             int minLoop = 4096, int granularity = 1, Action<float[], int, double> transient = null, int rate = SampleRate,
-            double fadeIn = 0.01, double targetRms = 0.2)
+            double fadeIn = 0.01, double targetRms = 0.26)
         {
             var f0 = NoteHz(note);
             var l = ChooseLoopLength(f0, rate, granularity, minLoop);

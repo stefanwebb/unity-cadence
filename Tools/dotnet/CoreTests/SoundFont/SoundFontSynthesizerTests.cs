@@ -249,6 +249,53 @@ namespace StefanWebb.Sound.Tests.SoundFont
         }
 
         [Fact]
+        public void CustomModulators_WithAmountSource_AreApplied()
+        {
+            // attenuation += 400 cB × (CC16 / 128) × (CC17 / 128): both at 127 → ≈ 39.4 dB quieter.
+            var sf = TestBanks.CreateSineBank(z => z.Modulators.Add(
+                new Modulator(ModulatorSource.Midi(16), GeneratorType.InitialAttenuation, 400, ModulatorSource.Midi(17))));
+            double Level(int cc16, int cc17)
+            {
+                var s = Create(sf);
+                s.ProcessMidiMessage(MidiMessage.ControlChange(0, 16, cc16));
+                s.ProcessMidiMessage(MidiMessage.ControlChange(0, 17, cc17));
+                s.ProcessMidiMessage(MidiMessage.NoteOn(0, 69, 127));
+                var (l, _) = TestUtil.Render(s, 0.3);
+                return TestUtil.Rms(l, 4800, 4800);
+            }
+            var full = Level(0, 127);
+            Assert.InRange(20 * Math.Log10(Level(127, 0) / full), -0.2, 0.2);    // amount source at 0 → no effect
+            Assert.InRange(20 * Math.Log10(Level(127, 127) / full), -40.5, -38); // 400·(127/128)² cB
+            Assert.InRange(20 * Math.Log10(Level(64, 127) / full), -21, -19);    // 400·0.5·0.99 cB
+        }
+
+        [Fact]
+        public void SwitchAndConcaveCurves_AndBipolarSources_Work()
+        {
+            // Switch: CC18 ≥ 64 adds 12 semitones (via fine tune 1200 cents).
+            var sf = TestBanks.CreateSineBank(z => z.Modulators.Add(
+                new Modulator(ModulatorSource.Midi(18, ModulatorCurve.Switch), GeneratorType.FineTune, 1200)));
+            double Pitch(int cc18)
+            {
+                var s = Create(sf);
+                s.ProcessMidiMessage(MidiMessage.ControlChange(0, 18, cc18));
+                s.ProcessMidiMessage(MidiMessage.NoteOn(0, 57, 100));
+                var (l, _) = TestUtil.Render(s, 0.4);
+                return TestUtil.EstimatePitch(l, Rate, 9600, 4800);
+            }
+            Assert.InRange(Pitch(63), 218, 222);
+            Assert.InRange(Pitch(64), 436, 444);
+
+            // Pitch changes while a note sounds are applied at control rate.
+            var s2 = Create(sf);
+            s2.ProcessMidiMessage(MidiMessage.NoteOn(0, 57, 100));
+            TestUtil.Render(s2, 0.2);
+            s2.ProcessMidiMessage(MidiMessage.ControlChange(0, 18, 127));
+            var (l2, _) = TestUtil.Render(s2, 0.4);
+            Assert.InRange(TestUtil.EstimatePitch(l2, Rate, 9600, 4800), 436, 444);
+        }
+
+        [Fact]
         public void ReverbTail_RingsAfterVoicesEnd_ThenGoesIdle()
         {
             var s = new SoundFontSynthesizer(TestBanks.CreateSineBank()) { ReverbLevel = 1f, ChorusLevel = 0f, ReverbRoomSize = 0.5f };

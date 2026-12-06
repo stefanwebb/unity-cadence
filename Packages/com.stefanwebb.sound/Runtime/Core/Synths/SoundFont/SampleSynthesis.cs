@@ -311,37 +311,6 @@ namespace StefanWebb.Sound.Synths.SoundFont
         // ---- loop tools --------------------------------------------------------------------------------------
 
         /// <summary>
-        /// Prepares a loop over a nearly periodic, slowly decaying signal: flattens the amplitude decay across
-        /// [loopStart, loopStart + loopLength) so both ends match, crossfades the loop tail into the material
-        /// that precedes the loop start, and truncates the sample just after the loop (plus guard points).
-        /// </summary>
-        public static float[] MakeFlattenedLoop(float[] data, int loopStart, int loopLength, int period, int crossfade, int extra = 8)
-        {
-            var end = loopStart + loopLength;
-            if (end + extra > data.Length) throw new ArgumentException("Loop exceeds the data.");
-            var r0 = RmsOf(data, loopStart, period);
-            var r1 = RmsOf(data, end - period, period);
-            var ratio = r1 > 1e-9 ? r0 / r1 : 1.0;
-            var o = new float[end + extra];
-            Array.Copy(data, o, loopStart);
-            for (var i = loopStart; i < end + extra; i++)
-            {
-                var t = (i - loopStart) / (double)loopLength;
-                o[i] = (float)(data[i] * Math.Pow(ratio, t));
-            }
-            crossfade = Math.Min(crossfade, Math.Min(loopStart, loopLength / 2));
-            for (var i = 0; i < crossfade; i++)
-            {
-                var w = 0.5 - 0.5 * Math.Cos(Math.PI * (i + 1) / (crossfade + 1));
-                var a = end - crossfade + i;
-                var b = loopStart - crossfade + i;
-                o[a] = (float)(o[a] * (1 - w) + o[b] * w);
-            }
-            for (var i = 0; i < extra; i++) o[end + i] = o[loopStart + i];
-            return o;
-        }
-
-        /// <summary>
         /// Loops a nearly periodic, decaying signal on one exact cycle: the <paramref name="cycle"/> samples just
         /// before <paramref name="loopStart"/> are de-decayed (so the cycle's end joins its start) and tiled to at
         /// least <paramref name="minLoop"/> samples. The timbre of the sustained tail is frozen at the loop point;
@@ -369,27 +338,6 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var o = new float[loopStart + loopLength + extra];
             Array.Copy(data, o, loopStart);
             for (var i = 0; i < loopLength + extra; i++) o[loopStart + i] = segment[i % cycle];
-            return o;
-        }
-
-        /// <summary>
-        /// Crossfade loop for noise-like textures: the region before loop end is blended (equal power) with the
-        /// region before loop start. Returns a copy truncated after the loop plus guard points.
-        /// </summary>
-        public static float[] MakeCrossfadeLoop(float[] data, int loopStart, int loopEnd, int crossfade, int extra = 8)
-        {
-            var o = new float[loopEnd + extra];
-            Array.Copy(data, o, Math.Min(data.Length, loopEnd + extra));
-            crossfade = Math.Min(crossfade, Math.Min(loopStart, (loopEnd - loopStart) / 2));
-            for (var i = 0; i < crossfade; i++)
-            {
-                var t = (i + 1) / (double)(crossfade + 1);
-                double wOut = Math.Cos(t * Math.PI / 2), wIn = Math.Sin(t * Math.PI / 2);
-                var a = loopEnd - crossfade + i;
-                var b = loopStart - crossfade + i;
-                o[a] = (float)(o[a] * wOut + data[b] * wIn);
-            }
-            for (var i = 0; i < extra; i++) o[loopEnd + i] = o[loopStart + i];
             return o;
         }
 
