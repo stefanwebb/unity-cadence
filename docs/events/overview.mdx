@@ -55,6 +55,7 @@ flowchart LR
     T["SoundOnEvent&lt;TEvent&gt;"]
     D["SoundEventTrigger · EventSoundMap<br/><small>type picked from a dropdown</small>"]
     M["MidiPlayerEventBridge<br/><small>beats · bars · markers · lyrics</small>"]
+    MB["MusicEventBridge · MusicEventMap<br/><small>adaptive music states, cues, stingers</small>"]
   end
   G1 -- "PlaySoundRequest" --> B
   G2 --> B
@@ -63,6 +64,8 @@ flowchart LR
   B --> D
   M -- "notifications" --> B
   B -- "MIDI requests" --> M
+  MB -- "notifications" --> B
+  B -- "music requests · game events" --> MB
   B -- "notifications" --> G1
 ```
 
@@ -77,7 +80,7 @@ flowchart LR
     `SoundEventTrigger` and `EventSoundMap` list every `IEvent` struct in your project in a searchable dropdown. Designers pick an event, a sound and optional field filters: no code, no programmer.
   </Card>
   <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
-    The other direction: a `MidiPlayerEventBridge` raises events for beats, bars, markers, lyrics, loops and song changes, and answers MIDI requests, so gameplay can follow (and steer) the score.
+    The other direction: a `MidiPlayerEventBridge` raises events for beats, bars, markers, lyrics, loops and song changes, and answers MIDI requests. For adaptive music, a `MusicEventBridge` does the same for a `MusicDirector` (states, cues, stingers, beats), and a `MusicEventMap` lets designers map game events to music changes with no code.
   </Card>
 </Columns>
 
@@ -91,7 +94,7 @@ flowchart LR
     Use **`SoundOnEvent<TEvent>`** if you're comfortable writing a one-line class and want type safety and access to the event's fields in code. Use a **`SoundEventTrigger`** (or a shared **`EventSoundMap`** asset) if a designer should be able to wire it up, or if there are many such events.
   </Accordion>
   <Accordion title="Gameplay should react to the music" icon="bell-ring">
-    Add a **`MidiPlayerEventBridge`** to your `MidiPlayer` and subscribe to its **notifications**: pulse lights on the beat, spawn waves on bar 1, open a door when the music reaches a marker.
+    Add a **`MidiPlayerEventBridge`** to your `MidiPlayer` and subscribe to its **notifications**: pulse lights on the beat, spawn waves on bar 1, open a door when the music reaches a marker. For adaptive music, add a **`MusicEventBridge`** to your `MusicDirector` instead: it raises beats, bars, markers, state and cue changes and stingers, and handles music requests such as `SetMusicStateRequest`. See [Music notifications](/events/music-events#adaptive-music-events).
   </Accordion>
 </AccordionGroup>
 

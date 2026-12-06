@@ -40,8 +40,8 @@ The **checksum** is the two's complement of the 7-bit sum of the data bytes. Pac
   <Step title="Add it to a DX7 FM asset">
     Select your `DX7SynthesizerAsset` and add the asset to **Voice Banks (.syx)**. The list order decides the program ranges: the first bank answers programs 0–31, the second 32–63, and so on.
   </Step>
-  <Step title="Turn General MIDI Mapping off">
-    With mapping on, program numbers are General MIDI programs and always pick built-in patches. Untick **General MIDI Mapping** so Program Change selects voices from your banks.
+  <Step title="Decide what channel 10 does">
+    As soon as banks are assigned, Program Change selects voices from them by number, whatever **General MIDI Mapping** says. Leave the mapping **on** to keep the FM drum kit on channel 10 (handy for General MIDI files), or untick it to make channel 10 an ordinary melodic channel too.
   </Step>
   <Step title="Check the voices">
     The Inspector now lists your banks as *Bank 1: name (programs 0–31)* and so on. Click a voice to hear it, double-click to open it in the [patch editor](/synthesizers/fm/patch-editor).
@@ -75,7 +75,7 @@ flowchart LR
 
 ## Choosing voices
 
-In bank mode, Program Change picks a voice by number:
+With banks loaded (or in bank mode, General MIDI Mapping off), Program Change picks a voice by number:
 
 | Program | Voice |
 | --- | --- |
@@ -94,7 +94,7 @@ Everything the synth receives as SysEx is applied directly, just like on the har
 | Single-voice dump on device channel `n` | Replaces the edit buffer of MIDI channel `n + 1` (index `n`). Heard on the next note, until that channel's next Program Change. |
 | Voice parameter change (group 0) on channel `n` | Changes one parameter of channel `n`'s edit buffer, even on sounding notes. Parameter 155 switches operators on and off (bit 5 = OP1 … bit 0 = OP6). |
 | Function parameter change (group 2) on channel `n` | Changes channel `n`'s mono mode, bend range, portamento or controller routing. |
-| 32-voice bulk dump | Replaces the **first loaded bank** (the "internal memory"); channels playing from it switch to the new voices. Only heard in bank mode. |
+| 32-voice bulk dump | Replaces the **first loaded bank** (the "internal memory"); channels playing from it switch to the new voices. Also marks the synth as having user banks (`UserBanksLoaded`), so even with General MIDI Mapping on, melodic programs select from the banks from now on (the FM drum kit on channel 10 stays). |
 
 `DX7SysEx` builds every one of these for you:
 
@@ -166,7 +166,7 @@ using StefanWebb.Sound.Synths.DX7;
 using UnityEngine;
 
 // Swaps the cartridges of a playing synth, e.g. per level.
-// The DX7 FM asset should have General MIDI Mapping turned off.
+// Loaded banks drive program selection whether General MIDI Mapping is on (channel 10 stays an FM kit) or off.
 public sealed class SwapBanksAtRuntime : MonoBehaviour
 {
     [SerializeField] private SynthesizerSource source;

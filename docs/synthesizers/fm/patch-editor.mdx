@@ -195,7 +195,7 @@ A quick tour of the workflow, building a tine-style electric piano from scratch 
 
 ## Using your patches
 
-A saved bank is an ordinary `.syx` `SysExAsset`. Add it to a DX7 FM asset's **Voice Banks** list with **General MIDI Mapping** off, and its voices answer program numbers 0–31 (see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks)). An exported single voice can also be sent at runtime as SysEx, or decoded into a `DX7Patch` and applied with `QueuePatch`.
+A saved bank is an ordinary `.syx` `SysExAsset`. Add it to a DX7 FM asset's **Voice Banks** list and its voices answer program numbers 0–31 (with **General MIDI Mapping** on or off; on keeps the FM drum kit on channel 10) (see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks)). An exported single voice can also be sent at runtime as SysEx, or decoded into a `DX7Patch` and applied with `QueuePatch`.
 
 <Columns cols={2}>
   <Card title="How FM synthesis works" icon="graduation-cap" href="/synthesizers/fm/how-fm-works">

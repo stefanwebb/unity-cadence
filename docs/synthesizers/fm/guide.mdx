@@ -41,7 +41,7 @@ The FM synthesizer recreates the six-operator, 32-algorithm architecture of the 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | **Voice Banks (.syx)** | `List<SysExAsset>` | empty | DX7 voice banks: imported `.syx` files with 32-voice bulk dumps (single-voice dumps are collected into extra banks). Programs 0–31 play the first bank, 32–63 the second, and so on. Empty = the built-in Sonority FM 1 and 2. |
-| **General MIDI Mapping** | `bool` | `true` | Map GM program numbers to the closest **built-in** patch and play channel 10 as an FM drum kit. While it's on, the banks above are not used for program selection. |
+| **General MIDI Mapping** | `bool` | `true` | Play channel 10 as an FM drum kit and, **while no banks are assigned above** (and no bulk dump has been received), map GM program numbers to the closest built-in patch. With banks assigned, programs select from your banks by number even when this is on. Off, channel 10 is an ordinary melodic channel too. |
 | **Initial Programs** | `int[16]` | all `0` | The program each MIDI channel selects at start and after a reset. The Inspector shows the patch name next to each. |
 | **Polyphony / Channel** | `int` (1–64) | `16` | Maximum simultaneous notes on one MIDI channel. |
 | **Total Voices** | `int` (1–256) | `64` | The voice pool shared by all channels. |
@@ -52,15 +52,20 @@ Below the fields, the Inspector shows **Initial Programs** with patch names, an 
 
 ## Two ways to choose patches
 
-The single most important setting is **General MIDI Mapping**. It decides what a Program Change means.
+Two things decide what a Program Change means: **General MIDI Mapping**, and whether **user banks** are loaded (banks in **Voice Banks**, `SetBanks` from code, or a 32-voice bulk dump the synth has received). User banks always win: you never assign a bank and then not hear it.
 
 <Tabs>
-  <Tab title="GM mapping on (default)">
+  <Tab title="GM mapping on, no banks (default)">
     Program numbers are **General MIDI** programs. Each one is mapped to the closest patch in the built-in banks: program 0 (Acoustic Grand Piano) plays `FM PIANO`, program 4 (Electric Piano 1) plays `TINE EP`, program 33 (Electric Bass, finger) plays `ELEC BASS`, program 48 (String Ensemble 1) plays `STRINGS`, and so on. Channel 10 plays the FM drum kit.
 
     Use this to play ordinary `.mid` files, or to write music in a DAW with a GM instrument list and hear it on FM.
 
     The full mapping is in the last column of the [patch list](/synthesizers/fm/patch-list).
+  </Tab>
+  <Tab title="GM mapping on, your banks">
+    Melodic programs select voices **from your banks by number**, as in bank mode below (0–31 the first bank, 32–63 the second...), while **channel 10 keeps the FM drum kit**. The Inspector says so: *"Your banks are assigned, so programs select from them by number (0-31 first bank, 32-63 second...); GM mapping only makes channel 10 an FM drum kit."*
+
+    The same switch happens at runtime when the synth receives a 32-voice bulk dump: from then on melodic programs come from the loaded banks, and channels that were playing mapped built-in patches re-select their program from the banks. `DX7Synthesizer.UserBanksLoaded` tells you which mode a synth is in.
   </Tab>
   <Tab title="GM mapping off (bank mode)">
     Program numbers select patches **from the loaded banks**, exactly like a DX7 with cartridges:
@@ -82,15 +87,17 @@ flowchart LR
   PC["Program Change<br/>on channel n"] --> GM{"General MIDI<br/>Mapping?"}
   GM -- on --> DR{"channel 10?"}
   DR -- yes --> KIT["FM drum kit<br/><small>per-key patches</small>"]
-  DR -- no --> MAP["DX7GmMap<br/><small>closest built-in patch</small>"]
-  GM -- off --> BANK["Your banks<br/><small>(bank × 128 + program) / 32<br/>→ bank, voice</small>"]
+  DR -- no --> UB{"User banks<br/>loaded?"}
+  UB -- no --> MAP["DX7GmMap<br/><small>closest built-in patch</small>"]
+  UB -- yes --> BANK
+  GM -- off --> BANK["Loaded banks<br/><small>(bank × 128 + program) / 32<br/>→ bank, voice</small>"]
   MAP --> EB["Channel's edit buffer"]
   BANK --> EB
 ```
 
-<Warning>
-  If you assign your own banks and hear the built-in sounds, **General MIDI Mapping** is still on. The Inspector reminds you: *"GM mapping selects built-in patches by GM program number; the banks above are only used when it is off."*
-</Warning>
+<Callout icon="lightbulb">
+  To play a General MIDI file through your own cartridges *and* keep the FM drum kit on channel 10, leave **General MIDI Mapping** on and assign your banks. To use channel 10 as a melodic channel as well, turn it off.
+</Callout>
 
 ## The built-in banks
 
@@ -286,7 +293,7 @@ Sonority's FM engine is a re-creation from published behaviour and first princip
   </Accordion>
   <Accordion title="Behaviour that differs" icon="git-compare">
     - **Pitch-bend step** (function 66) and **portamento glissando** (function 68) are accepted but have no effect.
-    - A received 32-voice **bulk dump replaces the first loaded bank**, like loading the instrument's internal memory; it never touches the built-in data shared by other synths.
+    - A received 32-voice **bulk dump replaces the first loaded bank**, like loading the instrument's internal memory; it never touches the built-in data shared by other synths. It also counts as loading user banks, so with GM mapping on, melodic programs select from the banks from then on.
     - Operator frequencies are clamped below the Nyquist frequency instead of aliasing freely; the sine is read from a 16,384-entry table.
     - Output is clean by default; enable **Vintage Mode** for the lo-fi converter character.
   </Accordion>

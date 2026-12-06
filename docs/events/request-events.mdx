@@ -69,10 +69,10 @@ The listener plays sounds through `SoundManager.Instance`, which finds the Sound
   Play as a UI sound: always 2D, on the Sound Manager's **UI Bus** (unless the sound event names its own bus), and unaffected when the listener is paused. Overrides everything above.
 </ResponseField>
 <ResponseField name="Volume" type="float">
-  Volume multiplier on top of the event's own randomized volume. **0 means 1**, so a request built by hand plays at full volume.
+  Volume multiplier on top of the event's own randomized volume. **0 means 1** (0 is the default of a hand-built request), so a request built by hand plays at full volume. To silence a sound, don't play it; negative values are treated as 0.
 </ResponseField>
 <ResponseField name="Pitch" type="float">
-  Pitch multiplier. **0 means 1**.
+  Pitch multiplier. **0 means 1**, and so do negative values.
 </ResponseField>
 <ResponseField name="Id" type="int">
   Optional non-zero id that lets you stop or look up the sound later. 0 means none.
@@ -245,9 +245,9 @@ Temporarily lowers a bus by a number of decibels, on top of any ducking rules, f
 | --- | --- | --- |
 | `Bus` / `BusName` | `SoundBus` / `string` | The bus to duck. |
 | `AmountDb` | `float` | Attenuation in dB (negative, e.g. `-12`). Positive values are treated as 0. |
-| `Attack` | `float` | Seconds to reach the full duck. |
-| `Hold` | `float` | Seconds to stay ducked. `float.PositiveInfinity` stays ducked until a release request. |
-| `ReleaseTime` | `float` | Seconds to recover. |
+| `Attack` | `float` | Seconds to reach the full duck. **0 means the default**, `DuckBusRequest.DefaultAttack` (0.1 s). |
+| `Hold` | `float` | Seconds to stay ducked. `float.PositiveInfinity` stays ducked until a release request. **0 means the default**, `DefaultHold` (1 s). |
+| `ReleaseTime` | `float` | Seconds to recover. **0 means the default**, `DefaultReleaseTime` (0.5 s). |
 | `Release` | `bool` | If true, ends the current duck (it recovers over its release time) instead of starting one. |
 
 ```csharp Cutscene.cs
@@ -274,9 +274,15 @@ public sealed class Cutscene : MonoBehaviour
 - Raising another duck while one is active **replaces** its amount and times and restarts the hold, so repeated requests (one per dialogue line) keep the bus down.
 - `ReleaseFor` ends only this manual duck. Ducking rules on other buses (for example Voice ducking Music) keep working independently.
 
-<Warning>
-  Prefer `DuckBusRequest.For(...)`. A request built by hand starts with `Attack`, `Hold` and `ReleaseTime` at 0, which gives an instant duck that ends immediately. `For` defaults to `hold: 1`, `attack: 0.1`, `releaseTime: 0.5`.
-</Warning>
+<Note>
+  Like `PlaySoundRequest.Volume`, a zero time means "use the default": a request built by hand with only `Bus` and `AmountDb` set ducks with a 0.1 s attack, holds for a second and recovers over 0.5 s, the same as `DuckBusRequest.For(bus, amountDb)`. For a (near-)instant attack or release, pass a tiny positive value such as `0.001f`.
+
+  ```csharp
+  // These two requests are equivalent:
+  EventBus.Raise(new DuckBusRequest { Bus = musicBus, AmountDb = -8f });
+  EventBus.Raise(DuckBusRequest.For(musicBus, -8f)); // hold 1 s, attack 0.1 s, release 0.5 s
+  ```
+</Note>
 
 ## Sound notifications
 
@@ -320,12 +326,12 @@ MIDI requests are handled by `MidiPlayerEventBridge` components, so you can driv
 
 | Request | Fields | What the bridge does |
 | --- | --- | --- |
-| `PlayMidiRequest` | `PlayerId`, `Song` (`MidiFileAsset`), `Timing` (`TransitionTiming`) | `Song` null: `Play()` the current song. Otherwise, if `Timing` isn't `Immediate` and the player is playing, `QueueSong(Song, Timing)` for a seamless switch; else `Play(Song)` from the start. |
+| `PlayMidiRequest` | `PlayerId`, `Song` (`MidiFileAsset`), `Timing` (`TransitionTiming`), `Tick` (`long`) | `Song` null: `Play()` the current song. Otherwise, if `Timing` isn't `Immediate` and the player is playing, `QueueSong(Song, Timing)` for a seamless switch (with `AtTick`, at tick `Tick` of the song currently playing); else `Play(Song)` from the start. |
 | `StopMidiRequest` | `PlayerId`, `Immediate` | `Stop(Immediate)`. `Immediate` also cuts the release tails. |
 | `PauseMidiRequest` | `PlayerId`, `Paused` | `Pause()` if true, `Resume()` if false. |
 | `FadeMidiChannelRequest` | `PlayerId`, `Channel` (0–15), `TargetVolume` (0–1), `Seconds` | `FadeChannel(Channel, TargetVolume, Seconds)`: fades the channel's volume multiplier, on top of the song's own CC 7. 0 seconds is immediate. |
 | `MuteMidiChannelRequest` | `PlayerId`, `Channel` (0–15), `Muted` | `SetChannelMute(Channel, Muted)`. |
-| `JumpMidiRequest` | `PlayerId`, `Marker`, `Timing` | Finds the marker or cue point by name (case-insensitive); jumps now if `Timing` is `Immediate`, otherwise schedules a sample-accurate jump at that musical moment. Unknown markers are ignored. |
+| `JumpMidiRequest` | `PlayerId`, `Marker`, `Timing`, `Tick` (`long`) | Finds the marker or cue point by name (case-insensitive); jumps now if `Timing` is `Immediate`, otherwise schedules a sample-accurate jump at that musical moment (with `AtTick`, when playback reaches tick `Tick`). Unknown markers are ignored. |
 
 ```csharp
 // Switch songs at the next bar (or start right away if nothing is playing).
@@ -343,6 +349,9 @@ EventBus.Raise(new MuteMidiChannelRequest { PlayerId = "Music", Channel = 0, Mut
 // Jump to the "chorus" marker on the next bar.
 EventBus.Raise(new JumpMidiRequest { PlayerId = "Music", Marker = "chorus", Timing = TransitionTiming.NextBar });
 
+// Jump to "chorus" exactly when playback reaches tick 15360 (bar 9 at 480 ticks per quarter in 4/4).
+EventBus.Raise(new JumpMidiRequest { PlayerId = "Music", Marker = "chorus", Timing = TransitionTiming.AtTick, Tick = 15360 });
+
 // Pause every player (empty id), then resume.
 EventBus.Raise(new PauseMidiRequest { Paused = true });
 EventBus.Raise(new PauseMidiRequest { Paused = false });
@@ -355,7 +364,9 @@ EventBus.Raise(new StopMidiRequest { PlayerId = "Music", Immediate = true });
   **Channels are zero-based** in every request: `Channel = 9` is MIDI channel 10, the General MIDI drum channel. The `MidiPlayer` Inspector shows channels as 1 to 16.
 </Warning>
 
-`Timing` accepts `Immediate`, `NextBeat`, `NextBar`, `NextMarker` and `SongEnd`. `AtTick` needs a tick that requests can't carry, so a request with `AtTick` is dropped; call `MidiPlayer.QueueSong` or `MidiPlaybackEngine.ScheduleJump` directly for that. See [The sequencer](/midi/sequencer) for what each timing means, and [Music notifications](/events/music-events) for the bridge's settings and the events it raises.
+`Timing` accepts `Immediate`, `NextBeat`, `NextBar`, `NextMarker`, `SongEnd` and `AtTick`. With `AtTick`, set `Tick` to a position (≥ 0) in ticks of the song **currently playing**; a negative `Tick` is rejected with a warning in the Console and the request is ignored. `Tick` is ignored for every other timing. See [The sequencer](/midi/sequencer) for what each timing means, and [Music notifications](/events/music-events) for the bridge's settings and the events it raises.
+
+A bridge's **Handle Requests** setting (`MidiPlayerEventBridge.HandleRequests` in code) can be switched at runtime and takes effect immediately, for example to ignore music requests during a cutscene that drives the player itself.
 
 ## Installing and removing the listener
 

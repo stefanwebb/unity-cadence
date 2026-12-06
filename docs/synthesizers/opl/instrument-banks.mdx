@@ -75,20 +75,22 @@ The format is detected from the file's **magic bytes** (`SBI\x1A`, `IBK\x1A`, `#
     The **▶** button on each row renders the instrument offline and plays it in Edit Mode: an arpeggio and chord at the chosen **Note** (24–96) for melodic patches, two hits at the drum's own key for percussion. Pick the chip (**OPL2/OPL3**) and **Authentic/Clean** rendering for the preview; **Stop** cuts it.
   </Card>
   <Card title="Inspect" icon="search">
-    Expand a row for a summary (feedback, connection, the second voice's detune, fixed note, note offset) and an operator table: AR, DR, SL, RR, MUL, TL, KSL, waveform and the EG/VIB/AM/KSR flags. Below it, every field of the instrument.
+    Expand a row for a summary (feedback, connection, the second voice's detune, fixed note, note offset) and an operator table: AR, DR, SL, RR, MUL, TL, KSL, waveform and the EG/VIB/AM/KSR flags. Below it, every field of the instrument, and an **Export instrument as .sbi** button that saves that one instrument as a Sound Blaster Instrument file (`.sbi` holds a single operator pair, so a double-voice or four-operator patch exports only its first pair).
   </Card>
   <Card title="Export" icon="download">
     **Export** writes the bank as `.op2`, `.wopl` or `.ibk`, for use in other OPL tools or as a backup of an edited bank.
   </Card>
 </Columns>
 
-Imported banks are **read-only**: the fields are shown but disabled, because reimporting would overwrite your edits.
+Imported banks are **read-only**: the fields are shown but disabled, because reimporting would overwrite your edits. Click **Make Editable Copy** in the header (also in the asset's context menu, the ⋮ menu at the top of the Inspector) to create an editable copy next to the imported file.
 
 ## Editing banks
 
 To edit instruments, create an editable bank: **Assets > Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**. You get a copy of the whole built-in bank stored in the asset itself; expand any instrument in the Inspector and change its operators, feedback, connection, kind, offsets or fixed note. Changes apply to synthesizers created afterwards.
 
-To start from an imported bank instead, copy its data into a new asset with a small editor script:
+To start from an imported bank instead, select it and click **Make Editable Copy** in its Inspector header (or choose it from the Inspector's context menu). Sonority creates `<name> (Editable).asset` in the same folder, holding a deep copy of the instruments, and selects it. Assign the copy to your synth asset's **Bank**.
+
+The same thing from your own editor script, for example to batch-convert banks:
 
 ```csharp Editor/MakeEditableOplBank.cs
 using StefanWebb.Sound;
@@ -200,7 +202,7 @@ public static class BankLoading
 | `.wopl` (version 3) | Everything the synth uses: all three voice kinds, offsets, velocity offset, detune, fixed notes, LFO depth flags. | Nothing relevant. The best format for round trips. |
 | `.op2` | Melodic 0–127, percussion keys 35–81, double voices, fixed notes, detune. | Four-op patches are stored as double voices of their two operator pairs. Percussion outside 35–81 is dropped. |
 | `.ibk` | Melodic programs, first operator pair, note offset. | Percussion, second voices, four-op structure. |
-| `.sbi` (code only) | Melodic program 0, first operator pair. | Everything else. |
+| `.sbi` | Melodic program 0, first operator pair (from code), or the expanded instrument (the Inspector's **Export instrument as .sbi**). | Everything else. |
 
 ```csharp
 File.WriteAllBytes("MyBank.wopl", OPLBankFile.Save(bank, OPLBankFormat.Wopl));

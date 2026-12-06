@@ -243,7 +243,89 @@ Things worth asserting in a test: the output contains no `NaN` or infinity, the 
 
 ## Hear it in Unity
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the asset">
+    Once the two scripts compile, choose **Assets > Create > Sonority > Synthesizers > Tiny FM (Custom)**. Select the new asset and set **Ratio** to 3.5 and **Modulation Index** to 6 for a bell.
+  </Step>
+  <Step title="Play a song through it">
+    Add a [`MidiPlayer`](/midi/midi-player), assign any `.mid` file to **Song** and the Tiny FM asset to **Synthesizer**, and enter Play mode. Every channel plays the same bell, because Tiny FM ignores Program Change; channel 10 plays it too unless you skip percussion channels in `OnNoteOn`. To keep General MIDI drums, route channel 10 to a SoundFont Sampler with a [channel override](/midi/channel-routing).
+  </Step>
+  <Step title="Play it live">
+    Or add a [`SynthesizerSource`](/midi/synthesizer-source) with the asset assigned. In Play mode its Inspector shows a **Play C major chord** button (it turns into **Release chord** while the chord is held) and a voice counter, which is a quick way to check that voices start, release and free themselves (`ActiveVoiceCount` returning to 0).
+  </Step>
+  <Step title="Tweak and rebuild">
+    Synths copy their asset's settings when they're created, so Inspector changes apply to the next synth. Call `Rebuild()` on the player or source (or re-enter Play mode) to hear a change at once.
+  </Step>
+</Steps>
+
+```csharp TinyFmKeyboard.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+// Plays Tiny FM from the keyboard row A, S, D, F, G, H, J (C major scale) through a SynthesizerSource.
+[RequireComponent(typeof(SynthesizerSource))]
+public sealed class TinyFmKeyboard : MonoBehaviour
+{
+    private static readonly KeyCode[] Keys = { KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.F, KeyCode.G, KeyCode.H, KeyCode.J };
+    private static readonly int[] Notes = { 60, 62, 64, 65, 67, 69, 71 };
+    private SynthesizerSource _source;
+
+    private void Awake() => _source = GetComponent<SynthesizerSource>();
+
+    private void Update()
+    {
+        for (var i = 0; i < Keys.Length; i++)
+        {
+            if (Input.GetKeyDown(Keys[i])) _source.NoteOn(0, Notes[i], 110);
+            if (Input.GetKeyUp(Keys[i])) _source.NoteOff(0, Notes[i]);
+        }
+    }
+}
+```
+
+<Note>
+  `Input.GetKeyDown` is the legacy Input Manager. In a project that only uses the Input System package, read `Keyboard.current` instead; the synth calls stay the same.
+</Note>
+
+If `CreateSynthesizer` throws or returns `null`, the host logs the problem (naming your asset) and plays the built-in General MIDI SoundFont synth instead, so a broken asset is audible as "the wrong instrument" rather than silence. Check the Console if your synth doesn't seem to be playing.
+
+## Optional hooks
+
+`SynthesizerBase` calls a few more virtual methods that Tiny FM doesn't need. Override the ones that fit your synth; the defaults do nothing (or the standard thing, for `HandleUniversalSysEx`).
+
+| Hook | Called when | Typical use |
+| --- | --- | --- |
+| `OnControlChange(channel, controller, value)` | Any controller, after the base class has updated `Channels[channel]` | Filter cutoff on CC 74, a custom effect send. |
+| `OnProgramChange(channel, program)` | Program Change (and Bank Select is already in the channel state) | Switch the patch for the channel's next notes. |
+| `OnPitchChanged(channel)` | Pitch bend, bend range or tuning changed | Recompute cached per-voice pitch. |
+| `OnChannelPressure(channel, pressure)` · `OnPolyPressure(channel, note, pressure)` | Aftertouch | Vibrato or brightness from pressure. |
+| `OnNrpn(channel, paramMsb, paramLsb, valueMsb, valueLsb)` | An NRPN value was completed with Data Entry | Synth-specific parameters. |
+| `OnAllNotesOff(channel)` | CC 123 (and the other channel-mode messages), after Note Offs were sent for held notes | Release anything still gated that isn't a note, like a drone. |
+| `OnModeChange(channel, mono)` | CC 126 **Mono On** (`mono` = true) or CC 127 **Poly On** (false), after the implied all-notes-off | Switch the channel to monophonic legato or back. |
+| `HandleUniversalSysEx(data)` | Every SysEx message (4+ bytes), before `OnSysEx`. Returns true if it handled the message. | Ignore universal messages your instrument shouldn't react to. |
+| `OnSysEx(data)` | Every SysEx message, after `HandleUniversalSysEx` | Your own manufacturer-specific messages, such as patch dumps. |
+
+By default `HandleUniversalSysEx` resets the synth on **GM System On** (and GM2 On), **GS Reset** and **XG System On**, and applies the universal real-time **Master Volume** message to `MasterVolume`. Override it to change that: Sonority's MT-32-style synth, for example, ignores the universal resets and Master Volume like the real module when its **Ignore Universal Sys Ex** option is on (the default), so a player's "GM System On" can't wipe uploaded timbres, and the DX7-style synth uses `OnModeChange` for its mono mode.
+
+```csharp TinyFmSynthesizer.cs (additions)
+// Inside TinyFmSynthesizer:
+
+private readonly bool[] _mono = new bool[ChannelCount];
+
+// CC 126 / CC 127: the base class has already released held notes and called OnAllNotesOff.
+protected override void OnModeChange(int channel, bool mono) => _mono[channel] = mono;
+
+// A vintage instrument that predates General MIDI: ignore GM/GS/XG resets, keep Master Volume.
+protected override bool HandleUniversalSysEx(ReadOnlySpan<byte> data)
+{
+    var isReset = data.Length >= 6 && ((data[1] == 0x7E && data[3] == 0x09) ||   // GM / GM2 System On
+                                       (data[1] == 0x41 && data[3] == 0x42) ||   // GS Reset (Roland)
+                                       (data[1] == 0x43 && data[3] == 0x4C));    // XG System On (Yamaha)
+    return isReset || base.HandleUniversalSysEx(data);
+}
+```
+
+`OnNoteOn` could then check `_mono[channel]` and glide the channel's one voice to the new note instead of starting another. Both hooks run on the audio thread, so the same real-time rules apply: no allocation, no locks.
 
 ## Checklist
 

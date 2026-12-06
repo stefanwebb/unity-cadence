@@ -43,7 +43,7 @@ In Play mode the Inspector adds a live **Voices *n* / *max*** bar and an **Open 
 
 ## How a voice is allocated
 
-Every play request runs through the same checks, in this order:
+Every play request runs through the same checks, in this order. The manager **decides the whole allocation before it stops anything** (`VoiceStealing.TryAllocate`), so a request that ends up rejected never silences another sound on the way.
 
 ```mermaid
 flowchart TD
@@ -52,21 +52,26 @@ flowchart TD
     CD -- no --> SEL{"A playable clip?"}
     SEL -- no --> X
     SEL -- yes --> IL{"Event at<br/>Max Instances?"}
-    IL -- "yes, policy None" --> X
-    IL -- "yes, other policy" --> FADE["Fade out the victim instance<br/>(Oldest / Quietest / Furthest)"]
-    IL -- no --> FREE
-    FADE --> FREE{"A free voice<br/>in the pool?"}
+    IL -- "yes, policy None<br/>(or no victim)" --> X
+    IL -- "yes, other policy" --> VF{"A free voice<br/>in the pool?"}
+    VF -- yes --> FADE["Fade out the victim instance<br/>(Oldest / Quietest / Furthest)<br/>and play on the free voice"]
+    VF -- no --> TAKE["Cut the victim instance<br/>and reuse its voice"]
+    IL -- no --> FREE{"A free voice<br/>in the pool?"}
     FREE -- yes --> PLAY["Configure voice and play"]
     FREE -- no --> ST{"A stealable voice?<br/>priority ≤ new, not fading out"}
     ST -- yes --> CUT["Cut the victim immediately"] --> PLAY
     ST -- no --> X
+    FADE --> PLAY
+    TAKE --> PLAY
 ```
 
 1. **Cooldown.** If the event's cooldown hasn't elapsed, the request is dropped.
 2. **Clip selection.** The next entry is chosen by the event's playback mode. An event with no playable entry logs a one-time warning and is dropped.
-3. **Instance limit.** If the event already has **Max Instances** playing, its **When Limit Reached** policy picks one of *its own* instances to fade out, or rejects the request (`None`).
-4. **Free voice.** The first free voice in the pool is used.
-5. **Global steal.** If the pool is full, the manager looks for a victim among all playing voices.
+3. **Instance limit.** If the event already has **Max Instances** playing, its **When Limit Reached** policy picks one of *its own* instances as the victim, or rejects the request (`None`). Exactly one instance stops for the one that starts:
+   - **A voice is free:** the victim fades out over **Steal Fade Time** and the new sound plays on the free voice.
+   - **The pool is full:** the new sound takes over the victim's own voice, which is cut without a fade. No other event's voice is touched.
+4. **Free voice.** Below the instance limit, the first free voice in the pool is used.
+5. **Global steal.** If the pool is full, the manager looks for a victim among all playing voices (below). If there's none, the request is rejected and nothing has been stopped.
 
 ## Stealing: priority first, then your tie-break
 
@@ -87,7 +92,7 @@ When the pool is full, the new sound may take a voice from a sound that is **no 
 If every playing voice outranks the newcomer, the newcomer is rejected. Equal priority is enough to steal, so a flood of identical-priority sounds keeps the newest ones and drops the quietest old ones.
 
 <Warning>
-  A globally stolen voice is **cut immediately**, without a fade, because the new sound needs the AudioSource right now. Instance-limit steals fade over **Steal Fade Time** instead. If you hear clicks from voice stealing, raise **Max Voices**, give cosmetic sounds lower priorities so they're the ones that get cut, or add instance limits so the pool rarely fills up.
+  A globally stolen voice is **cut immediately**, without a fade, because the new sound needs the AudioSource right now. Instance-limit steals fade over **Steal Fade Time** instead when a voice is free; when the pool is full, the new instance reuses the old instance's voice and the old one is cut. If you hear clicks from voice stealing, raise **Max Voices**, give cosmetic sounds lower priorities so they're the ones that get cut, or add instance limits so the pool rarely fills up.
 </Warning>
 
 ## Virtual voices
@@ -106,7 +111,7 @@ Instance limits and cooldowns are set per [sound event](/sound-effects/sound-eve
 | Limit | Scope | When exceeded |
 | --- | --- | --- |
 | **Max Voices** | Whole Sound Manager | Steal the lowest-priority voice (cut), or reject |
-| **Max Instances** | One sound event | Fade out one of the event's instances, or reject (`None`) |
+| **Max Instances** | One sound event | Stop one of the event's instances (a fade if a voice is free, otherwise the new sound reuses its voice), or reject (`None`) |
 | **Cooldown** | One sound event | Reject |
 
 ## Choosing a pool size

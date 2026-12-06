@@ -157,7 +157,7 @@ Jumping into the middle of a song is only useful if every instrument sounds as t
 Bank select, data entry, RPN/NRPN selection, CC 111 and the channel-mode messages (CC 120–127) are deliberately not chased; they're handled through the bank, program and RPN state instead, or are meaningless out of context. Jumps and loops chase the same way.
 
 <Note>
-  Seeks, jumps and loops only send state the song sets *before* the target; a controller the song never touches before that point keeps its current value. `Play()` from the top and song changes (`QueueSequence`) go further and return such controllers to their power-on defaults. SysEx events are sent once per playthrough: seeking backwards doesn't resend setup dumps.
+  Seeks, jumps and loops reproduce the song's state at the target, including state the song only sets **later**: a controller, program, pitch bend or RPN that the song changes somewhere *after* the target returns to its power-on default (the GM default: volume 100, expression 127, pan centred, bend centred, program 0 and so on). So seeking backwards to before a fade-out or a program change undoes it. A controller the song never touches anywhere (for example one you sent live with `Send`) keeps its current value. `Play()` from the top and song changes (`QueueSequence`) go further and return every controller the song doesn't set before the start point to its default. SysEx events are sent once per playthrough: seeking backwards doesn't resend setup dumps.
 </Note>
 
 ## Loop points
@@ -217,11 +217,11 @@ How it works: the sequencer rewrites the CC 7 values it sends. When the song sen
 ## Tempo scale and transposition
 
 <ParamField path="TempoScale" type="double" default="1">
-  Playback speed multiplier, clamped to 0.01–100. Changing it keeps the musical position. `CurrentBpm` on the sequencer includes it; `TempoChanged` events report the song's own BPM, before scaling. `PositionSeconds` is always in song seconds at the song's own tempo.
+  Playback speed multiplier, clamped to 0.01–100 on the engine and sequencer. (`MidiPlayer.TempoScale` clamps to 0.25–4, its Inspector range; set `player.Engine.TempoScale` for more, remembering that the engine is recreated, and the value lost, on a rebuild.) Changing it keeps the musical position. `CurrentBpm` on the sequencer includes it; `TempoChanged` events report the song's own BPM, before scaling. `PositionSeconds` is always in song seconds at the song's own tempo.
 </ParamField>
 
 <ParamField path="Transpose" type="int" default="0">
-  Semitones added to every note on non-percussion channels (−127 to 127 on the sequencer; `MidiPlayer` clamps to ±48 and its Inspector slider to ±24). Notes that would leave 0–127 are dropped. Sounding notes keep their pitch until released, and each Note Off reaches the pitch that was actually started.
+  Semitones added to every note on non-percussion channels (−127 to 127 on the sequencer; `MidiPlayer.Transpose` and its Inspector slider clamp to ±24, `MidiPlayer.MaxTranspose`; set `player.Engine.Transpose` for more, which isn't kept across a rebuild). Notes that would leave 0–127 are dropped. Sounding notes keep their pitch until released, and each Note Off reaches the pitch that was actually started.
 </ParamField>
 
 <ParamField path="PercussionChannelMask" type="int" default="1 << 9">
@@ -274,12 +274,13 @@ engine.ClearScheduledJumps();     // cancel everything pending
 
 - A scheduled jump is **one-shot**. If its tick is behind the current position, it waits until playback gets there again, after a loop or another jump.
 - At the jump point the Note Offs due at exactly that tick are sent, sounding notes are released (pass `releaseNotes: false` to let them ring across the jump) and controllers are chased to the target. A `Jumped` event is queued.
-- Up to `MidiSequencer.MaxTransitions` (16) jumps and song changes can be pending. On the sequencer, scheduling returns −1 if the table is full or the position doesn't exist; on the engine the id is returned immediately and an impossible request is dropped silently on the audio thread.
+- Up to `MidiSequencer.MaxTransitions` (16) jumps and song changes can be pending. On the sequencer, scheduling returns −1 if the table is full or the position doesn't exist (including `AtTick` with a negative tick).
+- On the engine, `ScheduleJump` and `QueueSequence` return −1 when the request is dropped at once: `AtTick` with a negative `atTick` (or a negative tick for `ScheduleJump(atTick, toTick)`), or a full command queue because nothing is rendering. A returned id can still be dropped later on the audio thread if the position doesn't exist (no further marker) or 16 transitions are already pending; `engine.Sequencer.GetTransitionTick(id)` tells you whether it's still pending.
 - `JumpTo(tick)` and `JumpToMarker(name)` jump now (on the engine: at the start of the next block).
 
-<Warning>
-  The two `ScheduleJump(TransitionTiming, ...)` overloads order their optional parameters differently: `MidiSequencer.ScheduleJump(timing, toTick, markerName, releaseNotes, atTick)` versus `MidiPlaybackEngine.ScheduleJump(timing, toTick, markerName, atTick, releaseNotes)`. Use named arguments (`atTick:`, `releaseNotes:`) and the difference never bites.
-</Warning>
+<Note>
+  `MidiSequencer.ScheduleJump(timing, toTick, markerName, atTick, releaseNotes)` and `MidiPlaybackEngine.ScheduleJump(timing, toTick, markerName, atTick, releaseNotes)` take their optional parameters in the same order. Older code that used the sequencer's previous order, `(timing, toTick, markerName, releaseNotes, atTick)`, still compiles through an `[Obsolete]` overload with a warning. Named arguments (`atTick:`, `releaseNotes:`) read best either way.
+</Note>
 
 ### Seamless song changes
 
@@ -342,7 +343,7 @@ public sealed class VerseChorusListener : SequencerListener
 }
 ```
 
-Attach it with `engine.Sequencer.Listener = listener;`. `Listener` is the one sequencer property you may assign from any thread (a reference write is atomic); the callbacks always run on the audio thread. With a `MidiPlayer`, re-attach in its `EngineCreated` event, because the engine is rebuilt when the synthesizer or audio device changes ([example](/midi/midi-player#going-further-with-the-engine)).
+Attach it with `engine.Sequencer.Listener = listener;`. `Listener` is the one sequencer property you may assign from any thread (a reference write is atomic); the callbacks always run on the audio thread. With a `MidiPlayer`, `Rebuild()` (on a synthesizer or audio-device change) moves the listener over to the new engine for you, but disabling and re-enabling the player creates a fresh engine without it, so attach in its `EngineCreated` event as well ([example](/midi/midi-player#going-further-with-the-engine)).
 
 <Warning>
   Listener callbacks run on the real-time audio thread. Follow the [real-time rules](/get-started/architecture#real-time-rules): no allocation (no string concatenation, LINQ or closures), no locks, no Unity APIs, no `Debug.Log`. Communicate with the game through `volatile` fields or lock-free queues, and let the main thread react to the `SequencerEvent`s instead when it doesn't need sample accuracy.

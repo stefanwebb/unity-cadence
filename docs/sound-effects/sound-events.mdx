@@ -135,7 +135,7 @@ When an event already has **Max Instances** playing (or waiting on a delay), the
 | `Furthest` | Stop the instance furthest from the listener, and play the new one. |
 | `None` | Don't play the new sound. Existing instances keep playing. |
 
-An instance stopped by the limit fades out over the Sound Manager's **Steal Fade Time** (0.04 s by default) and stops counting as an instance immediately, so the new sound never has to wait for the fade.
+An instance stopped by the limit fades out over the Sound Manager's **Steal Fade Time** (0.04 s by default) and stops counting as an instance immediately, so the new sound never has to wait for the fade. If the voice pool is full at that moment, the new sound takes over the old instance's voice instead (a cut rather than a fade), so making room never costs another event its voice. The decision is made before anything stops: if the new sound can't play after all, the old instance keeps playing.
 
 <Accordion title="Which policy should I use?" icon="scale">
   - **Looping sounds** (engine, fire, alarm): Max Instances `1`, policy `None`, so a second `Play` doesn't restart a loop that's already running. Or keep `Oldest` if a restart is what you want.
