@@ -1,0 +1,172 @@
+---
+title: "Stems & Stingers"
+sidebarTitle: "Stems & Stingers"
+description: "Adaptive music from recorded AudioClip stems. Mix layers with states and parameters, switch segments on the next beat, bar or decision point on the DSP clock, and fire quantized stingers on a live timeline."
+icon: "audio-waveform"
+---
+
+The two MIDI demos generate their music live. This one plays recorded audio. `StemMusicPlayer` plays the *Wide Fields* score as **AudioClip stems**: one WAV file per layer per section, all started together on the DSP clock so they stay sample-locked. It can move **vertically**, fading layers in and out with the same states and parameters as the Adaptive Overworld, and **horizontally**, jumping between segments through one-bar and two-bar transitions on the next beat, bar or decision point. On top of that, four **stingers** fire on the music's grid. Five glowing pillars on stage show each stem's volume and pulse on the beat.
+
+<Frame caption="Stems & Stingers, partway through the one-bar ToBattle transition. Segment and layer controls are on the left, stingers and the scheduler log are on the right, and the timeline runs along the bottom.">
+  <img src="/images/demos/stem-music.jpg" alt="Stems and Stingers scene with five pillars on a stage, segment and layer controls, stinger buttons and a timeline" />
+</Frame>
+
+## What it demonstrates
+
+<Columns cols={3}>
+  <Card title="Stem music" icon="audio-waveform" href="/adaptive-music/stem-music">
+    Segments, stems, transitions and DSP-scheduled switching with `StemMusicSet` and `StemMusicPlayer`.
+  </Card>
+  <Card title="Stingers" icon="zap" href="/adaptive-music/stingers">
+    Quantized one-shots that duck the music, each with its own timing and duck depth.
+  </Card>
+  <Card title="Adaptive music overview" icon="git-branch" href="/adaptive-music/overview">
+    When to choose stems over MIDI, and how the director drives both.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/Stem Music.unity` and press **Play**, or click **Stems & Stingers** in the [demo hub](/demos/overview). The music starts on the **Overworld** segment in the **Explore** state.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| <kbd>B</kbd> | Request the **ToBattle** segment, which leads into Battle |
+| <kbd>O</kbd> | Request the **ToOverworld** segment, which leads back to the Overworld |
+| <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | State: **Explore**, **Riding** or **EnemyNear** |
+| <kbd>N</kbd> | Toggle the additive **Night** overlay |
+| <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> | Stingers: ItemGet, SecretFound, Danger, VictoryFanfare |
+| **Quantize** buttons | When segment switches happen: **Next beat**, **Next bar** (the default) or **Decision point** |
+| **danger** / **speed** sliders | Set the two music parameters directly |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+## The music
+
+The stems are in `Music/Stems`, and the `StemMusicSet` asset `Overworld Stems.asset` arranges them into four segments, all at 120 bpm:
+
+| Segment | Length | Stems | Plays |
+| --- | --- | --- | --- |
+| **Overworld** | 16 bars, loops | base, melody, riding, danger, night | Decision point every 4 bars |
+| **ToBattle** | 1 bar | base | A transition that then moves on to **Battle** |
+| **Battle** | 8 bars, loops | base, riding, danger | Decision point every 2 bars |
+| **ToOverworld** | 2 bars | base | A transition that then moves on to **Overworld** |
+
+The stingers are MIDI one-shots played by the director's `StingerPlayer`:
+
+| Key | Stinger | Quantize | Music ducks by |
+| --- | --- | --- | --- |
+| <kbd>Q</kbd> | ItemGet | Next beat | 10 dB |
+| <kbd>W</kbd> | SecretFound | Next bar | 8 dB |
+| <kbd>E</kbd> | Danger | Immediate | 6 dB |
+| <kbd>R</kbd> | VictoryFanfare | Next bar | 18 dB |
+
+## Try this
+
+<Steps>
+  <Step title="Build up the layers">
+    Press <kbd>2</kbd> for **Riding** and the third pillar rises as the riding stem fades in. Press <kbd>3</kbd> for **EnemyNear**: the danger stem comes in, and the melody and riding stems drop back. Drag the **danger** slider up from 0 while in Explore, and the danger stem follows the slider.
+  </Step>
+  <Step title="Go to battle on the next bar">
+    With **Next bar** selected, press <kbd>B</kbd>. The scheduler log shows `RequestSegment ToBattle (next bar) in 0.84 s` or similar, and a cyan flag appears on the timeline where the switch will happen. When the playhead reaches it, the one-bar ToBattle transition plays and then hands over to the **Battle** loop. The melody and night pillars drop, because Battle has no stems for them.
+  </Step>
+  <Step title="Come home on a decision point">
+    Select **Decision point** and press <kbd>O</kbd>. Battle's decision points are the amber flags every two bars. The switch waits for the next one, plays the two-bar ToOverworld transition, then lands back on the Overworld.
+  </Step>
+  <Step title="Feel the quantize settings">
+    Try **Next beat**, **Next bar** and **Decision point** in turn and press <kbd>B</kbd> or <kbd>O</kbd> each time. The log shows how far ahead each switch was scheduled, to the hundredth of a second.
+  </Step>
+  <Step title="Fire the stingers">
+    Press <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd>. Each stinger puts a pink flag on the timeline where it will play. Danger plays straight away, ItemGet waits for the next beat, and SecretFound and VictoryFanfare wait for the next bar. Listen to the music duck under each one, most of all under the fanfare.
+  </Step>
+  <Step title="Let night fall">
+    Press <kbd>N</kbd>. The night stem fades in over four seconds as an overlay on top of the current state. The position line reads `state Explore + Night`.
+  </Step>
+</Steps>
+
+## How it's built
+
+`Editor/DemoSceneMusic.cs` builds the same **Music System** as the other music demos, a `MusicDirector`, `StingerPlayer`, `MusicClock` and `MusicEventBridge`, with the `Overworld Stem Music` prefab as its player. That prefab is a `StemMusicPlayer` using the stem set and the same `Overworld States` profile as the [Adaptive Overworld](/demos/adaptive-overworld). The stage, the panels and the timeline are in `Scripts/Music/StemController.cs`.
+
+### The segments
+
+The stem set says which clips make up each segment, how long it is, where its decision points are and how segments connect:
+
+```csharp Music/Editor/MusicDemoAssetBuilder.cs
+var over = new StemSegmentDefinition { name = "Overworld", bpm = 120, lengthBars = 16, tailSeconds = tail, loop = true, decisionEveryBars = 4 };
+foreach (var l in new[] { "base", "melody", "riding", "danger", "night" }) over.stems.Add(new StemClipDefinition { layer = l, clip = Clip($"Overworld_{l}.wav") });
+set.Segments.Add(over);
+var toBattle = new StemSegmentDefinition { name = "ToBattle", bpm = 120, lengthBars = 1, tailSeconds = tail, loop = false, next = "Battle" };
+toBattle.stems.Add(new StemClipDefinition { layer = "base", clip = Clip("Overworld_To_Battle.wav") });
+set.Segments.Add(toBattle);
+// ... Battle and ToOverworld
+set.Transitions.Add(new TransitionDefinition { from = "Overworld", to = "Battle", timing = MusicTiming.NextBar, bridge = "ToBattle" });
+set.Transitions.Add(new TransitionDefinition { from = "Battle", to = "Overworld", timing = MusicTiming.NextDecisionPoint, bridge = "ToOverworld" });
+```
+
+Each segment has a `tailSeconds` of 2.5 s. That's the reverb and release recorded after the last bar, so it rings out under the next segment instead of being cut off.
+
+### Switching segments
+
+The demo requests the transition segment directly, with the timing you picked. `RequestSegment` returns the DSP time the switch is scheduled for, or a negative number if the switch isn't possible:
+
+```csharp Scripts/Music/StemController.cs
+private void Segment(string name)
+{
+    var dsp = stems.RequestSegment(name, _timing);
+    var secs = dsp - AudioSettings.dspTime;
+    if (dsp < 0)
+    {
+        _log.Add("RequestSegment", name + ": not possible now", DemoUI.Bad);
+        return;
+    }
+    _scheduled.Add((dsp, DemoUI.Cyan, name));
+    _log.Add("RequestSegment", name + " (" + Describe(_timing) + ") in " + secs.ToString("0.00") + " s", DemoUI.Cyan);
+}
+```
+
+Because the switch is scheduled on `AudioSettings.dspTime` rather than in `Update`, it lands exactly on the beat whatever the frame rate.
+
+### States, parameters and stingers go through the director
+
+The layer controls are calls on the `MusicDirector`, which passes them to whichever player is active:
+
+```csharp Scripts/Music/StemController.cs
+director.SetState(s);
+director.SetStateActive("Night", on);
+director.SetParameter("danger", v);
+```
+
+Stingers work the same way. `PlayStinger` also returns the scheduled DSP time, which the timeline uses for the pink flags:
+
+```csharp Scripts/Music/StemController.cs
+private void Stinger(MusicStinger s)
+{
+    var dsp = director.PlayStinger(s);
+    if (dsp < 0) return;
+    _scheduled.Add((dsp, new Color(1f, 0.43f, 0.9f), s.name));
+    _log.Add("PlayStinger", s.name + " (" + Describe(s.Quantize) + ") in " + (dsp - AudioSettings.dspTime).ToString("0.00") + " s", new Color(1f, 0.43f, 0.9f));
+}
+```
+
+### Pillars on the beat
+
+Each frame, the pillars read `stems.GetLayerVolume(layer)` and the beat pulse from `stems.TryGetMusicPosition(out var pos)`. The same position drives the timeline's playhead.
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="Beat clock" icon="timer" href="/adaptive-music/beat-clock">
+    Read bar, beat and DSP times to sync gameplay with recorded music.
+  </Card>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    Layers that build as enemies close in, resolved by a stinger.
+  </Card>
+  <Card title="Adaptive Overworld" icon="map" href="/demos/adaptive-overworld">
+    The same score and states, played from layered MIDI instead.
+  </Card>
+  <Card title="Harbour Town" icon="anchor" href="/demos/harbour-town">
+    Horizontal transitions in interactive MIDI, with hooks.
+  </Card>
+</Columns>

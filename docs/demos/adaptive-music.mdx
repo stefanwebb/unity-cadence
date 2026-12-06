@@ -1,15 +1,83 @@
 ---
-title: "Adaptive music demo"
-description: "Interactive MIDI, layered MIDI and stem music reacting to a small game world."
+title: "Adaptive music demos"
+sidebarTitle: "Adaptive music demos"
+description: "Three playable scenes, one for each of Sonority's adaptive-music systems: layered MIDI, iMUSE-style interactive MIDI and AudioClip stems. See how they compare and what they share."
 icon: "git-branch"
 ---
 
-The adaptive music demo shows the music systems responding to gameplay: transitions, layers and stingers driven by game state.
+Sonority has three ways to make music follow the game, and each one has its own demo scene. They use the same music setup and the same four stingers, and two of them play the same score. Play all three to hear how differently the systems respond.
 
-## On this page
+<Columns cols={3}>
+  <Card title="Adaptive Overworld" img="/images/demos/adaptive-overworld.jpg" href="/demos/adaptive-overworld">
+    **Layered MIDI.** One song whose instruments fade in and out as you run, meet enemies and fight.
+  </Card>
+  <Card title="Harbour Town" img="/images/demos/harbour-town.jpg" href="/demos/harbour-town">
+    **Interactive MIDI.** A different piece in each location, joined by composed bridges at decision points.
+  </Card>
+  <Card title="Stems & Stingers" img="/images/demos/stem-music.jpg" href="/demos/stems-and-stingers">
+    **AudioClip stems.** Recorded layers and segments, switched on the DSP clock.
+  </Card>
+</Columns>
 
-- What is in the scene
-- Controls
-- How the music is wired up
+## How they compare
 
-{/* TODO(phase2) */}
+| | Adaptive Overworld | Harbour Town | Stems & Stingers |
+| --- | --- | --- | --- |
+| **Player** | `LayeredMusicPlayer` | `InteractiveMusicPlayer` | `StemMusicPlayer` |
+| **Music source** | Two `.mid` files with the same channel layout | Four location cues and eight bridges, all `.mid` | WAV stems in four segments |
+| **Style** | 64-bit era console adventure | iMUSE-era point-and-click adventure | Modern recorded score |
+| **Vertical (layers)** | Five layers: channels grouped and faded by states and parameters | Hooks enable parts or change their volume | Five stems faded by the same states and parameters |
+| **Horizontal (sections)** | Battle state switches song on the next bar, at the same bar position | Cue changes wait for a decision point, then play a bridge | Segment changes on the next beat, bar or decision point, through transition segments |
+| **Driven by** | Event bus: `MusicEventMap` and music requests | Direct calls: `RequestCue` and `SetHook` | Direct calls on the `MusicDirector` |
+| **Synth** | SoundFont | SoundFont or MT-32, switchable | None, it plays recorded audio |
+
+The Overworld and Stems scenes play the same score, *Wide Fields*, with the same `MusicStateProfile`. Play one, then the other, to hear what you gain and lose by rendering the music live as MIDI instead of streaming it as audio.
+
+<Tip>
+  To hear the raw material, open the [MIDI Jukebox](/demos/midi-jukebox). Its last five songs are the `.mid` files these demos use, played straight through with every layer and hook part audible.
+</Tip>
+
+## What they share
+
+`Editor/DemoSceneMusic.cs` gives each scene the same **Music System** GameObject:
+
+| Component | Job |
+| --- | --- |
+| `MusicDirector` | Owns the scene's music player, routes it to the Music bus, and forwards states, parameters and stingers to it |
+| `StingerPlayer` | Plays the four stingers on the music's grid and ducks the Music bus under them |
+| `MusicClock` | Follows the director and exposes bar, beat and `BeatPulse` for visuals such as the Overworld's lamps |
+| `MusicEventBridge` | Applies music requests from the event bus and raises `MusicStateChanged`, `MusicCueChanged` and `MusicStingerPlayed` |
+
+The player itself comes from a prefab in `Assets/Sonority Demos/Music/Prefabs`: **Overworld Layered Music**, **Town Interactive Music** or **Overworld Stem Music**. The same folder holds a **Music System** prefab that wires the director to all of these players at once, if you want to start your own scene from it.
+
+### The stingers
+
+All three scenes load the same four stingers from `Music/Stingers`. The Overworld fires them from gameplay events, and the Stems scene lets you fire them by hand:
+
+| Stinger | Quantize | Music ducks by | Fired in the Overworld by |
+| --- | --- | --- | --- |
+| ItemGet | Next beat | 10 dB | Picking up a gem |
+| SecretFound | Next bar | 8 dB | Picking up the secret gem |
+| Danger | Immediate | 6 dB | Touching an enemy |
+| VictoryFanfare | Next bar | 18 dB | Winning a battle |
+
+## Watch the music engine
+
+The scenes have their own timelines and logs, and Sonority's **Music Debugger** works in all of them. Open **Window > Sonority > Music Debugger** while a scene plays and pick its player. You can see the current cue or state, the pending transition, layer volumes and parameters, and you can change states, arm hooks and trigger commands yourself.
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="From iMUSE to Ocarina" icon="history" href="/adaptive-music/from-imuse-to-ocarina">
+    The history and design ideas behind all three systems.
+  </Card>
+  <Card title="Adaptive music overview" icon="git-branch" href="/adaptive-music/overview">
+    Which system to choose for your game, and how to drive it from game state.
+  </Card>
+  <Card title="Music events" icon="radio-tower" href="/events/music-events">
+    Drive music from the event bus, and react to its beats and state changes.
+  </Card>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    A step-by-step recipe for layered combat music with a stinger.
+  </Card>
+</Columns>
