@@ -12,5 +12,11 @@ namespace Sonority.Demos
     {
         /// <summary>Performs scripted step <paramref name="step"/> (0, 1, 2, ...).</summary>
         public virtual void Step(int step) { }
+
+        /// <summary>Names of extra states to screenshot after the main capture (null = none).</summary>
+        public virtual string[] Variants => null;
+
+        /// <summary>Puts the scene into extra state <paramref name="index"/> of <see cref="Variants"/>.</summary>
+        public virtual void ShowVariant(int index) { }
     }
 }

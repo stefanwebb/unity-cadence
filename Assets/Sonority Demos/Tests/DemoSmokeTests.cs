@@ -46,6 +46,14 @@ namespace Sonority.Demos.Tests
             Debug.Log("[Sonority] Smoke test ran " + scene + " for " + t.ToString("0.0") + " s, voices: " + (StefanWebb.Sound.SoundManager.HasInstance ? StefanWebb.Sound.SoundManager.Instance.ActiveVoiceCount : -1));
             Assert.IsNotNull(DemoShell.Current, "Scene has no DemoShell");
             yield return Capture(scene);
+            var variants = pilot != null ? pilot.Variants : null;
+            if (variants == null) yield break;
+            for (var v = 0; v < variants.Length; v++)
+            {
+                pilot.ShowVariant(v);
+                for (var w = 0f; w < 2.5f; w += Time.unscaledDeltaTime) yield return null;
+                yield return Capture(scene + " - " + variants[v]);
+            }
         }
 
         private static IEnumerator Capture(string name)
