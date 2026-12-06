@@ -56,28 +56,34 @@ kbd {
 .sonority-hero h1,
 .sonority-hero .sonority-title {
   font-family: "Space Grotesk", Inter, sans-serif;
-  font-size: 2.6rem;
-  line-height: 1.1;
-  font-weight: 700;
+  font-size: 2.6rem !important;
+  line-height: 1.1 !important;
+  font-weight: 700 !important;
   letter-spacing: -0.02em;
-  margin: 0 0 0.75rem;
+  margin: 0 0 1rem;
+  max-width: 62%;
+  position: relative;
 }
 
-.sonority-hero p {
-  font-size: 1.1rem;
-  max-width: 40rem;
+.sonority-hero .sonority-lede {
+  font-size: 1.05rem;
+  max-width: 62%;
   margin: 0;
   opacity: 0.85;
+  position: relative;
 }
 
 .sonority-hero .sonority-wave {
   position: absolute;
-  right: -1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 46%;
-  max-width: 22rem;
-  opacity: 0.9;
+  right: -1.5rem;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background-image: url("/images/hero-wave.svg");
+  background-repeat: no-repeat;
+  background-position: center right;
+  background-size: contain;
+  opacity: 0.7;
   pointer-events: none;
 }
 
@@ -86,7 +92,11 @@ kbd {
     display: none;
   }
   .sonority-hero .sonority-title {
-    font-size: 2rem;
+    font-size: 2rem !important;
+  }
+  .sonority-hero .sonority-title,
+  .sonority-hero .sonority-lede {
+    max-width: 100%;
   }
 }
 
@@ -111,4 +121,12 @@ kbd {
   border-color: rgba(255, 181, 71, 0.35);
   color: #ffcf85;
   background: rgba(255, 181, 71, 0.08);
+}
+
+.sonority-hero .sonority-title {
+  color: #1a1440;
+}
+
+.dark .sonority-hero .sonority-title {
+  color: #f4f0ff;
 }
