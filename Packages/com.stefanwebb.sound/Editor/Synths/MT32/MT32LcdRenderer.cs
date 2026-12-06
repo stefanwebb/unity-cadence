@@ -113,12 +113,14 @@ namespace StefanWebb.Sound.Editor
             _tex = null;
         }
 
+        private static GUIStyle _ledLabel;
+
         /// <summary>Draws nine part-activity indicators (1–8, R) under the LCD.</summary>
         public static void DrawActivity(Rect rect, Func<int, float> activity)
         {
             Colors(CurrentTheme, out var bg, out var lit, out var unlit, out _);
             var w = rect.width / 9f;
-            var label = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft };
+            var label = _ledLabel ?? (_ledLabel = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft });
             for (var p = 0; p < 9; p++)
             {
                 var a = Mathf.Clamp01(activity(p));

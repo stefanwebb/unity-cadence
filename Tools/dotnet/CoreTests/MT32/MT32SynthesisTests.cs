@@ -275,6 +275,10 @@ namespace StefanWebb.Sound.Tests.MT32
             Assert.Equal(MT32LcdMode.Message, s.Lcd.Mode);
             TestUtil.Render(s, 3.0);
             Assert.Equal("Insert disk 2       ", s.DisplayText); // stays until replaced
+            Send(s, MT32SysEx.DataSet(MT32Address.Display, new byte[] { (byte)'O', (byte)'K' }));
+            Assert.Equal("OK                  ", s.DisplayText); // a short message replaces the whole line
+            Send(s, MT32SysEx.DataSet(MT32Address.Display + 3, new byte[] { (byte)'!' }));
+            Assert.Equal("OK !                ", s.DisplayText); // a write into the middle edits in place
 
             Note(s, 1, 60);
             Assert.True(s.GetPartActivity(0) > 0.9f);

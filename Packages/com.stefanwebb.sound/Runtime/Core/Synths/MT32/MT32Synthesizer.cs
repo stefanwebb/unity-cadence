@@ -740,6 +740,7 @@ namespace StefanWebb.Sound.Synths.MT32
         {
             var reloadMask = 0;
             bool system = false, display = false, reset = false, programEdited = false;
+            int displayFirst = int.MaxValue, displayEnd = 0;
             for (var i = 0; i < data.Length; i++)
             {
                 var a = address + i;
@@ -759,7 +760,11 @@ namespace StefanWebb.Sound.Synths.MT32
                         break;
                     }
                     case MT32Area.System: system = true; break;
-                    case MT32Area.Display: display = true; break;
+                    case MT32Area.Display:
+                        display = true;
+                        displayFirst = Math.Min(displayFirst, idx);
+                        displayEnd = Math.Max(displayEnd, idx + 1);
+                        break;
                 }
             }
 
@@ -775,7 +780,12 @@ namespace StefanWebb.Sound.Synths.MT32
                     if ((reloadMask & (1 << p)) != 0) { _mem.LoadTimbreTemp(p); if (programEdited) _partProgram[p] = -1; }
             }
             if (system) ApplySystem();
-            if (display) _lcd.ShowMessage(_mem.Display);
+            if (display)
+            {
+                // A message written from the first character replaces the whole line.
+                if (displayFirst == 0) for (var i = displayEnd; i < _mem.Display.Length; i++) _mem.Display[i] = (byte)' ';
+                _lcd.ShowMessage(_mem.Display);
+            }
         }
 
         private void Reply(int address, int size)
