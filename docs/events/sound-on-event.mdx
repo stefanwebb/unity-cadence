@@ -1,0 +1,17 @@
+---
+title: "Sound on event (typed)"
+sidebarTitle: "SoundOnEvent<T>"
+description: "Play a sound whenever a specific IEvent type is raised, using the generic SoundOnEvent<TEvent> component base."
+icon: "code-xml"
+---
+
+When a gameplay event should always make a sound, you can wire it up once with a tiny typed component: derive from `SoundOnEvent<TEvent>` and the base class subscribes, plays and cleans up for you, optionally choosing a sound or position from the event's data.
+
+## On this page
+
+- Deriving a one-line component from `SoundOnEvent<TEvent>`
+- Filtering events and picking a position from the payload
+- Subscription lifetime (OnEnable/OnDisable)
+- Zero-allocation guarantees
+
+{/* TODO(phase2) */}

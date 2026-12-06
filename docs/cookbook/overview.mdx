@@ -1,0 +1,62 @@
+---
+title: "Cookbook"
+sidebarTitle: "Overview"
+description: "Short, practical recipes for common game audio tasks with Sonority: impacts, UI sounds, volume menus, ducking, composing in code, custom banks and adaptive combat music."
+icon: "cooking-pot"
+---
+
+Each recipe solves one real problem end to end, in a few minutes, with copy-pasteable code and the Inspector settings that go with it. They assume you've [installed Sonority](/get-started/installation) and worked through the [Quickstart](/get-started/quickstart).
+
+## Sound effects
+
+<Columns cols={2}>
+  <Card title="Impact sounds from collisions" icon="hammer" href="/cookbook/collision-sounds">
+    Scale impacts by collision force and keep rolling objects from machine-gunning.
+  </Card>
+  <Card title="UI sounds" icon="mouse-pointer-2" href="/cookbook/ui-sounds">
+    Hover, click and back sounds on the UI bus that keep working while the game is paused.
+  </Card>
+  <Card title="Volume settings menu" icon="sliders-horizontal" href="/cookbook/volume-settings-menu">
+    Master, Music and SFX sliders with perceptual scaling, saved between sessions.
+  </Card>
+  <Card title="Duck music under dialogue" icon="mic-vocal" href="/cookbook/duck-music-for-dialogue">
+    Music and ambience dip smoothly whenever a voice line plays.
+  </Card>
+  <Card title="Procedural pickup sounds" icon="coins" href="/cookbook/procedural-pickups">
+    Design coins and power-ups in the SFX generator, then vary them at runtime.
+  </Card>
+</Columns>
+
+## MIDI and synthesizers
+
+<Columns cols={2}>
+  <Card title="Compose a jingle in code" icon="pencil-line" href="/cookbook/compose-in-code">
+    Write a victory jingle with `MidiBuilder` and play it on the FM synth.
+  </Card>
+  <Card title="Use your own SoundFont" icon="library" href="/cookbook/your-own-soundfont">
+    Swap the built-in bank for a `.sf2` you've licensed.
+  </Card>
+  <Card title="Play a DX7 bank you own" icon="atom" href="/cookbook/dx7-bank">
+    Import a 32-voice `.syx` cartridge and pick voices per channel.
+  </Card>
+  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-mt32">
+    Custom timbres over SysEx, a boot message on the LCD, and room-by-room music.
+  </Card>
+</Columns>
+
+## Adaptive music
+
+<Columns cols={2}>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    Layer in percussion and brass as enemies close in; resolve on a stinger.
+  </Card>
+  <Card title="Beat-synced gameplay" icon="timer" href="/cookbook/beat-synced-gameplay">
+    Pulse lights, spawn hazards and judge rhythm input from the beat clock.
+  </Card>
+</Columns>
+
+<Callout icon="lightbulb">
+  Have a recipe you'd like to see? [Open an issue](https://github.com/stefanwebb/sound-subsystem/issues) describing the problem you're trying to solve.
+</Callout>
+
+{/* TODO(phase2) */}

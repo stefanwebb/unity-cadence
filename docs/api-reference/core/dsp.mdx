@@ -1,0 +1,245 @@
+---
+title: "StefanWebb.Sound.Dsp"
+sidebarTitle: "DSP"
+description: "Reference for Sonority's allocation-free DSP building blocks: biquad and one-pole filters, DC blocker, reverb, chorus, math helpers and WAV file I/O."
+icon: "activity"
+---
+
+Small, allocation-free building blocks shared by every synthesizer, and available to your own synths and audio filters. They live in the engine-free `StefanWebb.Sound.Core` assembly.
+
+```csharp
+using StefanWebb.Sound.Dsp;
+```
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`Biquad`](#biquad) | struct | Transposed direct form II biquad filter (RBJ cookbook types). |
+| [`BiquadType`](#biquadtype) | enum | Filter shapes for `Biquad`. |
+| [`OnePole`](#onepole) | struct | One-pole low-pass smoother and parameter de-zipper. |
+| [`DcBlocker`](#dcblocker) | struct | Removes DC offset. |
+| [`Reverb`](#reverb) | sealed class | Stereo Freeverb-topology reverb. |
+| [`Chorus`](#chorus) | sealed class | Stereo chorus with quadrature LFOs. |
+| [`DspMath`](#dspmath) | static class | dB conversion, soft clipping, interpolation. |
+| [`WavFile`](#wavfile), [`AudioBuffer`](#audiobuffer) | static class, class | Minimal RIFF/WAVE reader and writer. |
+
+<Note>
+  `Biquad`, `OnePole` and `DcBlocker` are **mutable structs** so voices can embed them without allocation. Keep them in a field or array element and call methods on that storage (or through a `ref`), never on a copy, or the filter state is lost.
+</Note>
+
+## Biquad
+
+```csharp
+public struct Biquad
+```
+
+A transposed direct form II biquad. Coefficients follow Robert Bristow-Johnson's Audio EQ Cookbook. <Badge color="violet">Audio thread</Badge>
+
+```csharp
+private Biquad _lowPass;
+
+void Setup(int sampleRate) => _lowPass.Set(BiquadType.LowPass, sampleRate, frequency: 2000f, q: 0.707f);
+
+float Tick(float x) => _lowPass.Process(x);
+```
+
+<ResponseField name="Set(BiquadType type, float sampleRate, float frequency, float q, float gainDb = 0f)" type="void">
+  Sets coefficients. `q` is resonance (0.707 = Butterworth); `gainDb` applies to `Peak`, `LowShelf` and `HighShelf`. Doesn't reset the filter state, so it's safe to call while running for sweeps.
+</ResponseField>
+
+<ResponseField name="Process(float x)" type="float">
+  Filters one sample.
+</ResponseField>
+
+<ResponseField name="Process(Span<float> buffer)" type="void">
+  Filters a buffer in place.
+</ResponseField>
+
+<ResponseField name="Reset()" type="void">
+  Clears the filter state.
+</ResponseField>
+
+## BiquadType
+
+```csharp
+public enum BiquadType { LowPass, HighPass, BandPass, Notch, Peak, LowShelf, HighShelf, AllPass }
+```
+
+## OnePole
+
+```csharp
+public struct OnePole
+```
+
+One-pole low-pass smoother. Use it to filter a signal gently, or to de-zipper a parameter (smooth a volume or cutoff that changes in steps). <Badge color="violet">Audio thread</Badge>
+
+<ResponseField name="SetCutoff(float sampleRate, float frequency)" type="void">
+  Configures for a cutoff frequency in Hz.
+</ResponseField>
+
+<ResponseField name="SetTime(float sampleRate, float seconds)" type="void">
+  Configures for a time constant in seconds (the time to reach about 63% of a step).
+</ResponseField>
+
+<ResponseField name="Value" type="float">
+  The current output. Set it to jump without smoothing, for example when a voice starts.
+</ResponseField>
+
+<ResponseField name="Process(float x)" type="float">
+  Moves towards `x` and returns the new value.
+</ResponseField>
+
+## DcBlocker
+
+```csharp
+public struct DcBlocker
+```
+
+Removes DC offset with a first-order high-pass at roughly 10–20 Hz. Its feedback state flushes denormals to zero. <Badge color="violet">Audio thread</Badge>
+
+<ResponseField name="Process(float x, float r = 0.995f)" type="float">
+  Filters one sample. `r` closer to 1 lowers the cutoff.
+</ResponseField>
+
+<ResponseField name="Reset()" type="void">
+  Clears the state.
+</ResponseField>
+
+## Reverb
+
+```csharp
+public sealed class Reverb
+```
+
+A stereo Schroeder/Moorer reverb in the Freeverb topology: 8 damped comb filters and 4 all-passes per side, with delay lengths scaled to the sample rate. Allocation-free after construction. <Badge color="violet">Audio thread</Badge> for `Process`; construct on the main thread.
+
+<ResponseField name="Reverb(int sampleRate)" type="constructor">
+  Allocates the delay lines for `sampleRate`.
+</ResponseField>
+
+<ResponseField name="RoomSize" type="float" default="0.7">
+  0–1; larger means a longer tail.
+</ResponseField>
+
+<ResponseField name="Damping" type="float" default="0.4">
+  0–1 high-frequency damping in the tail.
+</ResponseField>
+
+<ResponseField name="Width" type="float" default="1">
+  0–1 stereo width of the tail.
+</ResponseField>
+
+<ResponseField name="WetLevel" type="float" default="1">
+  Output level of the wet signal (0 or more).
+</ResponseField>
+
+<ResponseField name="Process(ReadOnlySpan<float> inL, ReadOnlySpan<float> inR, Span<float> outL, Span<float> outR)" type="void">
+  Reads a mono-summed send signal from `inL`/`inR` and **adds** the wet reverb into `outL`/`outR`. Input and output may alias, so a synth can render its reverb sends into a scratch buffer and add the result to its main output.
+</ResponseField>
+
+<ResponseField name="Clear()" type="void">
+  Empties the tail.
+</ResponseField>
+
+## Chorus
+
+```csharp
+public sealed class Chorus
+```
+
+A stereo chorus: two modulated delay lines driven by quadrature LFOs. Allocation-free after construction. <Badge color="violet">Audio thread</Badge> for `Process`.
+
+<ResponseField name="Chorus(int sampleRate, float maxDelayMs = 50f)" type="constructor">
+  Allocates delay lines long enough for `maxDelayMs`.
+</ResponseField>
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `RateHz` | `float` | 0.6 | LFO rate. |
+| `DepthMs` | `float` | 3 | Modulation depth. |
+| `DelayMs` | `float` | 12 | Centre delay. |
+| `Feedback` | `float` | 0.1 | Delay feedback. |
+| `WetLevel` | `float` | 1 | Output level of the wet signal. |
+
+<ResponseField name="Process(ReadOnlySpan<float> inL, ReadOnlySpan<float> inR, Span<float> outL, Span<float> outR)" type="void">
+  Reads the send signal and **adds** the wet chorus into the outputs. Input and output may alias.
+</ResponseField>
+
+<ResponseField name="Clear()" type="void">
+  Empties the delay lines.
+</ResponseField>
+
+## DspMath
+
+```csharp
+public static class DspMath
+```
+
+<Badge color="gray">Any thread</Badge>
+
+<ResponseField name="DbToGain(float db)" type="static float">
+  Decibels to linear gain: 10^(dB/20).
+</ResponseField>
+
+<ResponseField name="GainToDb(float gain)" type="static float">
+  Linear gain to decibels; returns −200 for gains at or below 1e-10.
+</ResponseField>
+
+<ResponseField name="SoftClip(float x)" type="static float">
+  Smooth saturating clip with unity slope near zero; output stays within ±1.
+</ResponseField>
+
+<ResponseField name="Clamp01(float x)" type="static float">
+  Clamps to 0–1.
+</ResponseField>
+
+<ResponseField name="Lerp(float a, float b, float t)" type="static float">
+  Linear interpolation.
+</ResponseField>
+
+<ResponseField name="Hermite(float y0, float y1, float y2, float y3, float t)" type="static float">
+  4-point, 3rd-order Hermite interpolation between `y1` and `y2` at fraction `t`. The usual choice for high-quality sample playback.
+</ResponseField>
+
+## WavFile
+
+```csharp
+public static class WavFile
+```
+
+Minimal RIFF/WAVE reader and writer, handy for tests, tools and offline rendering. Reads PCM 8/16/24/32-bit and IEEE float 32/64. <Badge color="teal">Main thread</Badge> (allocates; not for the audio thread)
+
+<ResponseField name="Read(byte[] bytes)" type="static AudioBuffer">
+  Decodes a WAV file from memory.
+</ResponseField>
+
+<ResponseField name="Read(Stream stream)" type="static AudioBuffer">
+  Decodes a WAV file from a stream.
+</ResponseField>
+
+<ResponseField name="Write(Stream stream, float[] interleaved, int channels, int sampleRate, bool floatFormat = false)" type="static void">
+  Writes interleaved float samples as 16-bit PCM, or 32-bit float if `floatFormat` is true.
+</ResponseField>
+
+<ResponseField name="Write(string path, float[] interleaved, int channels, int sampleRate, bool floatFormat = false)" type="static void">
+  Same, to a file.
+</ResponseField>
+
+<ResponseField name="Interleave(float[] left, float[] right)" type="static float[]">
+  Interleaves two mono buffers into one stereo buffer.
+</ResponseField>
+
+## AudioBuffer
+
+```csharp
+public sealed class AudioBuffer
+```
+
+Decoded PCM audio returned by `WavFile.Read`.
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `SampleRate` | `int` | Samples per second. |
+| `Channels` | `int` | Channel count. |
+| `Samples` | `float[]` | Interleaved samples in −1 to 1; length = `Frames` × `Channels`. |
+| `Frames` | `int` | Number of sample frames. |
+| `Duration` | `double` | Length in seconds. |

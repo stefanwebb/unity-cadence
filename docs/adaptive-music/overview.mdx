@@ -1,0 +1,118 @@
+---
+title: "Adaptive music overview"
+sidebarTitle: "Overview"
+description: "A tour of Sonority's adaptive music systems: interactive MIDI, layered MIDI, stem music, stingers, the beat clock and music notification events, and how to choose between them."
+icon: "compass"
+---
+
+Sonority gives you several ways to make a score follow the game, from iMUSE-style interactive MIDI to stem-based layering of recorded audio. They are separate systems with a shared foundation, so you can start with the simplest one that fits and combine them as your game grows.
+
+<Callout icon="lightbulb">
+  New to adaptive music? Read [From iMUSE to Ocarina](/adaptive-music/from-imuse-to-ocarina) first. It explains horizontal re-sequencing, vertical layering and musical transitions, the ideas every system on this page is built from.
+</Callout>
+
+## The systems
+
+<Columns cols={2}>
+  <Card title="Interactive MIDI" icon="git-branch" href="/adaptive-music/interactive-midi">
+    In the style of iMUSE. Markers and hooks inside a MIDI file let the music jump, branch and transition between pieces at musically sensible points. Parts can be enabled, muted or transposed on the fly.
+  </Card>
+  <Card title="Layered MIDI" icon="blend" href="/adaptive-music/layered-midi">
+    Ocarina-style. One sequence plays continuously while groups of channels fade in and out with game state: percussion while riding, strings near enemies.
+  </Card>
+  <Card title="Stem music" icon="audio-lines" href="/adaptive-music/stem-music">
+    Adaptive music from recorded AudioClip stems: vertical layering by intensity and horizontal re-sequencing between sections, scheduled sample-accurately on the DSP clock.
+  </Card>
+  <Card title="Stingers" icon="zap" href="/adaptive-music/stingers">
+    Short musical phrases played on top of the score, quantized to the next beat or bar so they always land in time.
+  </Card>
+  <Card title="Beat clock" icon="timer" href="/adaptive-music/beat-clock">
+    Tracks beats, bars, tempo and time signature for whatever is playing, so gameplay can pulse, spawn and judge input in time.
+  </Card>
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
+    Markers, beats, bars, loops and transitions raised as events on the Zero-Alloc Events bus, delivered on the main thread.
+  </Card>
+</Columns>
+
+## One clock, one sequencer
+
+All of the music systems sit on two shared pieces of machinery:
+
+- **The sequencer.** Interactive MIDI and layered MIDI are both driven by Sonority's [sample-accurate sequencer](/midi/sequencer). It already knows about tempo maps, loop points, seeking with controller chase, and per-channel mute, solo and fades, so the adaptive layer only has to decide *what* to do and *when*.
+- **The DSP clock.** Time is measured on the audio thread in samples, not in frames. Transitions, stingers and stem starts are scheduled to an exact sample on the audio clock, so they land on the beat whether the game is running at 30 or 240 frames per second.
+
+```mermaid
+flowchart LR
+    G["Game state<br/>(location, danger, time of day)"] --> R["Music rules<br/>(conditions, layer bindings)"]
+    R --> IM["Interactive MIDI"]
+    R --> LM["Layered MIDI"]
+    R --> SM["Stem music"]
+    R --> ST["Stingers"]
+    IM --> SEQ["Sequencer"]
+    LM --> SEQ
+    SEQ --> SYN["Synthesizer<br/>(audio thread)"]
+    SM --> DSP["DSP-clock scheduler"]
+    ST --> DSP
+    SEQ --> BC["Beat clock"]
+    DSP --> BC
+    BC --> EV["Notification events<br/>(main thread)"]
+```
+
+Because everything shares the same notion of musical time, a stinger can be quantized to the bar of a MIDI piece, and the beat clock reports the same beats whether the music is sequenced or recorded.
+
+## MIDI or stems?
+
+The biggest decision is whether your score is **sequenced** (MIDI played by one of Sonority's synthesizers) or **recorded** (AudioClip stems). Both are fully adaptive; they trade off differently.
+
+| | MIDI (interactive and layered) | Stems (AudioClips) |
+| --- | --- | --- |
+| **Memory** | Tiny. Songs are kilobytes; the instruments live in the synthesizer or bank. | Large. Every stem is a full-length recording, multiplied by the number of layers. |
+| **Flexibility** | Extreme. Mute, solo or transpose any part, change tempo, jump anywhere, re-orchestrate by changing programs. | Limited to what was rendered. You can mix stems and move between sections, but not change the notes. |
+| **Sound quality** | As good as the synthesizer and bank. Retro synths are a feature; a sampled SoundFont can sound rich. | Anything you can record or produce: live orchestra, vocals, mastered mixes. |
+| **Sync granularity** | Down to a single MIDI tick, and any marker in the file can be a decision point. | Beats and bars from tempo metadata; transitions on the boundaries you define. |
+| **Authoring** | Any DAW that exports `.mid`, plus markers for hooks and loops. | Any DAW that renders aligned stems, plus tempo and section metadata. |
+| **CPU** | Synthesis on the audio thread; cost scales with polyphony. | Mostly decoding and mixing; cost scales with the number of stems. |
+
+## Which system should I use?
+
+<AccordionGroup>
+  <Accordion title="My music must change between distinct pieces as the player moves around" icon="map">
+    Use [interactive MIDI](/adaptive-music/interactive-midi) if your score is MIDI: mark transition points in the file and let the engine jump at the next one. Use [stem music](/adaptive-music/stem-music) sections with horizontal re-sequencing if your score is recorded.
+  </Accordion>
+  <Accordion title="I want one piece to get more intense as danger rises" icon="trending-up">
+    That is vertical layering. Use [layered MIDI](/adaptive-music/layered-midi) to fade groups of channels in and out, or [stem music](/adaptive-music/stem-music) to mix recorded stems by an intensity parameter.
+  </Accordion>
+  <Accordion title="I need a musical hit when something happens" icon="zap">
+    Use a [stinger](/adaptive-music/stingers). It plays on top of whatever is running, quantized to the beat or bar, and can duck the score underneath.
+  </Accordion>
+  <Accordion title="Gameplay should move in time with the music" icon="timer">
+    Use the [beat clock](/adaptive-music/beat-clock) and subscribe to its beat and bar [notification events](/events/music-events).
+  </Accordion>
+  <Accordion title="I want the retro sound of a specific era" icon="cpu">
+    Stay with MIDI and pick a synthesizer: the [MT-32-style LA synth](/synthesizers/la/la-synthesis) for late-80s adventure games, the [OPL synth](/synthesizers/opl/adlib-and-opl) for AdLib-era PC games, the [chiptune PSG](/synthesizers/chip/psg-chiptune) for 8-bit consoles. See [choosing a synth](/synthesizers/choosing-a-synth).
+  </Accordion>
+  <Accordion title="I want all of the above" icon="layers">
+    Combine them. A common setup is interactive MIDI for location changes, layered MIDI for intensity within each location, stingers for discrete events, and the beat clock for gameplay sync. They share the same sequencer and clock, so they stay in time with each other.
+  </Accordion>
+</AccordionGroup>
+
+## Driving music from game state
+
+Every system is controlled the same way: game code (or a designer-wired event) sets state, and the music system decides when to act on it. You can call the music components directly, or raise request events on the event bus so gameplay code never references the music system at all.
+
+{/* TODO(phase2) */}
+
+<Warning>
+  Game state is noisy. If a value such as "enemy nearby" flickers on and off, the music will flap between states. Smooth it with fade times, minimum durations or hysteresis before handing it to the music system.
+</Warning>
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Interactive MIDI" icon="git-branch" href="/adaptive-music/interactive-midi">
+    Author markers and hooks and make your first conditional jump.
+  </Card>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    A cookbook recipe combining layers and a victory stinger.
+  </Card>
+</Columns>

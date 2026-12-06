@@ -1,0 +1,218 @@
+---
+title: "How FM synthesis works"
+description: "Operators, frequency ratios, modulation index, envelopes and the 32 algorithms: the ideas behind the DX7 sound, explained from first principles."
+icon: "graduation-cap"
+---
+
+Frequency modulation synthesis makes enormously rich sounds out of the simplest waveform there is: the sine wave. It gave the 1980s their electric pianos, slap basses and glassy bells, it powered a generation of sound cards, and it is still one of the most expressive (and most misunderstood) ways to make a sound. This page explains how it works, so the parameters in Sonority's [DX7-compatible FM synth](/synthesizers/fm/guide) stop being mysterious numbers.
+
+## A discovery at Stanford
+
+In the late 1960s the composer **John Chowning**, working at Stanford's artificial intelligence lab, was experimenting with vibrato on a computer. Vibrato is just frequency modulation at a slow rate: wobble a tone's pitch a few times per second and it sounds expressive. Chowning pushed the vibrato rate up, past what the ear hears as a wobble and into the audio range. The pitch stopped wobbling. Instead the *timbre* changed: new frequencies appeared, and the tone grew bright, metallic or bell-like depending on the settings.
+
+He realized that two sine oscillators, one modulating the other, could produce complex, evolving spectra with very little computation, at a time when computation was precious. His paper on the technique appeared in 1973. Stanford patented it and licensed it to **Yamaha**, which spent the next decade turning it into chips. The result arrived in 1983: the **DX7**, the first commercially huge digital synthesizer. It was affordable, polyphonic, sounded unlike anything else, and became one of the best-selling synthesizers ever made. The FM patent became one of Stanford's most lucrative.
+
+Yamaha then shrank FM into cheap two- and four-operator chips that ended up in arcade boards, home computers, consoles and PC sound cards. That branch of the family has its own page: [AdLib and OPL FM](/synthesizers/opl/adlib-and-opl).
+
+## Carriers and modulators
+
+FM uses **operators**. An operator is a sine oscillator with its own envelope and output level. Operators play one of two roles:
+
+- A **carrier** is heard. Its output goes to the speakers.
+- A **modulator** is not heard directly. Its output is added to the *phase* of another operator, bending that operator's waveform.
+
+```mermaid
+flowchart LR
+  M["Modulator<br/>sine at f<sub>m</sub>"] -- "pushes the phase of" --> C["Carrier<br/>sine at f<sub>c</sub>"]
+  C --> O(("Output"))
+```
+
+With the modulator silent, the carrier is a pure sine. Fade the modulator in and the carrier's waveform gets squeezed and stretched many times per cycle. Squeezing a wave in time adds high frequencies, so the sound gets brighter. That is the whole trick; everything else is about controlling *which* frequencies appear and *how many*.
+
+<Info>
+Strictly speaking, the DX7 and its descendants use **phase modulation**: the modulator is added to the carrier's phase rather than its frequency. For sine-wave modulators the two produce the same family of spectra, and everyone calls it FM anyway. Sonority follows the same convention.
+</Info>
+
+## Ratios decide *which* frequencies
+
+When a modulator at frequency f<sub>m</sub> modulates a carrier at f<sub>c</sub>, new frequencies called **sidebands** appear on both sides of the carrier, spaced exactly f<sub>m</sub> apart:
+
+```text
+... f_c − 3·f_m   f_c − 2·f_m   f_c − f_m   [ f_c ]   f_c + f_m   f_c + 2·f_m   f_c + 3·f_m ...
+```
+
+So the relationship between the two frequencies, the **ratio**, decides whether those sidebands line up into a musical harmonic series or not. On an FM synth you set each operator's frequency as a multiple of the played note, so ratios stay constant across the keyboard.
+
+| Carrier : modulator | Sidebands land on | Sounds like |
+|---|---|---|
+| 1 : 1 | every harmonic (1, 2, 3, 4...) | sawtooth-ish, brass, strings |
+| 1 : 2 | odd harmonics (1, 3, 5...) | square-ish, hollow, clarinet |
+| 1 : 3 | 1, 2, 4, 5, 7... (every third missing) | nasal, reedy |
+| 2 : 1 | every harmonic, energy centred on the 2nd | bright, nasal, thin at low index |
+| 1 : 3.5 | non-integer positions | bells, gongs, metal |
+| 1 : 1.41 | irrational positions | clangorous, inharmonic |
+
+Sidebands that would fall below zero Hz "reflect" back into the positive range with inverted phase. With integer ratios they land on existing harmonics and reinforce or cancel them, which is part of FM's characteristic colour. With non-integer ratios they land between harmonics, which is exactly what makes bells and struck metal sound like bells and struck metal.
+
+<Callout icon="lightbulb">
+Rule of thumb: **whole-number ratios sound pitched, fractional ratios sound metallic.** If a patch sounds "out of tune" and you didn't mean it to, look for a modulator whose ratio isn't a whole number (or a small fraction like 0.5).
+</Callout>
+
+## The modulation index decides *how many*
+
+The ratio places the sidebands. The **modulation index**, written *I*, sets how loud they are. On a synth, the index is simply the **output level of the modulator**: turn the modulator up and the index rises.
+
+The amplitude of the k-th pair of sidebands follows a family of curves called <Tooltip tip="Mathematical functions Jₖ(I) that describe how energy is shared between the carrier and each pair of sidebands as the modulation index I grows.">Bessel functions</Tooltip>. You don't need the maths, just the shape of the behaviour:
+
+<Frame caption="As the index grows, energy spreads from the carrier into more and more sidebands. At some values the carrier itself almost vanishes.">
+  <img src="/images/fm/sidebands.svg" alt="Four spectra showing a single carrier line at index 0, a few sidebands at index 1, a wide band at index 2.5 with a weak carrier, and an even wider, uneven band at index 5" />
+</Frame>
+
+- **Index 0:** a pure sine.
+- **Small index:** the first one or two sideband pairs appear. A gentle, warm tone.
+- **Larger index:** more pairs appear, roughly *I + 1* of them are significant. The sound gets brighter and buzzier.
+- **Large index:** the spectrum is wide and uneven, and individual sidebands rise and fall as the index moves. Sweeping the index produces FM's distinctive "talking", shimmering motion.
+
+This is the key difference from subtractive synthesis. An analogue synth starts bright and uses a filter to take harmonics away. FM starts pure and *adds* harmonics by turning up a modulator.
+
+## Envelopes make it come alive
+
+Each operator has its own envelope, and that is where FM gets its realism. A **carrier envelope** shapes loudness, as on any synth. A **modulator envelope** shapes *brightness over time*, because it controls the index.
+
+Real instruments are brightest at the moment they are struck or blown and mellow as they sustain. Give a modulator a fast-decaying envelope and the note starts with a bright, complex "bite" that settles into a pure tone: a plucked or struck sound. Give it a slow attack and the note swells in brightness: a bowed or blown sound. With six operators, each with its own envelope, a single note can change character many times over its life.
+
+### The DX7 envelope: four rates, four levels
+
+The DX7 family uses an envelope that is unusual but very flexible. Instead of attack/decay/sustain/release *times*, it has **four rates and four levels**:
+
+```mermaid
+flowchart LR
+  L4a(["L4<br/>(start)"]) -- "R1" --> L1(["L1"])
+  L1 -- "R2" --> L2(["L2"])
+  L2 -- "R3" --> L3(["L3<br/>held while key is down"])
+  L3 -- "R4 (key released)" --> L4b(["L4<br/>(end)"])
+```
+
+When a key goes down the envelope travels from L4 to L1 at rate R1, then to L2 at R2, then to L3 at R3, and holds there. When the key is released it travels to L4 at rate R4. Rates and levels run from 0 to 99, and higher rates are faster. Because every stage has a target level, you can make envelopes that dip and recover, rise in two stages, or decay to a quiet sustain, which an ADSR cannot.
+
+## Feedback
+
+One operator in each algorithm can **modulate itself**: part of its output is fed back into its own phase. A little feedback turns a sine into something close to a sawtooth. A lot turns it into noise. It is a cheap way to get bright, buzzy raw material, or a breathy noise component for flutes and percussion.
+
+## Six operators, thirty-two algorithms
+
+Two operators make one modulator–carrier pair. The DX7 has **six** operators, and the way they are wired together is called the **algorithm**. There are **32** of them, ranging from one tall stack where every operator modulates the next, to all six operators playing side by side as carriers. Choosing an algorithm is choosing a "shape" for the sound. Here are three representative ones.
+
+<Tabs>
+  <Tab title="Stacks (algorithm 1 style)">
+    Two independent stacks: a pair and a deep stack of four. Modulators modulating modulators produce extremely rich, complex spectra from very few operators. The deep stack is great for evolving, metallic or aggressive tones; the pair adds a cleaner layer.
+
+    ```mermaid
+    flowchart BT
+      op6["Op 6 ⟲ feedback"] --> op5["Op 5"] --> op4["Op 4"] --> op3["Op 3 (carrier)"]
+      op2["Op 2"] --> op1["Op 1 (carrier)"]
+      op3 --> out(("Out"))
+      op1 --> out
+    ```
+  </Tab>
+  <Tab title="Parallel pairs (algorithm 5 style)">
+    Three independent modulator–carrier pairs mixed together. Each pair can be a different "ingredient": one for the body, one for the attack, one for a high shimmer. This layout is the classic home of FM electric pianos.
+
+    ```mermaid
+    flowchart BT
+      op2["Op 2"] --> op1["Op 1 (carrier)"]
+      op4["Op 4"] --> op3["Op 3 (carrier)"]
+      op6["Op 6 ⟲ feedback"] --> op5["Op 5 (carrier)"]
+      op1 --> out(("Out"))
+      op3 --> out
+      op5 --> out
+    ```
+  </Tab>
+  <Tab title="All carriers (algorithm 32 style)">
+    No modulation at all except feedback on one operator: six sine waves at different ratios, mixed. That is additive synthesis, and with ratios like 0.5, 1, 2, 3, 4 and 6 it is a drawbar organ.
+
+    ```mermaid
+    flowchart BT
+      op1["Op 1"] --> out(("Out"))
+      op2["Op 2"] --> out
+      op3["Op 3"] --> out
+      op4["Op 4"] --> out
+      op5["Op 5"] --> out
+      op6["Op 6 ⟲ feedback"] --> out
+    ```
+  </Tab>
+</Tabs>
+
+## Making it playable
+
+Two more families of parameters make FM patches respond like instruments rather than test tones.
+
+**Keyboard scaling.** Acoustic instruments get darker and quieter at the extremes of their range, and their notes decay faster as they go higher. *Keyboard level scaling* raises or lowers each operator's output level either side of a **break point** note, with separate depth and curve on the left and right. Applied to a modulator, it makes high notes less bright, so a patch that sounds great in the middle doesn't turn shrill at the top. *Keyboard rate scaling* speeds up an operator's envelope for higher notes, just as a high piano string decays faster than a low one.
+
+**Velocity sensitivity.** Each operator can scale its output level with key velocity. On a carrier, that is loudness. On a modulator, that is **brightness**: hit harder and the index rises, giving the note more bite. This single setting is why FM electric pianos "bark" when played hard and purr when played softly, and it is the main reason FM feels so expressive under the fingers.
+
+Rounding things out are a global **LFO** (vibrato and tremolo, with per-operator amplitude-modulation sensitivity), a **pitch envelope**, and per-operator **detune**, which spreads otherwise identical operators slightly apart for a chorused, living sound.
+
+## Classic archetypes, explained by structure
+
+You don't need factory patches to understand the famous FM sounds. Each one is a recognizable structure. These are generic recipes; the [patch editor](/synthesizers/fm/patch-editor) is the place to try them.
+
+<AccordionGroup>
+  <Accordion title="Tine electric piano" icon="piano">
+    **Algorithm:** parallel pairs.
+    - **Body pair:** carrier and modulator both at ratio 1. The modulator has a fast decay to a low level and high velocity sensitivity, so hard notes bark and soft notes are round.
+    - **Tine pair:** carrier at ratio 1, quiet; modulator at a high ratio (around 14) with a very short envelope. This adds the brief metallic "ping" of a struck tine.
+    - **Carrier envelopes:** instant attack, long decay to silence, faster with keyboard rate scaling.
+    - **Finish:** slight detune between pairs and a gentle tremolo.
+  </Accordion>
+  <Accordion title="Punchy bass" icon="audio-lines">
+    **Algorithm:** a short stack plus feedback.
+    - Modulator at ratio 1 (or 0.5 for extra weight) feeding a carrier at ratio 1.
+    - The modulator envelope decays quickly from a high level: the attack is bright and buzzy, the sustain is a deep, round tone. That decay *is* the pluck.
+    - A touch of feedback on the top operator adds grit; velocity on the modulator lets the player dig in.
+  </Accordion>
+  <Accordion title="Bell and glass" icon="bell">
+    **Algorithm:** one or two pairs.
+    - Carrier at ratio 1, modulator at a non-integer ratio such as 3.5. The inharmonic sidebands are the bell.
+    - Long, slow carrier decay. The modulator decays a little faster than the carrier, so the clang softens into a purer hum, just as a real bell's upper partials die first.
+    - A second pair at a different inharmonic ratio (say 1.41), slightly detuned, adds a shimmering beat.
+  </Accordion>
+  <Accordion title="Brass" icon="megaphone">
+    **Algorithm:** a stack of two or three.
+    - Carrier and modulator at ratio 1, giving a full harmonic series like a real brass instrument.
+    - The modulator envelope **attacks slightly slower than the carrier**, so brightness blooms just after the note starts: the "blat" of a brass entry.
+    - Velocity on the modulator makes loud notes brassier; a small upward pitch-envelope blip at the start sells the lip attack.
+  </Accordion>
+  <Accordion title="Drawbar organ" icon="sliders-vertical">
+    **Algorithm:** all carriers.
+    - Six sine carriers at ratios such as 0.5, 1, 2, 3, 4 and 6 (the classic drawbar footages), levels set like drawbars.
+    - Organ envelopes: instant attack, full sustain, instant release. A little feedback on one operator for key-click and grit.
+  </Accordion>
+</AccordionGroup>
+
+## How Sonority does it
+
+Sonority's FM synthesizer recreates the six-operator, 32-algorithm architecture described on this page, including four-rate/four-level envelopes, feedback, keyboard level and rate scaling, velocity sensitivity, detune, the LFO and the pitch envelope. Like every Sonority synth it implements `ISynthesizer` (by deriving from `SynthesizerBase`), runs allocation-free on the audio thread, and is configured in the Inspector through a `SynthesizerAsset`.
+
+- It ships with **Sonority FM 1**, an original bank of patches built from recipes like the ones above, so it makes music with no external files.
+- It reads **DX7-format voice banks** (32-voice bulk dumps and single voices) from `.syx` files you own.
+- It has a visual **patch editor** window that draws the algorithm and lets you audition every change.
+
+<Warning>
+Factory DX7 cartridges and many commercial patch banks are copyrighted. Sonority does not include any of them. Load banks you have the right to use, or build your own in the patch editor.
+</Warning>
+
+<Columns cols={2}>
+  <Card title="Using the FM synth" icon="atom" href="/synthesizers/fm/guide">
+    Create an FM synthesizer asset and play MIDI through it.
+  </Card>
+  <Card title="Patch editor" icon="sliders-vertical" href="/synthesizers/fm/patch-editor">
+    Design patches visually with live preview.
+  </Card>
+  <Card title="Loading DX7 .syx banks" icon="hard-drive-download" href="/synthesizers/fm/syx-banks">
+    Import 32-voice cartridges and single voices.
+  </Card>
+  <Card title="AdLib and OPL FM" icon="cpu" href="/synthesizers/opl/adlib-and-opl">
+    FM's other branch: two-operator chips on PC sound cards.
+  </Card>
+</Columns>

@@ -1,0 +1,18 @@
+---
+title: "Sound events"
+description: "Design reusable SoundEvent assets: clip selection modes, pitch and volume randomization, cooldowns, instance limits, priorities and 2D/3D settings."
+icon: "file-audio"
+---
+
+A `SoundEvent` is the unit of sound design in Sonority: a ScriptableObject that wraps one or more AudioClips with everything needed to make them feel alive and stay under control. Designers tweak sound events in the Inspector; code and the event bus just say "play this".
+
+## On this page
+
+- Clip containers and selection modes: random, sequential and shuffle (no repeats until every clip has played)
+- Pitch and volume randomization ranges
+- Cooldowns, maximum simultaneous instances and what happens when the limit is hit
+- Priority and how it interacts with voice stealing
+- 2D versus 3D playback, spatial blend, rolloff and spread
+- Previewing a sound event in the Inspector
+
+{/* TODO(phase2) */}

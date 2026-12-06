@@ -1,0 +1,123 @@
+---
+title: "Sound effects overview"
+sidebarTitle: "Overview"
+description: "A tour of Sonority's sound effects system: SoundEvent assets, a pooled voice manager with priority stealing, buses with ducking, emitters, ambience, footsteps, occlusion and Editor tools."
+icon: "volume-2"
+---
+
+Sonority's sound effects system replaces "add an AudioSource and call `Play`" with a small set of building blocks that scale from a game jam to a full production. Sound designers describe *how* a sound should behave in assets; gameplay code (or the event bus, or a component) only says *what* to play and *where*.
+
+## What's in the box
+
+<Columns cols={2}>
+  <Card title="SoundEvent assets" icon="file-audio" href="/sound-effects/sound-events">
+    Clip containers with random, sequential or shuffle selection, pitch and volume randomization, cooldowns, instance limits, priority and 2D/3D settings.
+  </Card>
+  <Card title="Pooled voice manager" icon="layers" href="/sound-effects/voices-and-priorities">
+    Recycles AudioSources instead of instantiating them, enforces voice limits and steals the least important voice when the pool is full.
+  </Card>
+  <Card title="Buses and ducking" icon="sliders-horizontal" href="/sound-effects/buses-and-ducking">
+    A `SoundBus` hierarchy (Master, Music, SFX, UI, Voice, Ambience) with ducking rules and player volumes that persist between sessions.
+  </Card>
+  <Card title="Emitters" icon="speaker" href="/sound-effects/emitters">
+    Components that play sounds from GameObjects on start, enable, collision or animation events, with no code.
+  </Card>
+  <Card title="Ambient zones" icon="trees" href="/sound-effects/ambient-zones">
+    Looping beds plus randomly timed, randomly placed one-shots that blend as the listener moves between areas.
+  </Card>
+  <Card title="Footsteps" icon="footprints" href="/sound-effects/footsteps">
+    The right footstep for the ground underneath: physics materials, terrain layers or tags mapped to sound events.
+  </Card>
+  <Card title="Occlusion" icon="brick-wall" href="/sound-effects/occlusion">
+    Raycast occlusion that muffles and attenuates sounds behind geometry, smoothed over time.
+  </Card>
+  <Card title="SFX generator" icon="wand-sparkles" href="/sound-effects/sfx-generator">
+    An sfxr-style Editor window for instant retro coins, jumps, lasers and explosions, saved as AudioClips.
+  </Card>
+  <Card title="Voice monitor" icon="activity" href="/sound-effects/voice-monitor">
+    An Editor window showing every voice, steal, rejection and bus level live while the game runs.
+  </Card>
+  <Card title="Game audio mixing" icon="graduation-cap" href="/sound-effects/game-audio-mixing">
+    The concepts behind it all: buses, ducking, priorities, voice limits, variation and loudness.
+  </Card>
+</Columns>
+
+## How a sound gets played
+
+Every sound, however it was requested, goes through the same pipeline. Understanding it makes it easy to answer the most common question in game audio: *why didn't my sound play?*
+
+```mermaid
+flowchart TD
+    subgraph Request["1. Something asks for a sound"]
+        D["Direct call from a script"]
+        E["Emitter, ambient zone<br/>or footstep component"]
+        B["Event bus request<br/>(Zero-Alloc Events)"]
+    end
+    D --> SE
+    E --> SE
+    B --> SE
+    subgraph SE["2. SoundEvent rules"]
+        CD{"Cooldown<br/>elapsed?"}
+        IL{"Under instance<br/>limit?"}
+        CS["Select clip<br/>(random / sequential / shuffle)"]
+        RZ["Randomize pitch and volume"]
+        CD -- yes --> IL
+        IL -- yes --> CS --> RZ
+    end
+    CD -- no --> X["Skipped"]
+    IL -- "no (reject or stop oldest)" --> X
+    RZ --> VM{"3. Voice manager:<br/>free voice?"}
+    VM -- yes --> V["Pooled AudioSource"]
+    VM -- "no: steal lower priority,<br/>quieter or older voice" --> V
+    VM -- "nothing to steal" --> X
+    V --> BUS["4. SoundBus<br/>(volume, mute, ducking)"]
+    BUS --> MIX["5. AudioMixer group<br/>(optional)"]
+    MIX --> OUT["Speakers"]
+```
+
+<Steps>
+  <Step title="Something asks for a sound">
+    A script calls the sound system directly, a component such as an emitter or ambient zone fires, or another system raises a request event on the [event bus](/events/overview). All three routes end up in the same place.
+  </Step>
+  <Step title="The SoundEvent applies its rules">
+    The sound event checks its **cooldown** and **instance limit**, then **selects a clip** using its selection mode and **randomizes** pitch and volume within its ranges. A request that breaks a rule is skipped cheaply, before any voice is touched.
+  </Step>
+  <Step title="The voice manager finds a voice">
+    If a pooled voice is free, the sound gets it. If not, the manager compares **priorities** and steals the least important voice (lower priority first, then quieter, then older), or rejects the newcomer if it is the least important of all.
+  </Step>
+  <Step title="The bus shapes the level">
+    The voice plays on its event's **bus**. Bus volumes multiply down the hierarchy, mutes apply, and **ducking** rules lower other buses while this one is active.
+  </Step>
+  <Step title="Unity's mixer and the speakers">
+    Buses can route to **AudioMixer groups**, so you can keep using Unity's mixer effects and snapshots on top. From there it is ordinary Unity audio.
+  </Step>
+</Steps>
+
+<Callout icon="lightbulb">
+  When a sound does not play, open the [voice monitor](/sound-effects/voice-monitor). It shows which step stopped it: a cooldown, an instance limit, a lost steal, or a muted bus.
+</Callout>
+
+## Playing your first sound
+
+Create a sound event from a few AudioClips, then play it from a script, an emitter or the event bus.
+
+{/* TODO(phase2) */}
+
+## Design principles
+
+- **Assets describe behaviour, code describes intent.** Variation, limits and routing live on the sound event, so designers can tune them without a code change and every caller gets the same behaviour.
+- **No allocations during play.** Voices are pooled rather than instantiated, and requests through the event bus are allocation-free.
+- **Safe handles.** A handle to a voice stays safe to use after the voice has been recycled for another sound; it simply stops controlling anything.
+- **Works with or without the event bus.** The core sound system has no dependency on Zero-Alloc Events. The [integration](/events/overview) compiles only when that package is installed.
+- **Plays nicely with Unity.** Sounds are ordinary AudioSources under the hood, so AudioMixer groups, snapshots, spatializer plugins and the Audio Listener behave as you expect.
+
+## Where to next
+
+<Columns cols={2}>
+  <Card title="Sound events" icon="file-audio" href="/sound-effects/sound-events">
+    Design your first sound event.
+  </Card>
+  <Card title="Event bus integration" icon="radio-tower" href="/events/overview">
+    Play sounds from gameplay events without references.
+  </Card>
+</Columns>

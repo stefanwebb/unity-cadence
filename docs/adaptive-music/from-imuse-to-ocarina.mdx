@@ -1,0 +1,208 @@
+---
+title: "Adaptive music: from iMUSE to Ocarina"
+sidebarTitle: "From iMUSE to Ocarina"
+description: "How game scores learned to follow the player: horizontal re-sequencing, vertical layering, musical transitions, and the classic systems that pioneered them."
+icon: "git-branch"
+---
+
+A film composer knows exactly what happens on screen at 01:23:45. A game composer does not. The player might linger in a room for ten seconds or ten minutes, sprint into a fight, flee halfway through it, or open the pause menu at the climax. **Adaptive music** (also called interactive or dynamic music) is the craft of writing and engineering scores that keep sounding *composed* while the timeline is being rewritten by somebody holding a controller.
+
+This page tells the story of how games solved that problem, from the MIDI-driven adventure games of the early 1990s to the sequenced console scores of the late 1990s and the middleware of today, and explains the two big ideas every adaptive system is built from.
+
+## Linear versus adaptive scores
+
+A **linear** score is a recording: it starts, it plays, it ends. Games used linear music for decades, and they still do for cutscenes and title screens. The trouble starts when linear music meets non-linear play:
+
+- **Looping fatigue.** A two-minute loop heard for twenty minutes becomes wallpaper, then an irritant.
+- **Mismatched mood.** Exploration music keeps playing calmly while the player is ambushed.
+- **Hard cuts.** Switching tracks the instant the game state changes lands mid-phrase, off the beat, often in a different key. The player hears the seam.
+
+An **adaptive** score is written as a set of musical building blocks plus *rules* for combining them. The game supplies state (danger level, location, time of day, health), and the music system decides what to play next and, crucially, *when* to make the change so it still sounds intentional.
+
+## The two axes of adaptivity
+
+Almost every adaptive technique is a combination of two ideas. It helps to picture the score on a grid: time runs left to right, and simultaneous parts stack top to bottom.
+
+<Columns cols={2}>
+  <Card title="Horizontal re-sequencing" icon="arrow-right-left">
+    Change **what plays next**. The score is cut into sections (intro, loop A, loop B, bridge, ending) and the system chooses the order at runtime, jumping between them at agreed exit points.
+  </Card>
+  <Card title="Vertical layering" icon="layers">
+    Change **what plays together**. The score is split into parts or stems that all run in sync (pads, percussion, brass, choir) and the system fades them in and out to change intensity without changing position.
+  </Card>
+</Columns>
+
+Horizontal re-sequencing is good at big narrative shifts: entering a new area, starting a boss fight, winning. Vertical layering is good at continuous change: tension rising as enemies approach, a melody joining when you reach the village square. Real scores use both.
+
+### Horizontal re-sequencing as a graph
+
+Think of a horizontally adaptive score as a state machine. Each node is a musical section; each edge is a permitted transition with a condition attached.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Explore_A
+    Explore_A --> Explore_B: end of section
+    Explore_B --> Explore_A: end of section
+    Explore_A --> Tension: enemy nearby (next bar)
+    Explore_B --> Tension: enemy nearby (next bar)
+    Tension --> Combat: combat started (next beat)
+    Tension --> Explore_A: threat gone (end of phrase)
+    Combat --> Victory: all enemies defeated (next bar)
+    Combat --> Tension: player fled (end of phrase)
+    Victory --> Explore_A: stinger finished
+```
+
+Two things make this musical rather than mechanical: the **condition** (what the game wants) and the **timing qualifier** in brackets (when the music is willing to give it to the game).
+
+### Vertical layering over time
+
+With layering, the timeline never jumps. Instead, layers come and go like faders on a mixing desk:
+
+```mermaid
+gantt
+    title Vertical layering: one piece, intensity driven by game state
+    dateFormat X
+    axisFormat %s
+    section Game state
+    Calm                 :done, s1, 0, 32
+    Enemy nearby         :active, s2, 32, 64
+    Combat               :crit, s3, 64, 96
+    Calm again           :done, s4, 96, 128
+    section Pads and bass
+    Always playing       :p1, 0, 128
+    section Melody
+    Exploring            :m1, 0, 64
+    Returns              :m2, 100, 128
+    section Percussion
+    Tension pulse        :t1, 32, 100
+    section Brass and choir
+    Combat only          :crit, b1, 64, 100
+```
+
+Because every layer was written against the same tempo, harmony and length, any combination of them is a valid arrangement. The composer's job is to make sure every combination *sounds* good, not just the full mix.
+
+## The transition problem
+
+Deciding *what* to play is the easy half. Deciding *how to get there* is where adaptive music lives or dies. These are the standard tools, roughly from crudest to most refined:
+
+| Technique | How it works | Sounds like |
+| --- | --- | --- |
+| **Hard cut** | Stop A, start B immediately. | A record being changed. Fine for menus, jarring in play. |
+| **Crossfade** | Fade A out while B fades in, over one to four seconds. | Smooth but often muddy; two keys and tempos overlap. |
+| **Wait for the grid** | Delay the switch until the next beat, bar or phrase boundary. | Musical, at the cost of some latency (up to one bar or phrase). |
+| **Exit points** | The composer marks specific moments in A where leaving is allowed. | Very musical; the score decides where it can be interrupted. |
+| **Transition segment** | A short composed bridge plays between A and B. | Like a real arrangement: a drum fill, a modulation, a riser. |
+| **Stinger** | A short phrase plays on top, masking or punctuating the change. | A fanfare, a hit, a sting. Great for discrete events. |
+
+The best systems combine them: wait for the next bar, play a one-bar fill composed for this particular A-to-B pair, then land on the downbeat of B. The composer writes a **transition matrix** that says, for every pair of sections, which rule and which bridge to use.
+
+<Callout icon="lightbulb">
+  Latency is a design parameter, not a bug. Waiting up to one bar at 120 BPM in 4/4 is two seconds. That is perfectly acceptable for "you entered the town" and far too slow for "a monster just jumped out". Use quantized transitions for the first and a stinger (which can fire immediately) for the second.
+</Callout>
+
+## iMUSE: music that waits for the right moment
+
+In the early 1990s, LucasArts composers **Michael Land** and **Peter McConnell** built **iMUSE** (Interactive Music Streaming Engine), and the company patented it. It was used in the studio's point-and-click adventure games and later in other genres, and it remains the textbook example of horizontal adaptivity done well.
+
+The insight behind iMUSE was that the music should be *in charge of when it changes*, while the game is in charge of *what it changes to*. It worked like this:
+
+<Steps>
+  <Step title="Music as MIDI with embedded control data">
+    Scores were authored as MIDI sequences played by the sound card or synthesizer module of the day. Because MIDI is a stream of instructions rather than audio, the engine could jump around inside it, mute parts or transpose them without any glitch.
+  </Step>
+  <Step title="Markers and hooks written by the composer">
+    The composer embedded control events in the sequence: **markers** that said "a decision may be made here" and **hooks** that described where the music could go from this point.
+  </Step>
+  <Step title="Game logic sets conditions">
+    When the player did something meaningful (walked towards the edge of the screen, entered a shop, started a duel), the game script did not switch tracks. It set a condition or queued a request.
+  </Step>
+  <Step title="Decisions at musically sensible points">
+    The engine kept playing. When playback reached the next marker whose hook matched the pending request, it performed the jump: to another section, into a transition passage, or into a different piece altogether. The change landed at a phrase boundary the composer had chosen.
+  </Step>
+  <Step title="Part control">
+    Individual instrument parts could be enabled, disabled, re-voiced or transposed on the fly, so the same piece could be thinned out, reorchestrated, or shifted to a new key for a related location.
+  </Step>
+</Steps>
+
+The famous demonstration is walking through a harbour town: each location has its own variation of a common theme, and as you move between them the music flows from one arrangement into the next without ever stopping or cutting mid-phrase. The variations were written to share tempo and harmonic structure, with transition passages composed for the jumps between them, so the result sounded like one continuous piece of music that happened to follow the player.
+
+<Note>
+  MIDI made iMUSE possible. Jumping within a recording in the early 1990s would have meant streaming from a CD with long seek times and audible gaps. Jumping within a MIDI sequence is free: you just start reading events from a different position and send the right controller values so every channel is in the correct state. Sonority's sequencer does the same thing, called **controller chase**.
+</Note>
+
+## Ocarina-style layering: the console as an orchestra
+
+In the late 1990s, many Nintendo 64 games did not stream recorded music either. Their scores were **sequenced**: note data and instrument samples were stored in the cartridge, and the console's own software synthesizer performed the music in real time. That made per-channel control almost free, and composers used it beautifully.
+
+The classic Ocarina-era technique is **channel-level layering**. Typical uses in the adventure games of that generation:
+
+- Riding across an open field adds a galloping percussion part to the exploration theme the moment you mount up, and drops it when you dismount.
+- When an enemy notices you, the field theme gives way to a tense battle variation, and when it is gone the exploration music returns.
+- A village theme can change its arrangement with the time of day or the area of the village, adding or removing instruments while the underlying piece carries on.
+
+Since every instrument is a separate channel in the same sequence, the layers can never drift out of sync. Fading a channel's volume is as cheap as changing one controller value, so changes can be continuous and immediate rather than waiting for a bar line. The cost was memory: every instrument sample had to fit in the cartridge alongside everything else, which shaped the sound of the era.
+
+<Info>
+  The same idea appears all over sequenced console music of that period: a dungeon theme that gains a bass line on a certain floor, a town theme whose instrumentation changes inside a building. When the console *is* the synthesizer, the mix is a game parameter.
+</Info>
+
+## The middleware era
+
+As games moved to streamed, recorded audio in the 2000s, the MIDI tricks became harder: you cannot transpose or remove a violin from a stereo recording. Audio middleware and in-house engines carried the ideas forward in a new form:
+
+- **Stems.** The composer delivers several synchronized recordings (percussion, strings, brass, synths). Vertical layering mixes stems instead of MIDI channels.
+- **Segments and cues.** Horizontal re-sequencing moves between recorded sections, with tempo and time signature metadata so the engine knows where beats and bars fall.
+- **Parameters.** Game code sets named values such as `intensity` or `stealth`; the music system maps them to layer volumes, section choices and transition rules.
+- **Sample-accurate scheduling.** Instead of starting a clip "now", the engine schedules it on the audio clock so it begins exactly on the downbeat, regardless of frame rate.
+
+The vocabulary changed but the two axes did not. Every modern system is still horizontal re-sequencing plus vertical layering plus a set of rules about timing.
+
+## Designing an adaptive score
+
+Technology only enables adaptive music. Whether it works depends on the writing. A few hard-won rules:
+
+<AccordionGroup>
+  <Accordion title="Plan tempo and key relationships up front" icon="map">
+    Pieces that will transition into each other should share a tempo (or simple ratios like half-time) and live in closely related keys. A transition from 96 BPM in D minor to 140 BPM in F sharp major needs a composed bridge; a transition between two pieces at 120 BPM in A minor and C major barely needs one.
+  </Accordion>
+  <Accordion title="Write a transition matrix" icon="grid-3x3">
+    List every section on both axes of a table. In each cell write how to get from the row to the column: wait for bar, wait for phrase, crossfade, play bridge X, or "not allowed". Empty cells are bugs waiting to happen.
+  </Accordion>
+  <Accordion title="Mark exit points deliberately" icon="flag">
+    Not every bar line is a good place to leave. The middle of a melodic phrase, or the bar before a resolution, is a terrible one. Mark the places where the music can be interrupted, and keep them frequent enough (every two to four bars) that the game never waits too long.
+  </Accordion>
+  <Accordion title="Make every layer combination sound finished" icon="layers">
+    With vertical layering, players will hear combinations you never auditioned. Write the base layer so it stands on its own, and test each layer alone and with every other.
+  </Accordion>
+  <Accordion title="Fight repetition fatigue" icon="repeat">
+    Long loops, several variations of a section chosen at random, silence between cues and intensity-based thinning all help. Silence is an underrated adaptive tool: music that stops for a while makes its return meaningful.
+  </Accordion>
+  <Accordion title="Smooth the game state" icon="activity">
+    Raw game state is noisy. If "enemy nearby" toggles every half second, the music will flap between layers. Add hysteresis, minimum durations and fade times so the music reacts to trends, not jitter.
+  </Accordion>
+  <Accordion title="Test by playing, not by listening" icon="gamepad-2">
+    Adaptive music only reveals its flaws under real play: rapid state changes, pausing mid-transition, saving and loading, dying during a stinger. Build a debug view that shows the current section, pending transitions and layer levels, and play the game with it open.
+  </Accordion>
+</AccordionGroup>
+
+## How Sonority does it
+
+Sonority implements each of these techniques as its own system. They share one sequencer and one musical clock, so you can combine them freely.
+
+| Technique | Classic example | Sonority system |
+| --- | --- | --- |
+| Markers, hooks and conditional jumps at musical decision points; part enable and transposition; seamless piece-to-piece transitions | iMUSE-style adventure scores | [Interactive MIDI](/adaptive-music/interactive-midi) |
+| Channels fading in and out with game state, always in sync | Ocarina-style sequenced scores | [Layered MIDI](/adaptive-music/layered-midi) |
+| Recorded stems mixed by intensity; sections re-sequenced on bar lines, scheduled sample-accurately on the DSP clock | Middleware-era scores | [Stem music](/adaptive-music/stem-music) |
+| Short phrases quantized to the beat or bar, on top of the score | Fanfares and stings | [Stingers](/adaptive-music/stingers) |
+| Beats, bars and tempo raised as events for gameplay sync | Rhythm-aware gameplay | [Beat clock](/adaptive-music/beat-clock) |
+
+<Columns cols={2}>
+  <Card title="Adaptive music overview" icon="compass" href="/adaptive-music/overview">
+    A tour of Sonority's music systems and how to choose between them.
+  </Card>
+  <Card title="MIDI in 5 minutes" icon="piano" href="/midi/midi-in-5-minutes">
+    Why MIDI makes jumps, layering and transposition so cheap.
+  </Card>
+</Columns>

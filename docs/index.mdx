@@ -1,0 +1,88 @@
+---
+title: "Introduction"
+description: "Sonority is a complete game sound subsystem for Unity 6: sound effects, an event-bus integration, MIDI, five classic synthesizers and adaptive music, in one MIT-licensed package."
+icon: "house"
+---
+
+<div className="sonority-hero">
+  <div className="sonority-wave" />
+  <div className="sonority-title">Every sound your game makes, <span className="sonority-gradient">from footsteps to FM.</span></div>
+  <div className="sonority-lede">Pooled sound effects with real mixing, a sample-accurate MIDI sequencer, five synthesizers modelled on the machines that defined game music, and adaptive scores that follow the player. No dependencies, and zero assets required to make a sound.</div>
+  <div className="sonority-pills">
+    <span className="sonority-pill">Unity 6000.0+</span>
+    <span className="sonority-pill">com.stefanwebb.sound</span>
+    <span className="sonority-pill">MIT</span>
+    <span className="sonority-pill">0 GC allocs on the audio thread</span>
+  </div>
+</div>
+
+## What's in the box
+
+<Columns cols={2}>
+  <Card title="Sound effects" icon="volume-2" href="/sound-effects/overview">
+    `SoundEvent` assets with random, sequential and shuffle clip selection, pitch and volume variation, cooldowns, instance limits and priorities. A pooled voice manager, a bus hierarchy with ducking, emitters, ambient zones, footsteps and occlusion.
+  </Card>
+  <Card title="Event bus integration" icon="radio-tower" href="/events/overview">
+    Plays nicely with Zero-Alloc Events. Raise a `PlaySoundRequest` from anywhere, make any event audible with a dropdown, and subscribe to beats, bars and markers from the music.
+  </Card>
+  <Card title="MIDI" icon="piano" href="/midi/midi-in-5-minutes">
+    A Standard MIDI File reader and writer, a sample-accurate sequencer with loop points and controller chase, multi-synth channel routing and a fluent `MidiBuilder` for composing in code.
+  </Card>
+  <Card title="Synthesizers" icon="audio-waveform" href="/synthesizers/overview">
+    A SoundFont 2 sampler, a DX7-compatible six-operator FM synth, an MT-32-style LA synth, an OPL2/OPL3-style AdLib synth and a chiptune PSG. All original sounds, all real-time on Unity's audio thread.
+  </Card>
+  <Card title="Adaptive music" icon="git-branch" href="/adaptive-music/from-imuse-to-ocarina">
+    Interactive MIDI in the style of iMUSE, Ocarina-style layered channels, AudioClip stems with vertical layering and horizontal re-sequencing on the DSP clock, stingers and a beat clock.
+  </Card>
+  <Card title="Tools" icon="wand-sparkles" href="/sound-effects/sfx-generator">
+    An sfxr-style procedural SFX generator, an FM patch editor, a `.mid` importer with preview and a live voice monitor, all inside the Unity Editor.
+  </Card>
+</Columns>
+
+## Make a sound in three steps
+
+<Steps>
+  <Step title="Install the package" icon="download">
+    Add Sonority from git or from disk. Optionally add Zero-Alloc Events to unlock the event-bus integration. See [Installation](/get-started/installation).
+  </Step>
+  <Step title="Follow the quickstart" icon="zap">
+    Play a randomized sound effect, a General MIDI song through the built-in **Sonority GM** bank, and an FM patch from code. See [Quickstart](/get-started/quickstart).
+  </Step>
+  <Step title="Open the demos" icon="play">
+    The scenes in `Assets/Sonority Demos` show every system working together. See [Demos](/demos/overview).
+  </Step>
+</Steps>
+
+## Why Sonority
+
+<Columns cols={2}>
+  <Card title="Works with zero assets" icon="sparkles">
+    Every synthesizer ships with an original, procedurally generated bank. Drop a `.mid` file into your project and it plays, no SoundFont hunting required.
+  </Card>
+  <Card title="Real-time safe" icon="gauge">
+    Synthesis runs on Unity's audio thread with no allocations, locks or exceptions in the hot path. MIDI crosses threads through lock-free queues.
+  </Card>
+  <Card title="Engine-free core" icon="box">
+    DSP, MIDI, synthesizers and music logic live in a pure C# assembly with no `UnityEngine` reference, so they're unit-tested outside Unity and reusable in tools.
+  </Card>
+  <Card title="Designer friendly" icon="mouse-pointer-click">
+    ScriptableObject assets, Inspector previews, dropdown-driven event sounds and Editor windows mean most audio work needs no code at all.
+  </Card>
+</Columns>
+
+## Learn the craft
+
+Sonority's docs don't just list APIs. They explain the ideas and the history behind each system, so you can make better-sounding games.
+
+<Columns cols={3}>
+  <Card title="MIDI in 5 minutes" icon="piano" href="/midi/midi-in-5-minutes" />
+  <Card title="How FM synthesis works" icon="atom" href="/synthesizers/fm/how-fm-works" />
+  <Card title="LA synthesis and the MT-32" icon="monitor-speaker" href="/synthesizers/la/la-synthesis" />
+  <Card title="Wavetables and SoundFonts" icon="library" href="/synthesizers/soundfont/wavetable-synthesis" />
+  <Card title="AdLib, OPL and chiptune" icon="cpu" href="/synthesizers/opl/adlib-and-opl" />
+  <Card title="From iMUSE to Ocarina" icon="git-branch" href="/adaptive-music/from-imuse-to-ocarina" />
+</Columns>
+
+<Note>
+  Sonority contains **no ROM data, factory patches, commercial samples or existing game music**. Every patch, sample and composition is original. Product names such as DX7, MT-32, AdLib and iMUSE are used only to describe compatibility and style. See [Legal & credits](/resources/legal).
+</Note>

@@ -1,0 +1,211 @@
+---
+title: "Linear Arithmetic synthesis and the MT-32"
+sidebarTitle: "LA synthesis and the MT-32"
+description: "Partials, structures, PCM attacks with synthesized sustain, and why a 1987 desktop sound module became the voice of a generation of PC adventure games."
+icon: "graduation-cap"
+---
+
+For a few years at the end of the 1980s, the best-sounding PC games weren't heard through the PC at all. They came out of a small grey box with a green-backlit display: a desktop sound module that cost more than many players' computers, and that game studios wrote some of their richest scores for. This page explains the synthesis technique inside it, Linear Arithmetic, and the habits of the games that targeted it. Sonority's [MT-32-style LA synthesizer](/synthesizers/la/guide) models that architecture with original sounds and no ROM data.
+
+## The problem LA solved
+
+By the mid-1980s synthesizer makers had two ways to make a sound, each with a weakness:
+
+- **Sampling (PCM)** sounded real, but memory was very expensive. A few seconds of sampled piano was a luxury; a whole sampled orchestra in a consumer device was impossible.
+- **Synthesis** (analogue-style oscillators and filters, or FM) was cheap and flexible, but it rarely sounded like an acoustic instrument.
+
+The insight behind Roland's **Linear Arithmetic (LA)** synthesis is psychoacoustic: **your ear identifies an instrument mostly by its attack**. The chiff of a flute, the scrape of a bow, the hammer of a piano or the breath at the start of a trumpet note last a few dozen milliseconds, and they carry most of the "what is this?" information. The sustain that follows is comparatively simple and can be synthesized convincingly.
+
+So LA stores only **short PCM recordings of attack transients** (plus a few short loops) and layers them over **synthesized sustain tones**. A tiny ROM goes a very long way.
+
+<Frame caption="A sampled attack plus a synthesized sustain: cheap to store, and convincing because the ear judges a sound by its first moments.">
+  <img src="/images/la/attack-plus-sustain.svg" alt="Three waveforms: a short, noisy PCM attack that dies away quickly, a synthesized tone that fades in and sustains, and their sum, which starts noisy and settles into the steady tone" />
+</Frame>
+
+Roland launched LA in **1987** with the **D-50** keyboard, whose lush, airy pads and breathy textures became a sound of the era. The same year it put the technique into a compact, multitimbral desktop module aimed at computer musicians: the **MT-32**.
+
+## The building blocks
+
+LA describes sounds in layers. From the bottom up:
+
+```mermaid
+flowchart TB
+  subgraph Timbre["Timbre: up to 4 partials"]
+    direction LR
+    subgraph PairA["Pair 1–2 (structure)"]
+      P1["Partial 1"]
+      P2["Partial 2"]
+    end
+    subgraph PairB["Pair 3–4 (structure)"]
+      P3["Partial 3"]
+      P4["Partial 4"]
+    end
+  end
+  Patch["Patch: timbre + key shift, fine tune, bend range, reverb on/off"] --> Timbre
+  Part["Part: a MIDI channel playing a patch"] --> Patch
+```
+
+### Partials
+
+A **partial** is the smallest sound-making unit, essentially a complete little synthesizer voice:
+
+| Stage | Name | What it does |
+|---|---|---|
+| Wave generator | WG | Produces either a **synthesized** waveform (square or sawtooth, with adjustable pulse width) or a **PCM** sample from ROM |
+| Pitch | TVP | Pitch, with its own envelope and LFO for vibrato and pitch sweeps |
+| Filter | TVF | A resonant low-pass filter with an envelope, for synthesized waveforms |
+| Amplifier | TVA | Loudness with a multi-stage envelope, plus velocity and key-follow |
+
+"TV" stands for time-variant: each stage changes over the life of the note under control of its envelope.
+
+### Structures
+
+Partials work in **pairs**, and each pair's **structure** says how its two partials combine. A structure picks whether each partial is synthesized or PCM, and whether they are simply mixed or **ring-modulated** (multiplied together, producing metallic, bell-like sum and difference frequencies). The MT-32 offers thirteen structures: synth plus synth, synth plus PCM, PCM plus PCM, each with or without ring modulation.
+
+The classic LA recipe is a structure with a **PCM partial** supplying the attack and a **synth partial** supplying the body, exactly the picture above.
+
+### Timbres, patches and parts
+
+- A **timbre** combines up to **four partials** (two pairs, each with its own structure). A thin lead might use one partial; a rich string pad all four.
+- A **patch** wraps a timbre with performance settings: key shift, fine tune, pitch-bend range, how it assigns voices, and whether it goes to the reverb.
+- A **part** is a slot that listens on a MIDI channel and plays a patch. The MT-32 has **eight melodic parts plus a rhythm part**. By default the melodic parts listen on channels 2–9 and the rhythm part on channel 10.
+
+### The rhythm part
+
+The rhythm part maps individual keys to individual sounds: kicks, snares, toms, cymbals and percussion, most of them short PCM samples. Many of its key assignments carried over into the later General MIDI drum map, which is why drum tracks often survive the trip between MT-32 and GM better than melodic ones.
+
+## The 32-partial pool
+
+The MT-32 doesn't have a fixed number of voices. It has a pool of **32 partials** shared by everything that is playing. A note that uses a one-partial timbre costs one; a note with a four-partial timbre costs four. Polyphony therefore ranges from 32 notes of simple sounds down to 8 notes of the richest ones.
+
+When the pool runs out, new notes steal partials from old ones. To stop a busy string section from silencing the drums, the system area holds a **partial reserve**: the number of partials guaranteed to each part. A composer might reserve, say, eight for the rhythm part and divide the rest between the melody, bass and accompaniment.
+
+<Callout icon="lightbulb">
+Partial budgeting is a real composing constraint. Scores written for this kind of hardware tend to pair one lush pad with lean leads and basses, and keep chords voiced tightly. If an MT-32-style score sounds like notes are dropping out, the partial reserve is the first thing to check.
+</Callout>
+
+## Built-in reverb
+
+A dry multitimbral module sounded flat, so the MT-32 included a digital reverb with four modes, each with a time and a level:
+
+| Mode | Character |
+|---|---|
+| Room | Small, short, natural space |
+| Hall | Larger and longer, for orchestral and ambient material |
+| Plate | Dense and bright, like a studio plate reverb |
+| Tap delay | Distinct echoes rather than a wash |
+
+Each patch can be switched in or out of the reverb, and a game can change the mode and amount over SysEx from scene to scene.
+
+## Why adventure games loved it
+
+Before the late 1980s, most PC game music came out of the **PC speaker**: a single square-wave beeper. The first FM sound cards, such as the AdLib and later the Sound Blaster, offered nine voices of two-operator FM (see [AdLib and OPL FM](/synthesizers/opl/adlib-and-opl)). The MT-32 was in another league: sampled drums, attack transients that sounded like real instruments, eight parts plus rhythm, and reverb.
+
+Story-driven adventure games, with their long scenes and cinematic ambitions, embraced it first. Publishers hired real composers, wrote full scores, and in some cases bundled or heavily promoted the module. Several techniques became signatures of the era:
+
+<Steps>
+  <Step title="Uploading custom timbres at boot">
+    The MT-32's preset timbres were only a starting point. Because the module's memory was writable over SysEx, a game would send dozens of custom timbres and a rhythm setup before the title screen. Every game could have its own palette of sounds, designed by its composer. Early units had a small receive buffer and could fail with an overflow if data arrived too quickly, so games learned to pace their uploads.
+  </Step>
+  <Step title="Messages on the LCD">
+    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages and raises them as events so you can show them in your UI.
+  </Step>
+  <Step title="Per-scene mixing over SysEx">
+    Reverb mode, partial reserves and part levels could all be changed on the fly, so a cave could get a long hall and a cramped room a short one, without any extra hardware.
+  </Step>
+</Steps>
+
+### Compatibility headaches
+
+Success brought variants. The **CM-32L** (1989) was a computer-oriented version with no front-panel display, extra sound-effect samples aimed squarely at games, and revised firmware. The **LAPC-I** put the same engine on an expansion card. Firmware revisions of the MT-32 itself also differed in small ways that some games relied on. A score tuned for one unit could sound subtly or obviously wrong on another, and game setup screens often asked which one you had.
+
+### Then came General MIDI
+
+The MT-32 predates **General MIDI** (1991). Its preset timbres are in a different order from the GM instrument list, its parts default to channels 2–9 rather than 1–16, and it responds to a smaller set of controllers. Play a GM file on an MT-32 and many parts get the wrong instruments; play an MT-32 score on a GM device and the same thing happens in reverse, with none of the custom timbres the game uploaded. Later Roland GS modules included an MT-32-compatible bank to soften the transition, but as GM took over, scores written for LA became a distinct, beloved sound of their own.
+
+## SysEx, the Roland way
+
+Everything a game changed on the module, from timbres to the display, went through Roland's **Data Set 1 (DT1)** SysEx message, which writes bytes into the device's memory map:
+
+```text
+F0  41  10  16  12  aa aa aa  dd dd ... dd  cs  F7
+ │   │   │   │   │  └───┬───┘ └────┬─────┘  │   └ end of SysEx
+ │   │   │   │   │      │          │        └ checksum
+ │   │   │   │   │      │          └ data bytes written from that address
+ │   │   │   │   │      └ 3-byte address, 7 bits each
+ │   │   │   │   └ command 12h: Data Set 1
+ │   │   │   └ model ID (16h for an MT-32-class module)
+ │   │   └ device ID (10h by default)
+ │   └ manufacturer ID 41h: Roland
+ └ start of SysEx
+```
+
+The classic memory map divides the address space into areas: temporary patch and timbre settings for each part, the rhythm setup, patch and timbre memory, the system area (master tune, reverb, partial reserve, MIDI channel assignment) and the display.
+
+The **checksum** lets the receiver reject corrupted messages. Add up the address and data bytes, keep the low seven bits, and subtract from 128 (again keeping seven bits). For example, setting the reverb mode to Hall writes the value `01` to address `10 00 01`:
+
+```text
+address + data: 10 + 00 + 01 + 01 = 12h (18)
+checksum:       128 - 18 = 110 = 6Eh
+message:        F0 41 10 16 12 10 00 01 01 6E F7
+```
+
+Sonority's core includes helpers that do this for you. `SysEx.RolandChecksum` computes the checksum, and `SysEx.RolandDataSet` builds a complete DT1 message from a device ID, model ID, address and data. The address is passed as one integer made of three 7-bit fields:
+
+```csharp DisplayMessage.cs
+using System.Text;
+using StefanWebb.Sound.Midi;
+
+// Write text to the display area at address 20 00 00 (up to 20 ASCII characters).
+int address = (0x20 << 14) | (0x00 << 7) | 0x00;   // three 7-bit address bytes, packed
+byte[] text = Encoding.ASCII.GetBytes("Hello, adventurer!");
+byte[] msg  = SysEx.RolandDataSet(deviceId: 0x10, modelId: 0x16, address, text);
+
+// SysEx.ToHex(msg) ==
+// "F0 41 10 16 12 20 00 00 48 65 6C 6C 6F 2C 20 61 64 76 65 6E 74 75 72 65 72 21 3F F7"
+synth.ProcessSysEx(msg);
+```
+
+<Note>
+Building these messages by hand is rarely necessary. The [SysEx and the LCD display](/synthesizers/la/sysex-and-display) page documents exactly which addresses Sonority's LA synth implements and the higher-level ways to send setups and display text.
+</Note>
+
+## How Sonority does it
+
+Sonority's LA synthesizer is a model of the *architecture*, not a copy of the hardware:
+
+<Columns cols={2}>
+  <Card title="Same building blocks" icon="blocks">
+    Partials with wave generator, pitch, filter and amplifier stages and their envelopes; structures with ring modulation; four-partial timbres; patches, eight melodic parts and a rhythm part.
+  </Card>
+  <Card title="Real limits" icon="gauge">
+    A shared partial pool with per-part partial reserves, so voice stealing and polyphony behave the way scores written for this kind of hardware expect.
+  </Card>
+  <Card title="Roland-style SysEx" icon="binary">
+    A Roland-style address map with checksummed DT1 messages, reverb modes (room, hall, plate, tap delay) and the 20-character display.
+  </Card>
+  <Card title="Display messages as events" icon="bell-ring">
+    Text written to the display is raised as a notification on the main thread, ready to show in your UI. See [Music notifications](/events/music-events).
+  </Card>
+</Columns>
+
+<Warning>
+Sonority contains **no ROM data**. The original module's PCM samples and preset timbres are copyrighted, so Sonority's LA synth uses its own original waveforms and timbres. It is in the spirit of the MT-32, not a replacement for one. Scores that depend on a specific unit's presets will sound different; scores that upload their own timbres over SysEx come closest.
+</Warning>
+
+Like every Sonority synth it derives from `SynthesizerBase`, renders allocation-free on the audio thread, and is created from a `SynthesizerAsset` you configure in the Inspector, so you can drop it into a `MidiPlayer` or a `SynthesizerSource` like any other synth.
+
+<Columns cols={2}>
+  <Card title="Using the LA synth" icon="monitor-speaker" href="/synthesizers/la/guide">
+    Timbres, patches, the rhythm part, partial reserves and reverb.
+  </Card>
+  <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
+    The address map, setup files and display messages.
+  </Card>
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
+    Subscribe to display messages and other music events.
+  </Card>
+  <Card title="MIDI in 5 minutes" icon="graduation-cap" href="/midi/midi-in-5-minutes">
+    Channels, General MIDI and SysEx from the ground up.
+  </Card>
+</Columns>

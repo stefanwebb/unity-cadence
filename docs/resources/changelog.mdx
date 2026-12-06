@@ -1,0 +1,50 @@
+---
+title: "Changelog"
+description: "Release notes for Sonority Sound System."
+icon: "history"
+---
+
+<Update label="v0.1.0" description="December 2026 · Initial release" tags={["Sound effects", "Event bus", "MIDI", "Synthesizers", "Adaptive music", "Tools"]}>
+## Sonority 0.1.0
+
+The first public release of Sonority Sound System for Unity 6000.0 and later.
+
+**Sound effects**
+
+- `SoundEvent` assets with random, sequential and shuffle clip selection, pitch and volume randomization, cooldowns, instance limits, priorities and 2D/3D settings.
+- A pooled voice manager with priority-based voice stealing.
+- A `SoundBus` hierarchy (Master, Music, SFX, UI, Voice, Ambience) with ducking and persisted volumes.
+- Sound emitters, ambient zones with random one-shots, footsteps by surface and raycast occlusion.
+
+**Event bus integration** (with Zero-Alloc Events 1.0.0 or later)
+
+- Request events such as `PlaySoundRequest`.
+- `SoundOnEvent<TEvent>` for typed event sounds, and a designer component that picks any `IEvent` type from a dropdown.
+- Music and MIDI notification events for markers, beats and bars.
+
+**MIDI**
+
+- Standard MIDI File reader and writer.
+- A sample-accurate sequencer with loop points (`loopStart`/`loopEnd` markers and CC 111), controller chase on seek, and per-channel mute, solo and fades.
+- `MidiPlayer` and `SynthesizerSource` components, multi-synth channel routing, a fluent `MidiBuilder`, and a `.mid` importer with preview.
+
+**Synthesizers**
+
+- SoundFont 2 sampler with the procedurally generated **Sonority GM** bank and wave soundbanks built from AudioClips.
+- DX7-compatible six-operator FM synth with 32 algorithms, DX7 `.syx` bank loading, the original **Sonority FM 1** bank and a patch editor.
+- MT-32-style LA synth with partials and structures, a Roland-style SysEx address map, LCD display messages, reverb modes and partial limits.
+- OPL2/OPL3-style FM synth with SBI, IBK and OP2 loading and an original General MIDI bank.
+- Chiptune PSG synth with pulse, triangle, noise and wavetable channels and tracker-style macros.
+
+**Adaptive music**
+
+- Interactive MIDI in the style of iMUSE: markers, hooks, conditional jumps, part control and seamless transitions.
+- Layered MIDI with channels fading in and out on game state.
+- AudioClip stem music with vertical layering and horizontal re-sequencing on the DSP clock.
+- Stingers and a beat clock.
+
+**Tools**
+
+- Procedural SFX generator window, FM patch editor and voice monitor.
+- Demo scenes in `Assets/Sonority Demos`.
+</Update>

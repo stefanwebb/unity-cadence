@@ -1,0 +1,99 @@
+---
+title: "Legal & credits"
+description: "Sonority's MIT license, what is and isn't in the package, how trademarks are used, loading your own banks, and credits."
+icon: "scale"
+---
+
+## License
+
+Sonority Sound System is released under the **MIT License**. You can use it in commercial and non-commercial games, modify it and redistribute it, as long as the copyright notice and license text stay with the source. The built-in banks, patches and generated samples are part of the package and covered by the same license, so you can ship them in your game.
+
+<Accordion title="Full license text" icon="file-text">
+  ```text LICENSE.md
+  MIT License
+
+  Copyright (c) 2026 Stefan Webb
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+  ```
+</Accordion>
+
+## Everything in the box is original
+
+<Columns cols={2}>
+  <Card title="No ROM data" icon="ban">
+    Sonority contains no ROM dumps from any synthesizer, sound card or console. The synths are modelled on how the hardware *worked*, from public specifications and documentation, not on data extracted from it.
+  </Card>
+  <Card title="No factory patches" icon="ban">
+    No factory voice banks or cartridges (for example the DX7's original ROM cartridges or the MT-32's built-in timbres) are included. **Sonority FM 1**, the LA synth's timbres, the OPL General MIDI bank and the chip instruments were all designed for Sonority.
+  </Card>
+  <Card title="No commercial samples" icon="ban">
+    **Sonority GM** is generated procedurally by code: every instrument and drum sound is synthesized, not recorded or sampled from another product.
+  </Card>
+  <Card title="No existing game music" icon="ban">
+    The demo songs and examples are original compositions. The docs describe *techniques* used by classic games and systems, without reproducing their music or assets.
+  </Card>
+</Columns>
+
+### Clean-room implementation
+
+Sonority doesn't include or derive from code from GPL or LGPL projects such as FluidSynth, Dexed, Munt or Nuked-OPL. Its file readers and synthesis engines were written from published specifications (for example the Standard MIDI File and General MIDI specifications, the SoundFont 2 specification and publicly documented SysEx and register formats) and general knowledge of how the original instruments behave. The synths aim to sound *in the spirit* of the originals; they aren't bit-exact emulators.
+
+## Loading your own banks
+
+Sonority can load banks and patches you supply: SoundFont 2 (`.sf2`), DX7 voice banks (`.syx`), Roland-style SysEx setups and OPL instruments (`.sbi`, `.ibk`, `.op2`).
+
+<Warning>
+  **You're responsible for having the right to use the files you load and ship.** Many SoundFonts and patch banks floating around the internet are redistributions of commercial products. Check the license of every bank before you include it in a build, and prefer banks whose licenses explicitly allow redistribution in games.
+</Warning>
+
+## Trademarks
+
+Sonority isn't affiliated with, endorsed by or sponsored by any of the companies below. Product names are used **only descriptively**, to explain what Sonority is compatible with or inspired by, for example "DX7-compatible", "MT-32-style", "OPL-style" or "in the style of iMUSE". No logos or trade dress are used.
+
+- Unity is a trademark of Unity Technologies.
+- Yamaha and DX7 are trademarks of Yamaha Corporation.
+- Roland, MT-32, CM-32L and D-50 are trademarks of Roland Corporation.
+- SoundFont and Sound Blaster are trademarks of Creative Technology Ltd.
+- AdLib, General MIDI, GS, XG, iMUSE, Nintendo 64, The Legend of Zelda and Ocarina of Time, and every other product or company name mentioned in these docs, are trademarks or registered trademarks of their respective owners.
+
+## Credits
+
+**Sonority Sound System** is designed and written by **Stefan Webb**.
+
+<AccordionGroup>
+  <Accordion title="Ideas and algorithms" icon="lightbulb" defaultOpen>
+    - **FM synthesis** was discovered by John Chowning at Stanford University; the six-operator architecture follows the publicly documented design of Yamaha's DX7 family.
+    - **The procedural SFX generator** follows the approach popularized by *sfxr*, Tomas Pettersson's (DrPetter) classic tool for generating game sound effects.
+    - **The reverb** is based on the public-domain **Freeverb** algorithm by Jezar at Dreampoint.
+    - **Adaptive music** techniques are inspired by the pioneering interactive music work of the early 1990s (Michael Land and Peter McConnell's iMUSE) and by the sequenced, layered scores of the Nintendo 64 era.
+  </Accordion>
+  <Accordion title="Ecosystem" icon="radio-tower">
+    - [Zero-Alloc Events](https://github.com/stefanwebb/unity-events) (`com.stefanwebb.events`), the event bus Sonority integrates with, is also by Stefan Webb and MIT-licensed. Its `EventBus` is adapted from [GenericEventBus](https://github.com/PeturDarri/GenericEventBus) by Pétur Darri Pétursson (MIT).
+  </Accordion>
+  <Accordion title="This documentation" icon="book-open">
+    - Built with [Mintlify](https://mintlify.com).
+    - Typefaces: [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) by Florian Karsten, [Inter](https://fonts.google.com/specimen/Inter) by Rasmus Andersson and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) by JetBrains, all under the SIL Open Font License. The logo wordmark is set in Space Grotesk.
+    - Diagrams and illustrations were made for these docs.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  Spotted something that should be credited, or a trademark used incorrectly? Please [open an issue](https://github.com/stefanwebb/sound-subsystem/issues).
+</Note>

@@ -1,0 +1,215 @@
+---
+title: "Troubleshooting"
+description: "Fix silence, crackles, latency, wrong pitch, MIDI problems, event-bus issues and platform limitations, organised by symptom."
+icon: "wrench"
+---
+
+Most audio problems come down to a handful of causes. Find your symptom below and work through the checks in order. The [voice monitor](/sound-effects/voice-monitor) and the [Event Bus Debugger](#event-bus) answer many questions faster than reading code.
+
+## No sound at all
+
+If nothing in the game makes a sound, the problem is almost always upstream of Sonority.
+
+<Steps>
+  <Step title="Check the Game view mute toggle">
+    The **Mute Audio** button in the Game view toolbar silences everything in Play mode. It's easy to switch on by accident.
+  </Step>
+  <Step title="Check that Unity audio is enabled">
+    Open **Project Settings > Audio** and make sure **Disable Unity Audio** is off. While you're there, check that the global **Volume** isn't 0.
+  </Step>
+  <Step title="Check the AudioListener">
+    There must be **exactly one** active `AudioListener`, usually on the main camera. With none, nothing is heard; with several, Unity warns in the console and uses only one of them. Cameras created from templates often bring their own listener.
+  </Step>
+  <Step title="Check the mixer">
+    If you route to an `AudioMixer`, select the mixer and check that no group on the path is muted, soloed elsewhere or attenuated to -80 dB. A snapshot transition or an exposed parameter set from a script can leave a group silent.
+  </Step>
+  <Step title="Check Sonority's buses">
+    A bus at zero volume or muted silences everything under it, including Master. Bus volumes can be **persisted** between sessions, so a slider you dragged to zero last week may still be at zero. Reset the saved volumes, or check the bus levels in the voice monitor.
+  </Step>
+  <Step title="Check the output device">
+    Plugging in or switching headphones while the Editor runs can leave Unity outputting to a device you're not listening to. Restart Play mode, or the Editor if needed.
+  </Step>
+</Steps>
+
+## A synthesizer is silent
+
+Sound effects play but a `MidiPlayer` or `SynthesizerSource` makes no sound. Synths render inside `OnAudioFilterRead`, and Unity only calls that under specific conditions.
+
+<AccordionGroup>
+  <Accordion title="OnAudioFilterRead isn't being called" icon="phone-off" defaultOpen>
+    Unity calls `OnAudioFilterRead` only when **all** of these are true:
+
+    - The GameObject is **active** and the component is **enabled**.
+    - There's an **`AudioSource` on the same GameObject**, and it's **enabled** and **playing**. A disabled or stopped source doesn't pull audio through its filters.
+    - Audio isn't paused (`AudioListener.pause`) and the source isn't paused.
+
+    Sonority's hosting components manage their `AudioSource` for you, but if you disable that source, stop it from a script, or move the component to a different GameObject, rendering stops.
+  </Accordion>
+  <Accordion title="No synthesizer asset, or no song" icon="file-x">
+    Check that the component has a synthesizer asset assigned and, for a `MidiPlayer`, a MIDI asset. A song with only meta events, or whose notes are all on muted channels, plays silence.
+  </Accordion>
+  <Accordion title="An exception on the audio thread" icon="triangle-alert">
+    If code inside `OnAudioFilterRead` throws, Unity logs it (sometimes only once) and the filter outputs silence. Look for exceptions in the console from the audio thread. This most often happens in a custom synthesizer: an index out of range on a voice array, or a `NaN` that propagates.
+  </Accordion>
+  <Accordion title="Debugging the audio thread is misleading" icon="bug">
+    Breakpoints inside `OnAudioFilterRead` stall the audio thread and produce glitches or silence that aren't there in normal play, and `Debug.Log` from the audio thread allocates, locks and can itself cause dropouts. Prefer counters or flags that the audio thread writes and a MonoBehaviour displays in `Update`, or test the synth outside Unity by rendering to a WAV file (see [Test it without Unity](/synthesizers/custom-synthesizers#test-it-without-unity)).
+  </Accordion>
+  <Accordion title="The voice is muted downstream" icon="volume-x">
+    The synth's `AudioSource` may be routed to a muted mixer group, have its volume at 0, or be a 3D source far from the listener. Set spatial blend to 2D temporarily to rule out distance.
+  </Accordion>
+</AccordionGroup>
+
+## Crackles, pops and dropouts
+
+Crackling means the audio thread missed a deadline, or the signal itself is clipping or discontinuous.
+
+<AccordionGroup>
+  <Accordion title="The DSP buffer is too small for the workload" icon="gauge" defaultOpen>
+    **Project Settings > Audio > DSP Buffer Size** chooses how many frames Unity mixes per callback:
+
+    | Setting | Effect |
+    | --- | --- |
+    | **Best latency** | Smallest buffers. Lowest delay, least tolerance for CPU spikes. |
+    | **Good latency** | A balance. A good default for most games. |
+    | **Best performance** | Largest buffers. Most robust against spikes, highest delay. |
+
+    If audio crackles under load, try a larger buffer first. That tells you whether the cause is CPU time or something else.
+  </Accordion>
+  <Accordion title="Too many voices" icon="layers">
+    Each synthesizer voice costs CPU on the audio thread. Dense MIDI files, long release tails and the six-operator FM or multi-partial LA synths add up. Lower the synth's polyphony, shorten release times, or split heavy parts across synths with [channel routing](/midi/channel-routing).
+  </Accordion>
+  <Accordion title="Garbage collection or allocations on the audio thread" icon="recycle">
+    Sonority's own audio code doesn't allocate, but a custom synthesizer, a custom `OnAudioFilterRead` or a handler you added might. Use the Profiler with **Deep Profile** off and look for GC allocations on the audio thread. See the [real-time rules](/get-started/architecture#real-time-rules).
+  </Accordion>
+  <Accordion title="Denormals in a custom DSP path" icon="infinity">
+    Filters and reverbs decaying towards zero can produce denormal floats, which are dramatically slower on some CPUs. Symptoms: CPU use climbs during *quiet* passages or tails. Flush tiny values to zero in feedback paths.
+  </Accordion>
+  <Accordion title="Clipping" icon="activity">
+    If the crackle follows loud passages, the mix is clipping. Lower the synth's master volume or the bus level, leave headroom on the Master bus, and check meters in the AudioMixer. Many simultaneous voices at full velocity add up quickly.
+  </Accordion>
+  <Accordion title="Only in the Editor" icon="monitor">
+    The Editor itself, the Scene view, inspectors repainting and Deep Profile all compete for CPU. Crackles that vanish in a development build are usually Editor overhead. Always judge audio performance in a build on the target device.
+  </Accordion>
+</AccordionGroup>
+
+## Latency
+
+Latency is the delay between something happening in the game and you hearing it. The DSP buffer contributes `frames ÷ sampleRate` seconds per buffer:
+
+| Buffer (frames) | At 48 kHz | At 44.1 kHz |
+| --- | --- | --- |
+| 256 | ≈ 5.3 ms | ≈ 5.8 ms |
+| 512 | ≈ 10.7 ms | ≈ 11.6 ms |
+| 1024 | ≈ 21.3 ms | ≈ 23.2 ms |
+
+Unity usually queues more than one buffer, and the operating system and driver add their own output latency on top, so real-world figures are higher. `AudioSettings.GetDSPBufferSize` reports the buffer length and count Unity is actually using.
+
+<Warning>
+  **Bluetooth headphones** add roughly 100 to 300 ms of latency that no game setting can remove. If players report audio lagging behind visuals, ask what they're listening on before tuning anything else.
+</Warning>
+
+For rhythm and beat-synced gameplay, schedule against the DSP clock and compensate for output latency rather than reacting in `Update`. See the [beat clock](/adaptive-music/beat-clock) and the [beat-synced gameplay recipe](/cookbook/beat-synced-gameplay).
+
+## Wrong pitch or speed
+
+<AccordionGroup>
+  <Accordion title="Everything is slightly sharp, flat, fast or slow" icon="gauge-circle">
+    The output sample rate changed under a synth that was initialized at a different rate. Unity's rate is `AudioSettings.outputSampleRate`, and it can change when the output device changes (for example plugging in headphones or switching to a USB interface). Unity raises `AudioSettings.OnAudioConfigurationChanged` when that happens. Any synthesizer must then be re-initialized at the new rate. If you host a synth yourself, listen for that event and call `Initialize` again. {/* TODO(phase2): confirm how SynthesizerSource handles configuration changes. */}
+  </Accordion>
+  <Accordion title="Slow motion doesn't slow the music" icon="timer">
+    `Time.timeScale` affects game time, not the audio thread. Synthesizers and the sequencer run on the DSP clock and keep playing at normal speed. If you want music to follow slow motion, change the sequencer's tempo or the source's pitch explicitly.
+  </Accordion>
+  <Accordion title="Notes are an octave off or out of tune" icon="music">
+    Check the channel's coarse and fine tuning (RPN 1 and 2), the synth's master tune, and any transposition set on the player or channel route. A song that sends unusual RPN messages can retune a channel until the next reset.
+  </Accordion>
+</AccordionGroup>
+
+## MIDI problems
+
+<AccordionGroup>
+  <Accordion title="Notes hang and never stop" icon="pause">
+    A Note On without a matching Note Off keeps sounding. Causes: the song was stopped or a channel muted without releasing notes, a custom script sent Note On but not Note Off, or the sustain pedal (CC 64) was left down. Stopping through Sonority's players releases everything; when sending MIDI yourself, send CC 123 (All Notes Off) or CC 120 (All Sound Off) when you stop.
+  </Accordion>
+  <Accordion title="Drums play as pitched instruments, or a melody plays as drums" icon="drum">
+    In General MIDI, percussion lives on **channel 10**, which is **index 9** in code because channels are numbered 0 to 15 internally. Off-by-one channel numbers are the most common cause of this.
+  </Accordion>
+  <Accordion title="Wrong instruments" icon="piano">
+    - The song expects a different instrument map. Music written for an MT-32 uses that module's map, not General MIDI.
+    - The song uses **bank select** (CC 0 and 32) for GS or XG variations that your bank doesn't have; synths fall back to the nearest available preset.
+    - A program change arrives before the bank select it depends on, or the song relies on a module-specific reset at the start.
+  </Accordion>
+  <Accordion title="The loop has a gap, a click or the wrong start" icon="repeat">
+    Make sure the loop points are where you expect: `loopStart` and `loopEnd` markers, or CC 111 at the loop start. A loop end placed exactly on a note start can clip the note. Instruments should be set up (program, volume, pan) *after* the loop start or be chased correctly when looping. See [The sequencer](/midi/sequencer).
+  </Accordion>
+  <Accordion title="A .syx bank doesn't load" icon="file-warning">
+    `.syx` files import as `SysExAsset`s. Check that the file is the format the synth expects: for example the FM synth reads DX7 32-voice bulk dumps and single-voice dumps, not dumps from other synthesizers that also use `.syx`. Open the asset in the Inspector to see how many messages it contains and their manufacturer IDs.
+  </Accordion>
+</AccordionGroup>
+
+## Event bus
+
+<AccordionGroup>
+  <Accordion title="The integration doesn't compile, or its types are missing" icon="package-x">
+    The `StefanWebb.Sound.Events` assembly compiles only when `SONORITY_EVENTS` is defined, which happens automatically when `com.stefanwebb.events` **1.0.0 or later** is installed. Check `Packages/manifest.json` for the `com.stefanwebb.events` entry and its version, and look at the Package Manager for resolution errors. If your own scripts use `#if SONORITY_EVENTS`, they need the version define too; see [Installation](/get-started/installation#add-the-event-bus-optional).
+  </Accordion>
+  <Accordion title="Raising an event doesn't play a sound" icon="send">
+    - For request events, a request listener must be active in the scene.
+    - Event subscribers subscribe in `OnEnable`, so a disabled component doesn't hear anything.
+    - Open **Window > Analysis > Event Bus Debugger**: it shows each event type, its subscribers and how many times it's been raised. If the count goes up but there are no subscribers, nothing is listening; if the count doesn't move, the event isn't being raised.
+    - If a request reaches Sonority but nothing plays, the cause is on the sound-effects side; see below.
+  </Accordion>
+</AccordionGroup>
+
+## Sound effects
+
+When one particular sound doesn't play, open the [voice monitor](/sound-effects/voice-monitor) and trigger it. The usual reasons:
+
+| Cause | What's happening | Fix |
+| --- | --- | --- |
+| **Cooldown** | The sound played too recently and the request was rejected. | Shorten the cooldown, or accept it: that's what stops machine-gunning. |
+| **Instance limit** | The maximum number of simultaneous instances is already playing. | Raise the limit, or choose what happens at the limit (reject the new one or replace the oldest). |
+| **Voice stolen** | The pool was full and a higher-priority sound took the voice. | Raise the sound's priority, or enlarge the pool. |
+| **Too far away** | A 3D sound is beyond its maximum distance or its rolloff makes it inaudible. | Check spatial blend, min/max distance and rolloff. |
+| **Bus muted or ducked** | The sound's bus is at zero, muted, or ducked under another bus. | Check bus levels and ducking rules. |
+
+## WebGL
+
+Unity's WebGL platform **doesn't support `OnAudioFilterRead`**. Because Sonority's synthesizers render through it, **synthesizers and MIDI playback through them don't run on WebGL**. Everything built on ordinary `AudioSource` playback works: sound events, the voice manager, buses, emitters, ambient zones, footsteps and stem music.
+
+Workarounds:
+
+- **Pre-render music.** Render MIDI songs to WAV with the engine-free core (offline, in the Editor or a build step), import them as AudioClips and play them as [stem music](/adaptive-music/stem-music). You keep vertical layering and horizontal re-sequencing; you lose note-level control.
+- **Bake synthesized effects.** Use the [SFX generator](/sound-effects/sfx-generator) to save effects as AudioClips.
+
+<Note>
+  Browsers block audio until the user interacts with the page. Unity starts the audio context on the first click or key press, so a title screen with a "Click to start" prompt avoids losing your first sounds.
+</Note>
+
+## IL2CPP and AOT
+
+- **Generics are fine.** Subclasses of `SoundOnEvent<TEvent>` are concrete, closed types that IL2CPP compiles ahead of time.
+- **Designer event sounds store type names.** The designer-driven component lets you pick an `IEvent` type from a dropdown and stores that choice by name. With managed code stripping set high, an event type that's never referenced directly in code can be stripped from the build, and the component can't find it. Keep those types with a `link.xml` entry or the `[Preserve]` attribute, or lower **Managed Stripping Level** in **Project Settings > Player**.
+- **Audio-thread code** uses no reflection, so stripping doesn't affect rendering.
+
+## Mobile and consoles
+
+- **Test on the device early.** Desktop CPUs hide a lot; a song that's fine in the Editor can overload a phone's audio thread.
+- **Use a larger DSP buffer** if you hear crackles, and accept a little more latency.
+- **Cap polyphony** on synthesizers and **size the voice pool** for the platform.
+- **Prefer lighter synths** on low-end hardware: the chip, OPL and SoundFont synths are cheaper per voice than the FM and LA synths.
+- **Watch memory** with large SoundFonts and long uncompressed stems.
+
+## Domain reload disabled
+
+With **Enter Play Mode Options** set to skip domain reload, static fields keep their values between Play sessions. Zero-Alloc Events resets its bus when Play mode starts, so stale subscriptions from the last session are cleared. If you hold Sonority objects, synthesizers or voice handles in your own static fields, reset them yourself, for example in a method marked `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
+
+## Still stuck?
+
+<Columns cols={2}>
+  <Card title="FAQ" icon="circle-help" href="/resources/faq">
+    Common questions about features, licensing and platforms.
+  </Card>
+  <Card title="Report an issue" icon="github" href="https://github.com/stefanwebb/sound-subsystem/issues">
+    Include your Unity version, platform, backend and steps to reproduce.
+  </Card>
+</Columns>

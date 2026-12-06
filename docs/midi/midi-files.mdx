@@ -1,0 +1,18 @@
+---
+title: "Reading and writing MIDI files"
+sidebarTitle: "MIDI files"
+description: "Load Standard MIDI Files (type 0 and 1), inspect tracks, events and tempo maps, and write your own .mid files."
+icon: "file-music"
+---
+
+Sonority includes a complete Standard MIDI File reader and writer in the engine-free core. You can load any type 0 or type 1 file, walk its tracks and events, query its tempo map, and save sequences you generate back to disk.
+
+## On this page
+
+- Loading a `.mid` from an imported asset, bytes or a stream
+- Tracks, delta times, PPQN and the tempo map
+- Meta events: tempo, time signature, markers, lyrics, track names
+- Writing files, including from `MidiBuilder`
+- Robustness: running status, malformed files, SysEx
+
+{/* TODO(phase2) */}

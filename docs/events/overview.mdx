@@ -1,0 +1,108 @@
+---
+title: "Event bus integration"
+sidebarTitle: "Overview"
+description: "Decouple audio from gameplay with Zero-Alloc Events: request sounds by raising events, make any event audible, and listen to the music's beats, bars and markers."
+icon: "radio-tower"
+---
+
+Gameplay code shouldn't need to know how audio works. A door shouldn't hold a reference to a voice manager; a health system shouldn't care which bus the heartbeat plays on. Sonority's event-bus integration lets each side talk through **events** instead of references, using [Zero-Alloc Events](https://github.com/stefanwebb/unity-events), a global publish/subscribe bus that doesn't allocate when you raise or deliver an event.
+
+<Info>
+  The integration lives in its own assembly, `StefanWebb.Sound.Events`, and compiles **only when `com.stefanwebb.events` is installed**. Without it, the rest of Sonority works exactly the same. See [Installation](/get-started/installation#add-the-event-bus-optional).
+</Info>
+
+## Zero-Alloc Events in 30 seconds
+
+Events are plain structs that implement `IEvent`. You raise them from anywhere, and subscribers receive them by `ref`, so no boxing and no garbage:
+
+```csharp Zero-Alloc Events basics
+using StefanWebb.Events;
+
+public struct DoorOpened : IEvent { public int DoorId; }
+
+// Raise from anywhere:
+EventBus.Raise(new DoorOpened { DoorId = 7 });
+
+// Subscribe in OnEnable, unsubscribe in OnDisable:
+void OnEnable()  => EventBus.SubscribeTo<DoorOpened>(OnDoorOpened);
+void OnDisable() => EventBus.UnsubscribeFrom<DoorOpened>(OnDoorOpened);
+void OnDoorOpened(ref DoorOpened e) { /* ... */ }
+```
+
+A few properties of the bus matter for audio:
+
+- Subscribers run **in subscription order**, synchronously, on the thread that raised the event (for gameplay, the main thread).
+- Events raised **inside a handler are queued** and delivered after the current event reaches every subscriber, so a sound triggered by a sound-related event never re-enters itself.
+- An exception in one handler is logged and **doesn't stop delivery** to the others.
+- The bus **resets when Play mode starts**, so it works with domain reload disabled.
+- **Window > Analysis > Event Bus Debugger** shows every event type, its subscribers and how often it was raised. It's the fastest way to see whether your sound requests are actually going out.
+
+## Three ways to connect sound to events
+
+```mermaid
+flowchart LR
+  subgraph Game["Gameplay"]
+    G1["Any script"]
+    G2["Your game events<br/><small>DoorOpened, PlayerHit…</small>"]
+  end
+  subgraph Bus["Zero-Alloc Events"]
+    B(("EventBus"))
+  end
+  subgraph Sonority["Sonority"]
+    L["Request listener"]
+    T["SoundOnEvent&lt;TEvent&gt;"]
+    D["Designer event sound<br/><small>type picked from a dropdown</small>"]
+    M["Music systems<br/><small>sequencer · beat clock · LA display</small>"]
+  end
+  G1 -- "PlaySoundRequest" --> B
+  G2 --> B
+  B --> L
+  B --> T
+  B --> D
+  M -- "beats · bars · markers" --> B
+  B -- "notifications" --> G1
+```
+
+<Columns cols={2}>
+  <Card title="1. Request events" icon="send" href="/events/request-events">
+    Gameplay raises a `PlaySoundRequest` (or a stop, volume or music request). A listener in the scene plays it. The caller needs no reference to anything audio-related.
+  </Card>
+  <Card title="2. SoundOnEvent&lt;TEvent&gt;" icon="code-xml" href="/events/sound-on-event">
+    A typed, generic component base: derive a one-line class and a sound plays whenever `TEvent` is raised, optionally positioned from the event's data.
+  </Card>
+  <Card title="3. Designer event sounds" icon="mouse-pointer-click" href="/events/designer-event-sounds">
+    A component that lists every `IEvent` type in your project in a dropdown. Designers pick an event and a sound event: no code, no programmer.
+  </Card>
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
+    The other direction: the music systems raise events for beats, bars, markers, loops, transitions and MT-32 display messages, so gameplay can follow the score.
+  </Card>
+</Columns>
+
+### Which one should I use?
+
+<AccordionGroup>
+  <Accordion title="Gameplay code wants to play a specific sound" icon="send">
+    Use a **request event**. The code says what to play and where; the sound system decides how. It's also the easiest way to call into audio from code that lives in an assembly that mustn't reference Sonority.
+  </Accordion>
+  <Accordion title="An existing game event should always make a sound" icon="code-xml">
+    Use **`SoundOnEvent<TEvent>`** if you're comfortable writing a two-line class and want type safety and access to the event's fields. Use a **designer event sound** if a designer should be able to wire it up, or if there are many such events.
+  </Accordion>
+  <Accordion title="Gameplay should react to the music" icon="bell-ring">
+    Subscribe to **music notifications**: pulse lights on the beat, spawn waves on bar 1, open a door when the music reaches a marker.
+  </Accordion>
+</AccordionGroup>
+
+## Threading
+
+Everything the integration does with the event bus happens on the **main thread**. Requests are handled synchronously when they're raised. Notifications that originate on the audio thread (a marker passing in the sequencer, a beat in the beat clock) are queued lock-free and raised during `Update`, so your handlers can safely touch GameObjects. See [Architecture: Two threads](/get-started/architecture#two-threads).
+
+## A complete example
+
+{/* TODO(phase2) */}
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Request events" icon="send" href="/events/request-events" />
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events" />
+</Columns>

@@ -1,0 +1,291 @@
+---
+title: "MIDI in 5 minutes"
+description: "Messages, channels, General MIDI, SysEx and Standard MIDI Files: everything you need to know about the 1983 protocol that still runs game music."
+icon: "graduation-cap"
+---
+
+MIDI is older than most of the people who use it, and it has barely changed. That is its superpower. A song written as a MIDI file in 1991 still plays today, on any synthesizer, in any engine. Sonority's sequencer, adaptive music and five synthesizers all speak it, so a few minutes spent understanding it pays off on every other page of these docs.
+
+<Info>
+MIDI is not audio. A MIDI file contains no sound at all, only *instructions*: "press middle C on channel 1, this hard", "switch channel 10 to drums", "bend the pitch up a little". A synthesizer turns those instructions into sound, which is why the same file can sound like an orchestra, a 1987 sound module or an 8-bit console.
+</Info>
+
+## A tiny bit of history
+
+In the early 1980s every synthesizer maker had its own way of connecting instruments, and none of them talked to each other. In 1981 and 1982 engineers from Sequential Circuits and Roland, joined by Yamaha, Korg and Kawai, worked out a shared, cheap, serial protocol. It was demonstrated publicly in January 1983 by connecting two synthesizers from rival companies, and the **MIDI 1.0** specification was published that year.
+
+The design choices were brutally practical for 1983 hardware:
+
+- A 5-pin DIN cable carrying a **31,250 bits-per-second** serial line. One byte takes 320 µs, so a three-byte note message takes almost exactly **one millisecond**.
+- **Bytes, not words.** Everything is 7-bit data with a flag bit, so a receiver that joins mid-stream can always find the next message.
+- **Sixteen channels** on one cable, so one keyboard could drive a whole rack.
+
+Home computers made it explode. Sequencer software turned a PC into a multitrack studio, and by the late 1980s and early 1990s PC games were shipping their soundtracks as MIDI data for external sound modules and sound cards. That is the world Sonority's synthesizers recreate.
+
+## Messages: status bytes and data bytes
+
+Every MIDI byte is either a **status byte** (top bit set, `0x80`–`0xFF`) or a **data byte** (top bit clear, `0x00`–`0x7F`). That single rule is why MIDI values almost always run from 0 to 127: data bytes only have seven usable bits.
+
+A *channel voice message* is a status byte followed by one or two data bytes. The high nibble of the status byte is the command, the low nibble is the channel:
+
+```text
+  status byte          data 1          data 2
+ 1 0 0 1 | 0 0 0 0    0 0 1 1 1 1 0 0   0 1 1 0 0 1 0 0
+ Note On | channel 0      note 60          velocity 100
+   0x9       0x0          0x3C               0x64
+```
+
+| Command | Status | Data 1 | Data 2 | What it does |
+|---|---|---|---|---|
+| Note Off | `0x8n` | note | release velocity | Release a key |
+| Note On | `0x9n` | note | velocity (1–127) | Press a key. Velocity 0 means Note Off |
+| Poly Pressure | `0xAn` | note | pressure | Per-key aftertouch |
+| Control Change | `0xBn` | controller | value | Knobs, pedals, volume, pan, and more |
+| Program Change | `0xCn` | program | none | Choose an instrument |
+| Channel Pressure | `0xDn` | pressure | none | Whole-channel aftertouch |
+| Pitch Bend | `0xEn` | LSB | MSB | 14-bit bend, centre 8192 |
+
+Notes are numbered in semitones: **60 is middle C** (C4) and **69 is A4 = 440 Hz**. Velocity is how hard the key was struck, and most synths map it to loudness and brightness.
+
+### A byte-level tour
+
+Here is what a short burst of real MIDI looks like on the wire:
+
+| Bytes (hex) | Meaning |
+|---|---|
+| `C0 28` | Channel 1: Program Change to 40 (General MIDI program 41, Violin) |
+| `B0 07 64` | Channel 1: Control Change 7 (Volume) = 100 |
+| `B0 0A 40` | Channel 1: Control Change 10 (Pan) = 64, centre |
+| `90 3C 64` | Channel 1: Note On, middle C, velocity 100 |
+| `E0 00 50` | Channel 1: Pitch Bend = `0x50 << 7` = 10240, a little sharp |
+| `E0 00 40` | Channel 1: Pitch Bend back to centre (8192) |
+| `80 3C 40` | Channel 1: Note Off, middle C |
+| `99 26 70` | Channel 10: Note On, note 38 (Acoustic Snare in the GM drum map) |
+
+<Note>
+Humans count channels and programs from 1; the wire counts from 0. "Channel 10" is `n = 9` in the status byte, and "program 41" is data byte `40`. Sonority's APIs use the wire convention (0–15, 0–127) everywhere.
+</Note>
+
+### Pitch bend is 14 bits
+
+Seven bits of pitch would be audibly steppy, so pitch bend sends two data bytes: the **least significant 7 bits first**, then the most significant. Together they give 0–16383 with **8192 meaning "no bend"**. How far a full bend goes is up to the receiver. The default is ±2 semitones, and a song can change it with an RPN (below).
+
+### Running status
+
+To save bandwidth on that slow cable, a sender may omit the status byte when it is the same as the previous one. A C major chord can be sent as seven bytes instead of nine:
+
+```text
+90 3C 64   40 64   43 64      Note On C, then E, then G (status sent once)
+           3C 00   40 00   43 00   ...and released with velocity-0 Note Ons
+```
+
+This is why "Note On with velocity 0" is a Note Off: it lets a whole passage stay in running status. Every MIDI parser, including Sonority's, has to handle it.
+
+## Sixteen channels
+
+A channel is a separate "player" in the band. Each one has its own instrument (program), volume, pan, pitch bend, sustain pedal and so on. One synthesizer listening to all sixteen channels is called **multitimbral**, and every synth in Sonority is: each implements `ISynthesizer` and keeps sixteen independent channel states.
+
+## Controllers you will meet
+
+There are 128 controller numbers. A handful do most of the work:
+
+| CC | Name | Notes |
+|---|---|---|
+| 0 / 32 | Bank Select MSB / LSB | Chooses a bank before a Program Change |
+| 1 | Modulation wheel | Usually vibrato depth |
+| 7 | Channel volume | The mixer fader for a channel |
+| 10 | Pan | 0 left, 64 centre, 127 right |
+| 11 | Expression | A second volume, for swells within a phrase |
+| 64 | Sustain pedal | ≥ 64 is down; note-offs are held until it lifts |
+| 91 / 93 | Reverb / chorus send | How much of the channel goes to effects |
+| 120 | All Sound Off | Cut everything now, no release |
+| 121 | Reset All Controllers | Back to defaults |
+| 123 | All Notes Off | Release every held note |
+
+### RPNs: parameters bigger than one byte
+
+Some settings do not fit in 128 controller numbers, so MIDI has **Registered Parameter Numbers**. You select a parameter with CC 101 (MSB) and CC 100 (LSB), then set it with Data Entry CC 6 (and CC 38 for fine resolution):
+
+```text
+B0 65 00   B0 64 00     select RPN 0 (pitch-bend sensitivity)
+B0 06 0C                data entry: 12 semitones
+B0 65 7F   B0 64 7F     select the "null" RPN so stray data entry does nothing
+```
+
+The registered ones every GM device understands are **RPN 0** pitch-bend range, **RPN 1** fine tuning and **RPN 2** coarse tuning. *Non*-registered parameters (NRPNs, CC 99/98) are manufacturer-specific.
+
+<Check>
+You never have to handle any of this yourself in a synth. `SynthesizerBase` interprets sustain, RPN 0/1/2, data increment and decrement, CC 120/121/123 and the GM/GS/XG reset messages, then gives subclasses simple callbacks. See [Custom synthesizers](/synthesizers/custom-synthesizers).
+</Check>
+
+## General MIDI: agreeing on what program 1 means
+
+Plain MIDI says nothing about *sounds*. Program 1 could be a piano on one synth and a laser on another. In **1991** the industry fixed that with **General MIDI (GM)**: a minimum spec any compatible device must meet.
+
+- **128 programs** in a fixed order, grouped into 16 families of 8.
+- **Channel 10 is always drums**, with a fixed map of note numbers to drum sounds.
+- At least **24 voices** of polyphony and response on all 16 channels.
+- Standard responses to volume, pan, expression, sustain, modulation, pitch bend and RPN 0–2.
+
+<AccordionGroup>
+  <Accordion title="The 16 instrument families" icon="list">
+    | Programs | Family | Programs | Family |
+    |---|---|---|---|
+    | 1–8 | Piano | 65–72 | Reed |
+    | 9–16 | Chromatic percussion | 73–80 | Pipe |
+    | 17–24 | Organ | 81–88 | Synth lead |
+    | 25–32 | Guitar | 89–96 | Synth pad |
+    | 33–40 | Bass | 97–104 | Synth effects |
+    | 41–48 | Strings | 105–112 | Ethnic |
+    | 49–56 | Ensemble | 113–120 | Percussive |
+    | 57–64 | Brass | 121–128 | Sound effects |
+  </Accordion>
+  <Accordion title="Drum map highlights (channel 10)" icon="drum">
+    The GM percussion map covers notes 35–81. The ones you will see in almost every file:
+
+    | Note | Sound | Note | Sound |
+    |---|---|---|---|
+    | 35 / 36 | Bass drum | 42 | Closed hi-hat |
+    | 37 | Side stick | 44 | Pedal hi-hat |
+    | 38 / 40 | Snare | 46 | Open hi-hat |
+    | 39 | Hand clap | 49 / 57 | Crash cymbal |
+    | 41, 43, 45, 47, 48, 50 | Toms, low to high | 51 / 59 | Ride cymbal |
+  </Accordion>
+  <Accordion title="GS and XG: the extensions" icon="puzzle">
+    Roland's **GS** (1991) and Yamaha's **XG** (1994) extended GM with variation banks selected by Bank Select, extra drum kits, more controllers and editable effects. Both are supersets: a GM file plays correctly on them. Each also has a reset SysEx message that puts a device into its mode, and `SynthesizerBase` treats GM, GS and XG resets as a full reset.
+  </Accordion>
+</AccordionGroup>
+
+GM is why Sonority can promise that any `.mid` file plays the moment you press Play: the SoundFont sampler ships with **Sonority GM**, a procedurally generated bank covering all 128 programs and the drum map. See [The Sonority GM bank](/synthesizers/soundfont/sonority-gm).
+
+## System Exclusive: the escape hatch
+
+Everything above is standardized. **System Exclusive (SysEx)** is how a manufacturer says anything else: patch dumps, memory writes, display text. A SysEx message is:
+
+```text
+F0  <manufacturer ID>  <any number of 7-bit data bytes>  F7
+```
+
+The manufacturer ID tells every other device to ignore it. `0x41` is Roland, `0x43` is Yamaha, and two IDs are reserved for **universal** messages anyone can implement: `0x7E` (non-real-time) and `0x7F` (real-time).
+
+| Message | Bytes |
+|---|---|
+| GM System On | `F0 7E 7F 09 01 F7` |
+| GS Reset | `F0 41 10 42 12 40 00 7F 00 41 F7` |
+| Master Volume | `F0 7F 7F 04 01 <lsb> <msb> F7` |
+
+Roland's "Data Set 1" messages write bytes into a device's memory map and end with a **checksum** so the receiver can detect corruption. It is the low seven bits of `128 - (sum of address and data bytes)`. This is how late-80s games uploaded custom instruments to MT-32-class modules; [Linear Arithmetic synthesis and the MT-32](/synthesizers/la/la-synthesis) tells that story.
+
+Sonority's core has helpers for both jobs: `SysEx.Split` cuts a `.syx` file into individual messages, and `SysEx.RolandChecksum` / `SysEx.RolandDataSet` build valid Roland messages. DX7 voice banks also travel as SysEx; see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks).
+
+## Standard MIDI Files
+
+A live MIDI stream has no notion of time; things simply happen when bytes arrive. To *store* music you need timestamps, which is what the **Standard MIDI File** (SMF, `.mid`, 1988) adds. A file is a sequence of chunks:
+
+```mermaid
+flowchart LR
+  F[".mid file"] --> H["MThd<br/>format, track count, PPQN"]
+  F --> T1["MTrk 1<br/>tempo map, markers"]
+  F --> T2["MTrk 2<br/>melody"]
+  F --> T3["MTrk ...<br/>drums, bass"]
+  T2 --> E["delta time + event<br/>delta time + event<br/>..."]
+```
+
+- **`MThd`**, the header: the **format** (0, 1 or 2), the number of tracks, and the **division**, usually ticks per quarter note (**PPQN**, often 96, 480 or 960).
+- **`MTrk`** chunks: a list of events, each preceded by a **delta time**, the number of ticks since the previous event in that track.
+
+### Formats 0, 1 and 2
+
+| Format | Layout | Typical use |
+|---|---|---|
+| 0 | One track containing all channels | Simple players, ringtones, many game files |
+| 1 | Several tracks played simultaneously, sharing one tempo map | What most sequencers export |
+| 2 | Several independent sequences | Rare; patterns and songs in one file |
+
+### Variable-length quantities
+
+Delta times can be tiny or huge, so they are stored as **variable-length quantities**: seven bits per byte, with the top bit set on every byte except the last.
+
+| Value | Bytes |
+|---|---|
+| 0 | `00` |
+| 127 | `7F` |
+| 128 | `81 00` |
+| 480 | `83 60` |
+| 16,383 | `FF 7F` |
+
+### Meta events
+
+Files also carry **meta events** (`FF type length data`) that never go to a synthesizer but tell a player how to play:
+
+| Meta | Bytes | Meaning |
+|---|---|---|
+| Set Tempo | `FF 51 03 07 A1 20` | 500,000 µs per quarter note = 120 BPM |
+| Time Signature | `FF 58 04 04 02 18 08` | 4/4 (the denominator is a power of two) |
+| Marker | `FF 06 len "loopStart"` | A named point in the song |
+| Lyric | `FF 05 len text` | A syllable to display |
+| Track Name | `FF 03 len text` | Shown in sequencers and importers |
+| End of Track | `FF 2F 00` | Required at the end of every track |
+
+Converting ticks to time needs the tempo: seconds per tick = (microseconds per quarter ÷ 1,000,000) ÷ PPQN. At 120 BPM and 480 PPQN one tick lasts about 1.04 ms. Because tempo can change mid-song, a player builds a **tempo map** first.
+
+### A complete file in 45 bytes
+
+```text
+4D 54 68 64  00 00 00 06  00 00  00 01  01 E0     "MThd", length 6, format 0, 1 track, 480 PPQN
+4D 54 72 6B  00 00 00 17                          "MTrk", 23 bytes follow
+00 FF 51 03 07 A1 20                              t=0     tempo 120 BPM
+00 C0 00                                          t=0     channel 1 -> program 1 (piano)
+00 90 3C 64                                       t=0     Note On middle C
+83 60 80 3C 40                                    t=480   Note Off one quarter note later
+00 FF 2F 00                                       t=480   End of Track
+```
+
+<Callout icon="lightbulb">
+Markers are where MIDI meets game design. Sonority's sequencer treats markers named `loopStart` and `loopEnd` (or controller 111, a convention many game music tools use) as loop points, and adaptive music uses markers as places where the score may jump. See [The sequencer](/midi/sequencer) and [Interactive MIDI](/adaptive-music/interactive-midi).
+</Callout>
+
+## MIDI in Sonority's code
+
+The engine-free core represents a short message as `MidiMessage`, an immutable three-byte struct that is safe to pass between threads by value. Factory methods build valid status bytes for you:
+
+```csharp MidiMessages.cs
+using StefanWebb.Sound.Midi;
+
+var on     = MidiMessage.NoteOn(channel: 0, note: 60, velocity: 100);   // 90 3C 64
+var off    = MidiMessage.NoteOff(channel: 0, note: 60);                 // 80 3C 00
+var volume = MidiMessage.ControlChange(0, MidiController.Volume, 100);  // B0 07 64
+var violin = MidiMessage.ProgramChange(0, 40);                          // C0 28 (GM program 41)
+var bend   = MidiMessage.PitchBend(0, 8192);                            // E0 00 40, centred
+var snare  = MidiMessage.NoteOn(9, 38, 112);                            // channel 10 drums
+
+bool isOff = MidiMessage.NoteOn(0, 60, 0).IsNoteOff;                    // true: velocity 0
+double hz  = MidiNote.ToFrequency(69);                                  // 440
+string nm  = MidiNote.ToName(60);                                       // "C4"
+```
+
+Anything that consumes MIDI implements `IMidiReceiver`, and every synthesizer is one. On the audio thread a host simply forwards messages:
+
+```csharp
+synth.ProcessMidiMessage(MidiMessage.NoteOn(0, 64, 90));
+synth.ProcessSysEx(new byte[] { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }); // GM System On
+```
+
+In a game you rarely do this by hand. You play files with a `MidiPlayer`, write music with `MidiBuilder`, or let the adaptive music systems drive the sequencer.
+
+## Where to next
+
+<Columns cols={2}>
+  <Card title="MIDI overview" icon="piano" href="/midi/overview">
+    How Sonority's MIDI pieces fit together, from file to speaker.
+  </Card>
+  <Card title="The sequencer" icon="audio-lines" href="/midi/sequencer">
+    Sample-accurate playback, loop points, seeking and channel control.
+  </Card>
+  <Card title="Reading and writing MIDI files" icon="file-music" href="/midi/midi-files">
+    Load, inspect and save Standard MIDI Files.
+  </Card>
+  <Card title="MIDI API reference" icon="braces" href="/api-reference/core/midi">
+    `MidiMessage`, `MidiController`, `MidiNote` and `SysEx`.
+  </Card>
+</Columns>

@@ -1,0 +1,76 @@
+---
+title: "Choosing a synthesizer"
+sidebarTitle: "Choosing a synth"
+description: "A practical guide to picking the right Sonority synthesizer for your game's style, platform and budget, and to combining several."
+icon: "signpost"
+---
+
+All five synthesizers play the same MIDI, so you can change your mind at any time by swapping one asset. Still, each has a personality, and picking the right one early shapes how you write your music.
+
+## Start from the sound you want
+
+```mermaid
+flowchart TD
+  Q{"What should the<br/>music sound like?"}
+  Q -->|"Realistic instruments,<br/>orchestral, band"| SF["SoundFont sampler<br/><small>with a sampled .sf2 or Sonority GM</small>"]
+  Q -->|"Glassy keys, punchy bass,<br/>bells, 80s pop"| FM["DX7-compatible FM"]
+  Q -->|"Late-80s adventure game,<br/>warm orchestral pads"| LA["MT-32-style LA"]
+  Q -->|"DOS PC, buzzy FM,<br/>90s shooter"| OPL["OPL / AdLib"]
+  Q -->|"8-bit console,<br/>chiptune"| CHIP["Chiptune PSG"]
+  Q -->|"A bit of everything"| MIX["Channel routing:<br/>mix several synths"]
+```
+
+## By situation
+
+<AccordionGroup>
+  <Accordion title="I have General MIDI files and want them to sound good" icon="file-music" defaultOpen>
+    Use the **SoundFont sampler**. It's the only synth designed around the General MIDI instrument map, and with a good sampled SoundFont it sounds closest to real instruments. With no bank assigned it uses the built-in Sonority GM, which is great for prototyping and for a stylized retro sound.
+
+    The **OPL** synth also ships with a General MIDI bank and is a fun alternative for a DOS-era flavour.
+  </Accordion>
+  <Accordion title="I'm making a retro game in a specific era" icon="history">
+    | If your game evokes... | Use |
+    | --- | --- |
+    | 8-bit consoles, early home computers | Chiptune PSG |
+    | Late-80s/early-90s DOS games, Sound Blaster era | OPL |
+    | Late-80s point-and-click adventures | MT-32-style LA |
+    | Mid-80s arcades and synth-pop | DX7-compatible FM |
+    | Mid-to-late-90s PC and console games | SoundFont sampler |
+
+    Authenticity also comes from writing *for* the chip: respect its polyphony, use its idioms (arpeggios on the PSG, custom timbres on the LA), and don't fight its limitations.
+  </Accordion>
+  <Accordion title="Memory is tight (mobile, small download)" icon="hard-drive">
+    The FM, LA, OPL and chip synths generate sound mathematically and need almost no memory. The SoundFont sampler's memory use is dominated by its samples: Sonority GM is compact because it's procedurally generated, but third-party SoundFonts can be tens or hundreds of megabytes.
+  </Accordion>
+  <Accordion title="CPU is tight" icon="gauge">
+    The chip and OPL synths are the cheapest per voice; the SoundFont sampler is also inexpensive. The DX7 FM synth computes six operators per voice, and the LA synth runs several partials per note, so cap their polyphony on low-end devices. Every synth steals voices instead of growing, so the worst case is bounded.
+  </Accordion>
+  <Accordion title="I want sound effects, not music" icon="volume-2">
+    For instant retro effects, use the [SFX generator](/sound-effects/sfx-generator) to bake AudioClips. Synths are still useful for *musical* effects that must be in key or in time, such as pickups that climb a scale or a door that plays a chord.
+  </Accordion>
+  <Accordion title="I'm targeting WebGL" icon="globe">
+    Synthesizers render through `OnAudioFilterRead`, which Unity doesn't support on WebGL. Pre-render music to AudioClips (render offline with the engine-free core, or record in the Editor) and use [stem music](/adaptive-music/stem-music) instead. See [Troubleshooting](/resources/troubleshooting#webgl).
+  </Accordion>
+</AccordionGroup>
+
+## Mix and match
+
+Because every synth implements the same `ISynthesizer` contract and mixes additively, one song can use several. [Channel routing](/midi/channel-routing) maps MIDI channels to synths:
+
+| Channel | Part | Synth |
+| --- | --- | --- |
+| 1 | Lead | Chiptune PSG (pulse 25%) |
+| 2 | Bass | DX7 FM |
+| 3–4 | Pads | MT-32-style LA |
+| 10 | Drums | SoundFont (sampled kit) |
+
+<Callout icon="lightbulb">
+  Hybrid setups are an easy way to give a retro score modern punch: keep a chip or FM lead for character, and put real sampled drums underneath.
+</Callout>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="Synthesizers overview" icon="audio-waveform" href="/synthesizers/overview" />
+  <Card title="Channel routing" icon="split" href="/midi/channel-routing" />
+</Columns>

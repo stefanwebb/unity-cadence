@@ -1,0 +1,65 @@
+---
+title: "API reference"
+sidebarTitle: "Overview"
+description: "Every public type in Sonority, organized by assembly and namespace, with threading notes for real-time code."
+icon: "braces"
+---
+
+Sonority's public API is split across four assemblies. The **core** is pure C# and works anywhere .NET Standard 2.1 runs; the **Unity** layer adds components and assets; the **events** assembly appears when Zero-Alloc Events is installed; the **editor** assembly holds tools. Every public type and member carries an XML doc comment, so your IDE shows the same documentation as these pages.
+
+## Assemblies and namespaces
+
+<Columns cols={2}>
+  <Card title="StefanWebb.Sound.Core" icon="box">
+    Engine-free. `noEngineReferences: true`.
+
+    - [`StefanWebb.Sound.Midi`](/api-reference/core/midi)
+    - [`StefanWebb.Sound.Synthesis`](/api-reference/core/synthesis)
+    - [`StefanWebb.Sound.Dsp`](/api-reference/core/dsp)
+    - [`StefanWebb.Sound.Synths.*`](/api-reference/core/synths)
+    - [`StefanWebb.Sound.Music`](/api-reference/core/music)
+    - `StefanWebb.Sound.Sfxr`
+  </Card>
+  <Card title="StefanWebb.Sound" icon="boxes">
+    Unity runtime. References Core.
+
+    - [Sound effects](/api-reference/unity/sound-effects)
+    - [MIDI and synthesizer components](/api-reference/unity/midi-and-synths)
+    - [Adaptive music components](/api-reference/unity/music)
+  </Card>
+  <Card title="StefanWebb.Sound.Events" icon="radio-tower">
+    Event-bus integration. References Core, Sound and `StefanWebb.Events`. Compiled only when `SONORITY_EVENTS` is defined.
+
+    - [Events API](/api-reference/unity/events)
+  </Card>
+  <Card title="StefanWebb.Sound.Editor" icon="app-window">
+    Editor only. References Core and Sound.
+
+    - [Editor tools](/api-reference/unity/editor)
+  </Card>
+</Columns>
+
+## Reading this reference
+
+### Threading
+
+Real-time audio code has strict rules (see [Architecture: Real-time rules](/get-started/architecture#real-time-rules)), so each member notes which thread may call it:
+
+| Label | Meaning |
+| --- | --- |
+| <Badge color="violet">Audio thread</Badge> | Called from `OnAudioFilterRead` or a synth's render path. Must not allocate, lock, throw or touch Unity APIs. |
+| <Badge color="teal">Main thread</Badge> | Unity's main thread only (MonoBehaviour callbacks, Editor code). May allocate and use Unity APIs. |
+| <Badge color="gray">Any thread</Badge> | Pure, immutable or thread-safe. Safe anywhere. |
+| <Badge color="warning">Single thread</Badge> | Not thread-safe, but not tied to a particular thread: all calls must come from the *same* thread. `ISynthesizer` is like this. |
+
+### Conventions
+
+- **Audio is stereo `float`** in the range −1 to 1, passed as `Span<float>` pairs (left, right) in the core. Unity's interleaved buffers are converted at the host.
+- **Render methods add.** Anything named `Render` or `Process` that writes into an output span mixes into it rather than overwriting, unless its docs say otherwise.
+- **MIDI channels are 0 to 15** in code. Musicians count 1 to 16, so "channel 10" (drums) is index `9`.
+- **Notes are MIDI numbers**: middle C is 60 (`C4`), A4 = 69 = 440 Hz.
+- **Times** in the music systems are in seconds, beats or ticks, as named. DSP-clock times are `double` seconds, matching `AudioSettings.dspTime`.
+
+## Type index
+
+{/* TODO(phase2) */}

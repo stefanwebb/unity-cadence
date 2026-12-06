@@ -1,0 +1,17 @@
+---
+title: "Voices and priorities"
+description: "How the pooled voice manager allocates AudioSources, enforces global and per-event limits, and steals the least important voice when the pool is full."
+icon: "layers"
+---
+
+Every sound needs a voice: a pooled AudioSource that Sonority recycles instead of instantiating. The voice manager decides which sounds get one, and which sound gives up its voice when the pool runs out.
+
+## On this page
+
+- Configuring the voice pool size
+- Priority, audibility and age in the stealing decision
+- Virtual voices and what happens to a sound that loses its voice
+- Per-event and per-bus instance limits
+- Inspecting allocation with the Voice Monitor
+
+{/* TODO(phase2) */}

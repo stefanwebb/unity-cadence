@@ -1,0 +1,17 @@
+---
+title: "Request events"
+description: "Play, stop and control sounds and music by raising events on the Zero-Alloc Events bus, with no direct references to the sound system."
+icon: "send"
+---
+
+Request events let any system ask for audio without knowing the audio system exists. Raise a `PlaySoundRequest` from gameplay code and Sonority's listener plays it; raise a music request to change the score.
+
+## On this page
+
+- `PlaySoundRequest` and its fields
+- Stop, pause and bus volume requests
+- Music requests: play, stop, transition, set layer and parameter
+- MIDI requests: play a song, change tempo, mute channels
+- Installing the request listener in a scene
+
+{/* TODO(phase2) */}

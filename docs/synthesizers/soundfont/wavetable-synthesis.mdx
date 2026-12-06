@@ -1,0 +1,226 @@
+---
+title: "Wavetable synthesis and SoundFonts"
+sidebarTitle: "How sample playback works"
+description: "How 90s 'wavetable' sound cards turned short recordings into whole orchestras, and how the SoundFont 2 format describes samples, zones, generators and envelopes."
+icon: "graduation-cap"
+---
+
+Put a General MIDI file on a mid-90s PC and the box on the shelf decided what you heard. A cheap card gave you buzzy FM. A card that said **"wavetable"** on the box gave you something that sounded like real pianos, real strings and a real drum kit. This page explains how those cards worked, why the SoundFont format became the lingua franca of sampled instruments, and how Sonority's SoundFont sampler follows the same ideas.
+
+## Two meanings of "wavetable"
+
+The word means different things depending on who you ask, and both meanings are worth knowing.
+
+<Columns cols={2}>
+  <Card title="True wavetable synthesis" icon="waves">
+    A synth holds a **table of single-cycle waveforms** and scans through them while a note plays, morphing the timbre over time. This is the PPG Wave and Waldorf tradition of the early 80s, and of many modern soft synths.
+  </Card>
+  <Card title="PC 'wavetable' (sample playback)" icon="disc-3">
+    A card holds **recordings of real instruments** in ROM or RAM and plays them back at different speeds to make different notes. Musicians call this a *sample-based* or *ROMpler* synth. PC marketing called it "wavetable", and the name stuck.
+  </Card>
+</Columns>
+
+Sonority's SoundFont sampler is the second kind. When this documentation says "wavetable" in the SoundFont context, it means sample playback.
+
+## A short history
+
+<Steps>
+  <Step title="Samplers become instruments (1980s)">
+    Studio samplers such as E-mu's Emulator line showed that a few seconds of recorded sound, cleverly looped and pitched, could stand in for an acoustic instrument. Memory was tiny and expensive, so every byte was precious, and many of the tricks below come from that scarcity.
+  </Step>
+  <Step title="General MIDI gives PCs a common language (1991)">
+    The General MIDI standard fixed 128 instrument programs and a drum map on channel 10, so a song written on one GM device would sound roughly right on another. Sound modules and daughterboards with sampled GM sets appeared, and game composers could finally write for "a piano" rather than for a specific chip.
+  </Step>
+  <Step title="SoundFont and the AWE32 (1994–1996)">
+    Creative, which had acquired E-mu, shipped the Sound Blaster AWE32 with an E-mu sample-playback chip and **RAM** for samples, not just a fixed ROM. The SoundFont format described what to load into that RAM. SoundFont 2.0 followed in 1996 as an open, documented specification, and it outlived the hardware it was designed for.
+  </Step>
+  <Step title="Software synths take over (late 90s onward)">
+    As CPUs grew fast enough to mix dozens of voices, software players replaced sound-card chips. The SoundFont 2 format became the standard way to share sampled instruments between them, and it still is today: it is simple, self-contained and well specified.
+  </Step>
+</Steps>
+
+## From one recording to a playable instrument
+
+### Samples and the root key
+
+A **sample** is a recording of one note, say a piano playing middle C. The note it was recorded at is its **root key** (also called the original pitch). To play any other note, the sampler plays the recording faster or slower:
+
+```text
+playback rate = 2^((note − rootKey + fineTune/100) / 12) × (sampleRate / outputRate)
+```
+
+Play an octave above the root key and the sample runs at twice the speed: twice the pitch, and half the duration.
+
+### Loop points
+
+A real piano note lasts many seconds, and a sustained violin note lasts as long as the player likes. Storing all of that was impossible in 1994, so samples are split into an **attack**, which plays once, and a **sustain loop**, a short stretch that repeats for as long as the key is held.
+
+<Frame caption="The attack transient plays once; the loop region repeats while the key is held; the rest plays out after release.">
+  <img src="/images/soundfont/sample-loop.svg" alt="A waveform with a noisy attack, a highlighted loop region between loop start and loop end markers, and a fading tail" />
+</Frame>
+
+The attack carries most of an instrument's identity (the hammer of a piano, the chiff of a flute), so a short loop after it fools the ear surprisingly well. A loop must start and end at matching points in the waveform, or every repeat clicks. SoundFont offers three **sample modes**: no loop, loop continuously, and loop while the key is held then play on to the end of the sample after release.
+
+### Resampling and interpolation
+
+Playing a sample at 1.37× speed means reading "between" the stored samples. How the sampler estimates those in-between values is the **interpolation** method, and it matters for quality:
+
+| Method | How it works | Sound |
+|---|---|---|
+| Nearest (drop-sample) | Take the closest stored sample | Gritty, metallic; the "lo-fi sampler" sound |
+| Linear | Draw a straight line between two neighbours | Clean for most material; slightly dull highs |
+| Cubic / Hermite | Fit a smooth curve through four neighbours | Smoother, more accurate highs, a little more CPU |
+
+Pitching a sample *up* creates a second problem: harmonics that were safely below the Nyquist frequency can be pushed above it, where they fold back as inharmonic **aliasing**. Good instrument design avoids extreme transpositions in the first place, which leads to the next idea.
+
+### Multisampling: key ranges and velocity layers
+
+One sample stretched over seven octaves sounds wrong at the extremes: a piano C2 is not a slowed-down C4, it has a different body and decay. Instruments therefore use **several samples**, each covering a **key range** close to its root key. A good piano might have a sample every minor third.
+
+Instruments also change character with how hard they are played. A softly struck drum is not just quieter, it is darker. **Velocity layers** map different samples to different velocity ranges, so a gentle note plays the soft recording and a hard note plays the loud one.
+
+```mermaid
+flowchart LR
+  N["Note On<br/>key 64, velocity 100"] --> K{"Key range?"}
+  K -->|"key 60–66"| V{"Velocity range?"}
+  V -->|"0–79"| S1["Soft E4 sample"]
+  V -->|"80–127"| S2["Loud E4 sample"]
+```
+
+## Inside a SoundFont 2 file
+
+A `.sf2` file is a RIFF file (the same container family as WAV) with the form type `sfbk`. It has three big lists:
+
+| Chunk | Contains |
+|---|---|
+| `INFO` | Metadata: format version (`ifil`), target sound engine, bank name (`INAM`), copyright, comments |
+| `sdta` | Sample data: one big block of 16-bit PCM (`smpl`), plus optional extra low bytes for 24-bit (`sm24`) |
+| `pdta` | The "hydra": nine sub-chunks that describe presets, instruments and samples |
+
+### The hierarchy
+
+The `pdta` chunk describes a tree. Each level adds or overrides parameters for the level below.
+
+```mermaid
+flowchart TD
+  P["Preset<br/>bank 0, program 0<br/><i>phdr</i>"] --> PZ1["Preset zone<br/><i>pbag · pgen · pmod</i>"]
+  P --> PZ2["Preset zone"]
+  PZ1 --> I["Instrument<br/><i>inst</i>"]
+  I --> IZ1["Instrument zone<br/>keys 0–59<br/><i>ibag · igen · imod</i>"]
+  I --> IZ2["Instrument zone<br/>keys 60–127"]
+  IZ1 --> S1["Sample<br/><i>shdr</i>"]
+  IZ2 --> S2["Sample"]
+```
+
+- **Presets** (`phdr`) are what MIDI selects: each has a bank and program number. Program 0 in bank 0 is the GM Acoustic Grand Piano; bank 128 holds drum kits.
+- **Preset zones** (`pbag`, with generators in `pgen` and modulators in `pmod`) point at instruments, optionally limited to key and velocity ranges, and can *offset* the instrument's parameters, making it brighter or slower to attack, for example.
+- **Instruments** (`inst`) are reusable collections of zones.
+- **Instrument zones** (`ibag`, `igen`, `imod`) point at one sample each and carry the absolute parameter values: key range, velocity range, root key override, loop mode, envelopes, filter, tuning and more.
+- **Samples** (`shdr`) record where each sample lives in `smpl`, its loop start and end, sample rate, original pitch, pitch correction, and whether it is mono or one side of a stereo pair.
+
+Each list ends with a terminator record ("EOP", "EOI", "EOS"), and a zone with no instrument or sample at the start of a list is a **global zone** whose values apply to all its siblings.
+
+<Info>
+Preset-level generators are **added** to instrument-level values; instrument-level values **replace** the defaults. That is why a preset can say "+200 cents of cutoff" without knowing what the instrument chose.
+</Info>
+
+### Generators
+
+A **generator** is a numbered parameter with a value. The spec defines around sixty: `keyRange`, `velRange`, `initialAttenuation`, `pan`, `coarseTune`, `fineTune`, `overridingRootKey`, `sampleModes`, `initialFilterFc`, `initialFilterQ`, envelope stages, LFO rates and depths, reverb and chorus sends, and more. A zone lists only the generators it changes; everything else uses the default.
+
+### Modulators
+
+A **modulator** routes a source (velocity, key number, a MIDI CC, pitch wheel, channel pressure) through a curve (linear, concave, convex or switch) to a generator, with an amount and an optional second source that scales it. The spec defines a set of **default modulators** every player applies, such as velocity to attenuation, velocity to filter cutoff, CC 7 volume, CC 11 expression, CC 10 pan, CC 91 reverb send, CC 93 chorus send, and the pitch wheel scaled by the bend range.
+
+## The units, decoded
+
+SoundFont uses logarithmic units everywhere, because that is how we hear. They look odd at first, but each has a simple formula.
+
+<Tabs>
+  <Tab title="Timecents (time)">
+    Envelope and LFO delay times are in **timecents**: `seconds = 2^(timecents / 1200)`. Every 1200 timecents doubles the time.
+
+    | Timecents | Seconds |
+    |---|---|
+    | −12000 | 0.001 (the "instant" default) |
+    | −7973 | 0.01 |
+    | −3986 | 0.1 |
+    | 0 | 1 |
+    | 1200 | 2 |
+    | 2400 | 4 |
+  </Tab>
+  <Tab title="Centibels (level)">
+    Attenuation and the volume sustain level are in **centibels** below full scale: `dB = centibels / 10`, and `gain = 10^(−cB / 200)`.
+
+    | Centibels | Decibels | Linear gain |
+    |---|---|---|
+    | 0 | 0 dB | 1.0 |
+    | 60 | −6 dB | about 0.50 |
+    | 200 | −20 dB | 0.10 |
+    | 400 | −40 dB | 0.01 |
+    | 960 | −96 dB | effectively silent |
+  </Tab>
+  <Tab title="Absolute cents (frequency)">
+    Filter cutoff and LFO rates are in **absolute cents**, measured from MIDI note 0: `Hz = 8.176 × 2^(cents / 1200)`.
+
+    | Absolute cents | Frequency |
+    |---|---|
+    | 0 | 8.18 Hz (default LFO rate) |
+    | 1500 | 19.4 Hz (lowest legal cutoff) |
+    | 6900 | 440 Hz (A4) |
+    | 13500 | about 19.9 kHz (default cutoff: filter open) |
+  </Tab>
+</Tabs>
+
+<Callout icon="lightbulb">
+A handy check: absolute cents are just MIDI note numbers × 100. 6900 absolute cents is note 69, which is A4 at 440 Hz.
+</Callout>
+
+## Shaping a note: envelopes, LFOs, filter and effects
+
+Each voice in a SoundFont player is a small subtractive synth built around the sample.
+
+```mermaid
+flowchart LR
+  S["Sample<br/>oscillator"] --> F["Low-pass<br/>filter"] --> A["Amplifier"] --> P["Pan"] --> O["Dry out"]
+  P --> R["Reverb send"]
+  P --> C["Chorus send"]
+  ME["Modulation envelope"] -.->|"pitch, cutoff"| S
+  ME -.-> F
+  ML["Modulation LFO"] -.->|"pitch, cutoff, volume"| F
+  VL["Vibrato LFO"] -.->|"pitch"| S
+  VE["Volume envelope"] -.-> A
+```
+
+- **Volume envelope (DAHDSR).** Delay, Attack, Hold, Decay, Sustain, Release. The attack is linear in amplitude; decay and release move in decibels, so they sound natural. Sustain is given as attenuation in centibels, and key number can scale hold and decay times so high notes die faster, like a real string.
+- **Modulation envelope.** A second DAHDSR that can bend pitch and sweep the filter, for brass "blats" and plucky synth basses.
+- **Two LFOs.** The *vibrato LFO* modulates pitch only; the *modulation LFO* can drive pitch, filter cutoff and volume (tremolo). Each has its own delay and rate.
+- **Low-pass filter.** A resonant two-pole filter with cutoff in absolute cents and resonance in centibels. Velocity lowers the cutoff by default, so soft notes are darker.
+- **Effects sends.** Per-zone reverb and chorus send amounts, combined with CC 91 and CC 93, feed shared reverb and chorus units.
+
+<Warning>
+A few behaviours were left loose by the specification or were defined by what the original hardware did, and players differ slightly as a result. A bank tuned on one player can sound a little louder, darker or wetter on another. If a bank sounds off, compare it in a second player before blaming the bank.
+</Warning>
+
+## How Sonority does it
+
+Sonority's SoundFont sampler is a full SoundFont 2 player in the engine-free core, implementing `ISynthesizer` on top of `SynthesizerBase`. It reads the RIFF structure, walks presets and instruments, applies generators and the default modulators, and runs each voice through the envelopes, LFOs, filter and effects sends described above, on Unity's audio thread with no allocations.
+
+<Columns cols={2}>
+  <Card title="Zero assets with Sonority GM" icon="sparkles" href="/synthesizers/soundfont/sonority-gm">
+    The package ships with **Sonority GM**, a General MIDI bank whose every sample is **generated procedurally** by code. MIDI plays the moment you add a player, and because nothing in it was recorded or copied, it is original and free to ship in your game.
+  </Card>
+  <Card title="Your own instruments" icon="waves" href="/synthesizers/soundfont/wave-soundbanks">
+    **Wave soundbanks** let you build instruments from your own AudioClips in the Inspector, with key ranges, velocity layers, root keys and loops: the same model as an `.sf2`, without leaving Unity.
+  </Card>
+  <Card title="Bring a SoundFont" icon="library" href="/cookbook/your-own-soundfont">
+    Load any `.sf2` you have the right to use. Many excellent free and commercial banks exist; check each bank's licence before shipping it in a game.
+  </Card>
+  <Card title="Sampler guide" icon="book-open" href="/synthesizers/soundfont/guide">
+    Create a SoundFont synthesizer asset, choose banks and presets, and tune polyphony, interpolation and effects.
+  </Card>
+</Columns>
+
+<Note>
+Why generate a bank rather than bundle one? Most well-known GM SoundFonts are either too large to ship in a package or come with licence terms that are hard to pass on to every game that uses Sonority. A procedural bank sidesteps both: it is built from code rather than recordings, so it adds little to your package and carries no third-party rights.
+</Note>

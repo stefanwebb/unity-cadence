@@ -1,0 +1,75 @@
+---
+title: "MIDI and synthesizer components"
+sidebarTitle: "MIDI and synths"
+description: "Reference for MidiPlayer, SynthesizerSource, SynthesizerAsset and its subclasses, and MIDI and SysEx assets."
+icon: "piano"
+---
+
+The components and assets that host synthesizers and play MIDI inside Unity. They live in the `StefanWebb.Sound` namespace of the `StefanWebb.Sound` assembly.
+
+```csharp
+using StefanWebb.Sound;
+```
+
+## SynthesizerAsset
+
+```csharp
+public abstract class SynthesizerAsset : ScriptableObject
+```
+
+A project asset that configures and creates a synthesizer (a SoundFont sampler, a DX7, an MT-32...). MIDI players and music systems reference one of these and call `CreateSynthesizer` once per playback instance. <Badge color="teal">Main thread</Badge>
+
+<ResponseField name="CreateSynthesizer()" type="abstract ISynthesizer">
+  Creates a new, **uninitialized** synthesizer configured from this asset. The host calls [`ISynthesizer.Initialize`](/api-reference/core/synthesis#isynthesizer) with the output sample rate before rendering. Implementations may load and parse data here.
+</ResponseField>
+
+Every synthesizer ships a subclass with `[CreateAssetMenu(menuName = "Sonority/Synthesizers/...")]`, so it appears under **Create > Sonority > Synthesizers**. To write your own, see [Custom synthesizers](/synthesizers/custom-synthesizers).
+
+### SineSynthesizerAsset
+
+```csharp
+public sealed class SineSynthesizerAsset : SynthesizerAsset
+```
+
+Creates a [`SineSynthesizer`](/api-reference/core/synthesis#sinesynthesizer), a dependency-free fallback synth. Menu: **Create > Sonority > Synthesizers > Sine (Test)**.
+
+| Field | Type | Default | Range |
+| --- | --- | --- | --- |
+| `polyphony` | `int` | 32 | 1–128 |
+| `volume` | `float` | 1 | 0–2 |
+
+### Built-in synthesizer assets
+
+{/* TODO(phase2) */}
+
+## SysExAsset
+
+```csharp
+public sealed class SysExAsset : ScriptableObject
+```
+
+A `.syx` file imported into the project: the raw bytes plus the individual `F0 … F7` messages. Used for DX7 voice banks, MT-32-style setup dumps (the kind adventure games sent at start-up) and any other device configuration. Every `.syx` file in your project imports as a `SysExAsset` automatically.
+
+<ResponseField name="Bytes" type="byte[]">
+  The file's raw contents.
+</ResponseField>
+
+<ResponseField name="GetMessages()" type="List<byte[]>">
+  The complete `F0 … F7` messages in the file, in order (via [`SysEx.Split`](/api-reference/core/midi#sysex)). Allocates: cache the result.
+</ResponseField>
+
+<ResponseField name="SetBytes(byte[] data)" type="void">
+  Replaces the contents. Used by the importer and by code that builds dumps.
+</ResponseField>
+
+## MidiPlayer
+
+{/* TODO(phase2) */}
+
+## SynthesizerSource
+
+{/* TODO(phase2) */}
+
+## MIDI assets
+
+{/* TODO(phase2) */}
