@@ -77,6 +77,8 @@ namespace StefanWebb.Sound.Synths.SoundFont
         private int _noteCounter;
         private bool _anyDirty;
         private float _fcSmoothing = 0.2f;
+        private bool _reverbFed, _chorusFed;
+        private int _reverbIdle, _chorusIdle, _reverbTailSamples = int.MaxValue / 2;
 
         private float _reverbLevel = 0.6f, _reverbRoom = 0.65f, _reverbDamping = 0.45f, _reverbWidth = 1f;
         private float _chorusLevel = 1.2f, _chorusRate = 0.5f, _chorusDepth = 3f;
@@ -162,7 +164,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
         public float ReverbRoomSize
         {
             get => _reverbRoom;
-            set { _reverbRoom = DspMath.Clamp01(value); if (_reverb != null) _reverb.RoomSize = _reverbRoom; }
+            set { _reverbRoom = DspMath.Clamp01(value); if (_reverb != null) _reverb.RoomSize = _reverbRoom; UpdateReverbTail(); }
         }
 
         /// <summary>Reverb high-frequency damping 0..1. Default 0.45.</summary>
@@ -230,6 +232,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
             {
                 RoomSize = _reverbRoom, Damping = _reverbDamping, Width = _reverbWidth, WetLevel = _reverbLevel,
             };
+            UpdateReverbTail();
             _chorus = new Chorus(sampleRate)
             {
                 RateHz = _chorusRate, DepthMs = _chorusDepth, DelayMs = 14f, Feedback = 0.15f, WetLevel = _chorusLevel,
@@ -485,8 +488,30 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 if (v.Active) v.Render(n, interpolation, reverbOn, chorusOn);
             }
 
-            if (reverbOn) _reverb.Process(new ReadOnlySpan<float>(_revL, 0, n), new ReadOnlySpan<float>(_revR, 0, n), new Span<float>(_mixL, 0, n), new Span<float>(_mixR, 0, n));
-            if (chorusOn) _chorus.Process(new ReadOnlySpan<float>(_choL, 0, n), new ReadOnlySpan<float>(_choR, 0, n), new Span<float>(_mixL, 0, n), new Span<float>(_mixR, 0, n));
+            // Effects are skipped once their input has been silent for longer than their tails (idle CPU saving).
+            if (reverbOn)
+            {
+                _reverbIdle = _reverbFed ? 0 : _reverbIdle + n;
+                if (_reverbIdle < _reverbTailSamples)
+                    _reverb.Process(new ReadOnlySpan<float>(_revL, 0, n), new ReadOnlySpan<float>(_revR, 0, n), new Span<float>(_mixL, 0, n), new Span<float>(_mixR, 0, n));
+            }
+            if (chorusOn)
+            {
+                _chorusIdle = _chorusFed ? 0 : _chorusIdle + n;
+                if (_chorusIdle < SampleRate / 3)
+                    _chorus.Process(new ReadOnlySpan<float>(_choL, 0, n), new ReadOnlySpan<float>(_choR, 0, n), new Span<float>(_mixL, 0, n), new Span<float>(_mixR, 0, n));
+            }
+            _reverbFed = false;
+            _chorusFed = false;
+        }
+
+        /// <summary>Samples until the reverb tail falls below −80 dB (from the Freeverb comb feedback and longest comb).</summary>
+        private void UpdateReverbTail()
+        {
+            var feedback = 0.7 + _reverbRoom * 0.28;
+            var passes = Math.Log(1e-4) / Math.Log(feedback);
+            var seconds = passes * 1640.0 / 44100.0 + 0.5;
+            _reverbTailSamples = (int)Math.Min(int.MaxValue / 2, seconds * Math.Max(1, SampleRate));
         }
 
         // ---- Modulator sources --------------------------------------------------------------------------

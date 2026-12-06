@@ -249,6 +249,24 @@ namespace StefanWebb.Sound.Tests.SoundFont
         }
 
         [Fact]
+        public void ReverbTail_RingsAfterVoicesEnd_ThenGoesIdle()
+        {
+            var s = new SoundFontSynthesizer(TestBanks.CreateSineBank()) { ReverbLevel = 1f, ChorusLevel = 0f, ReverbRoomSize = 0.5f };
+            s.Initialize(Rate);
+            s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.ReverbSend, 127));
+            s.ProcessMidiMessage(MidiMessage.NoteOn(0, 69, 120));
+            TestUtil.Render(s, 0.3);
+            s.ProcessMidiMessage(MidiMessage.NoteOff(0, 69));
+            TestUtil.Render(s, 0.2);
+            Assert.Equal(0, s.ActiveVoiceCount);
+            var (tail, _) = TestUtil.Render(s, 0.5);
+            Assert.True(TestUtil.Rms(tail, 0, 4800) > 1e-4, "reverb tail should continue after the voice ends");
+            var (later, _) = TestUtil.Render(s, 6.0);
+            Assert.True(TestUtil.Rms(later, later.Length - 4800, 4800) < 1e-6, "reverb should have decayed and gone idle");
+            Assert.True(TestUtil.AllFinite(tail) && TestUtil.AllFinite(later));
+        }
+
+        [Fact]
         public void Render_DoesNotAllocate()
         {
             var s = Create();

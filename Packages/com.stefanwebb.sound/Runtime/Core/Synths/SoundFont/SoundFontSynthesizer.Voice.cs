@@ -674,6 +674,8 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 var cho = chorusOn ? _cho : 0f;
                 if (rev > 0f || cho > 0f)
                 {
+                    if (rev > 0f) _s._reverbFed = true;
+                    if (cho > 0f) _s._chorusFed = true;
                     var revL = _s._revL; var revR = _s._revR;
                     var choL = _s._choL; var choR = _s._choR;
                     for (var i = 0; i < m; i++)

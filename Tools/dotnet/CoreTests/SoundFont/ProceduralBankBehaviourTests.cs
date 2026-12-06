@@ -153,7 +153,7 @@ namespace StefanWebb.Sound.Tests.SoundFont
             var l = new float[512];
             var r = new float[512];
             var maxVoices = 0;
-            s.Render(l, r); // warm up
+            for (var w = 0; w < 200; w++) s.Render(l, r); // warm up (JIT tiering)
             var sw = Stopwatch.StartNew();
             for (var pos = 0; pos < frames; pos += 512)
             {
@@ -170,7 +170,7 @@ namespace StefanWebb.Sound.Tests.SoundFont
             _out.WriteLine($"Rendered {seconds} s with ~64 voices (max {maxVoices}) + reverb/chorus in {elapsed:F2} s: {factor:F1}x real time");
             Assert.True(maxVoices >= 64);
 #if DEBUG
-            Assert.True(factor > 3, $"only {factor:F1}x real time (Debug build)");
+            Assert.True(factor > 5, $"only {factor:F1}x real time (Debug build)");
 #else
             Assert.True(factor > 10, $"only {factor:F1}x real time");
 #endif
