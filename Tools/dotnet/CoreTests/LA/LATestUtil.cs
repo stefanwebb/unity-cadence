@@ -4,7 +4,7 @@ using StefanWebb.Sound.Synths.LA;
 
 namespace StefanWebb.Sound.Tests.LA
 {
-    /// <summary>Helpers shared by the MT-32 tests.</summary>
+    /// <summary>Helpers shared by the LA synthesizer tests.</summary>
     internal static class LATestUtil
     {
         public const int Rate = 48000;

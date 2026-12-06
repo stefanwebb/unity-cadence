@@ -15,7 +15,7 @@ namespace Sonority.Demos
     /// Harbour Town: interactive MIDI in the style of iMUSE. Walking into a location requests its cue; the
     /// change waits for the next decision point written into the MIDI, plays a bridge, and lands seamlessly.
     /// Characters arm hooks (the market guard, the tavern bard), keys toggle fog / key lift / the lighthouse
-    /// beam, and the music can play on an MT-32 whose LCD shows where you are.
+    /// beam, and the music can play on the LA-like synth, whose LCD shows where you are.
     /// </summary>
     public sealed class TownController : DemoAutoPilot
     {
@@ -42,7 +42,7 @@ namespace Sonority.Demos
         private readonly Label[] _hookValues = new Label[5];
         private LcdView _lcd;
         private VisualElement _lcdPanel;
-        private Button _sfButton, _mtButton;
+        private Button _sfButton, _laButton;
         private WorldLabels _labels;
         private readonly List<Material> _windowMats = new List<Material>();
 
@@ -192,17 +192,17 @@ namespace Sonority.Demos
             }
             shell.Left.Add(hooks);
 
-            var synth = DemoUI.Panel("sound", "The same interactive cues on the SoundFont GM synth or an MT-32 (with location names on its LCD, sent as SysEx).");
+            var synth = DemoUI.Panel("sound", "The same interactive cues on the SoundFont GM synth or the LA-like synth (with location names on its LCD, sent as SysEx).");
             var sr = DemoUI.Row();
             _sfButton = DemoUI.Button("SoundFont", () => SetSynth(false));
-            _mtButton = DemoUI.Button("MT-32", () => SetSynth(true));
+            _laButton = DemoUI.Button("LA-like", () => SetSynth(true));
             sr.Add(_sfButton);
-            sr.Add(_mtButton);
+            sr.Add(_laButton);
             synth.Add(sr);
             _synthLabel = DemoUI.Text("", "sd-tiny", "sd-muted");
             synth.Add(_synthLabel);
             shell.Left.Add(synth);
-            _lcdPanel = DemoUI.Panel("mt-32 display");
+            _lcdPanel = DemoUI.Panel("la-like display");
             _lcd = new LcdView();
             _lcd.style.height = 60;
             _lcdPanel.Add(_lcd);
@@ -228,7 +228,7 @@ namespace Sonority.Demos
             f.Add(DemoUI.Key("F", "Fog"));
             f.Add(DemoUI.Key("L", "Lift"));
             f.Add(DemoUI.Key("E", "Light the beacon (at the lighthouse)"));
-            f.Add(DemoUI.Key("M", "MT-32 / SoundFont"));
+            f.Add(DemoUI.Key("M", "LA-like / SoundFont"));
 
             _labels = new WorldLabels(shell.Root);
             for (var i = 0; i < Locations.Length; i++)
@@ -247,9 +247,9 @@ namespace Sonority.Demos
             var mp = town.MidiPlayer;
             mp.Synthesizer = useLA ? la : soundFont;
             DemoUI.SetSelected(_sfButton, !useLA);
-            DemoUI.SetSelected(_mtButton, useLA);
+            DemoUI.SetSelected(_laButton, useLA);
             _lcdPanel.style.display = useLA ? DisplayStyle.Flex : DisplayStyle.None;
-            _synthLabel.text = useLA ? "MT-32 (GM programs translated, alternate channel mapping)" : "SoundFont sampler, Sonority GM bank";
+            _synthLabel.text = useLA ? "LA-like (GM programs translated, alternate channel mapping)" : "SoundFont sampler, Sonority GM bank";
             if (useLA) SendLcd(Locations[_location]);
         }
 

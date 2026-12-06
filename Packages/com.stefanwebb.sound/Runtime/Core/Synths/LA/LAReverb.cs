@@ -5,8 +5,8 @@ using System;
 namespace StefanWebb.Sound.Synths.LA
 {
     /// <summary>
-    /// The MT-32-style reverb unit with four modes — Room, Hall, Plate and Tap Delay — each with
-    /// its own topology settings (pre-delay, early reflections, diffusion, comb lengths, damping),
+    /// The LA synthesizer's reverb unit with the MT-32's four modes — Room, Hall, Plate and Tap
+    /// Delay — each with its own topology settings (pre-delay, early reflections, diffusion, comb lengths, damping),
     /// a reverb time 0–7 and a level 0–7. Stereo in, stereo wet out. Allocation-free after construction.
     /// </summary>
     public sealed class LAReverb

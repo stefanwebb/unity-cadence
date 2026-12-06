@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace Sonority.Demos
 {
     /// <summary>
-    /// MT-32 page: the front-panel LCD rendered big, SysEx display messages like a 1990 adventure game,
+    /// LA-like page: the front-panel LCD rendered big, SysEx display messages like a 1990 adventure game,
     /// loading a game-style setup .syx with custom timbres and sound effects, the 128 presets, and the
     /// 32-partial meter.
     /// </summary>
@@ -32,9 +32,9 @@ namespace Sonority.Demos
         public LAPanel(SynthesizerAsset asset) { _asset = asset; }
 
         /// <inheritdoc />
-        public override string Label => "MT-32";
+        public override string Label => "LA-like";
         /// <inheritdoc />
-        public override string Description => "MT-32-style LA synthesis: PCM attacks plus synthesized partials, 9 parts, rhythm part, reverb and the famous 32-partial limit.";
+        public override string Description => "Original LA-style synthesis, MT-32-compatible at the SysEx level: PCM attacks plus synthesized partials, 9 parts, rhythm part, reverb and the famous 32-partial limit.";
         /// <inheritdoc />
         public override Color Accent => DemoUI.Ember;
         /// <inheritdoc />
@@ -42,7 +42,7 @@ namespace Sonority.Demos
         /// <inheritdoc />
         public override SynthesizerAsset Asset => _asset;
         /// <inheritdoc />
-        protected override string BrowserTitle => "MT-32 presets";
+        protected override string BrowserTitle => "LA-like presets";
         /// <inheritdoc />
         protected override string BrowserHint => "Part 1 on MIDI channel 2 (standard mapping). Load the example setup to fill programs 125-128 with custom timbres.";
 

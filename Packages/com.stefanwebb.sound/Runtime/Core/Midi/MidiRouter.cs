@@ -8,7 +8,7 @@ namespace StefanWebb.Sound.Midi
 {
     /// <summary>
     /// Fans the 16 MIDI channels out to one or more receivers, with optional channel and program
-    /// remapping. Lets one song drive several synthesizers, e.g. channels 1–8 on an MT-32-style synth
+    /// remapping. Lets one song drive several synthesizers, e.g. channels 1–8 on an LA-like synth
     /// and channel 10 on a SoundFont, or layer two synths on one channel.
     /// <para>
     /// Configuration methods use copy-on-write, so they may be called from the main thread while the
@@ -177,7 +177,7 @@ namespace StefanWebb.Sound.Midi
         public void ClearProgramRemap() => Modify(t => t.ProgramMap = null);
 
         /// <summary>
-        /// Restricts SysEx to the given receivers (e.g. only the MT-32 should receive MT-32 setup dumps).
+        /// Restricts SysEx to the given receivers (e.g. only the LA-like synth should receive MT-32-format setup dumps).
         /// Pass null or nothing to send SysEx to every receiver (the default).
         /// </summary>
         public void SetSysExTargets(params IMidiReceiver[] targets) =>

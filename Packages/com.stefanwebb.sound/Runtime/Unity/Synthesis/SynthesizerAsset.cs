@@ -6,7 +6,7 @@ using UnityEngine;
 namespace StefanWebb.Sound
 {
     /// <summary>
-    /// A project asset that configures and creates a synthesizer (a SoundFont sampler, a DX7, an MT-32...).
+    /// A project asset that configures and creates a synthesizer (a SoundFont sampler, a DX7-compatible FM synth, an LA-like synth...).
     /// MIDI players and music systems reference one of these, and call <see cref="CreateSynthesizer"/>
     /// once per playback instance. The returned synth is NOT yet initialized; the host calls
     /// <see cref="ISynthesizer.Initialize"/> with the output sample rate.

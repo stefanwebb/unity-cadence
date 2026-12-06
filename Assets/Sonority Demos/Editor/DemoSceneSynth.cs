@@ -31,7 +31,7 @@ namespace Sonority.Demos.Editor
             Set(c, "shell", shell);
             Set(c, "source", synth);
             Set(c, "dx7Asset", Play("DX7"));
-            Set(c, "laAsset", Play("MT-32"));
+            Set(c, "laAsset", Play("LA-like"));
             Set(c, "oplAsset", Play("OPL3"));
             Set(c, "chipAsset", Play("Chip"));
             Set(c, "soundFontAsset", Play("SoundFont"));

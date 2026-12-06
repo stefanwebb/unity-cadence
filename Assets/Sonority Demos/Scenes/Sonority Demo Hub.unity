@@ -254,7 +254,7 @@ MonoBehaviour:
   - DX7
   - OPL3
   - Chip
-  - MT-32
+  - LA-like
 --- !u!114 &331126073
 MonoBehaviour:
   m_ObjectHideFlags: 0

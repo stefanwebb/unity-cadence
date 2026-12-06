@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace StefanWebb.Sound.Editor
 {
-    /// <summary>Editor helpers for writing MT-32 SysEx (.syx) files into the project.</summary>
+    /// <summary>Editor helpers for writing LA (MT-32-format) SysEx (.syx) files into the project.</summary>
     internal static class LASyxFiles
     {
         /// <summary>
@@ -18,13 +18,13 @@ namespace StefanWebb.Sound.Editor
         public static SysExAsset SaveToProject(IEnumerable<byte[]> messages, string title, string defaultName)
         {
             var path = EditorUtility.SaveFilePanelInProject(title, defaultName, "syx",
-                "Choose where to save the MT-32 SysEx file. It can be added to an MT-32 synthesizer's Startup SysEx list.");
+                "Choose where to save the SysEx file. It can be added to an LA-like synthesizer's Startup SysEx list.");
             if (string.IsNullOrEmpty(path)) return null;
             var bytes = LASysEx.Concat(messages);
             File.WriteAllBytes(path, bytes);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             var asset = AssetDatabase.LoadAssetAtPath<SysExAsset>(path);
-            Debug.Log($"[Sonority] Wrote {bytes.Length} bytes of MT-32 SysEx to {path}");
+            Debug.Log($"[Sonority] Wrote {bytes.Length} bytes of LA SysEx to {path}");
             return asset;
         }
 

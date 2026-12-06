@@ -30,7 +30,7 @@ namespace Sonority.Demos
             new Recipe { Title = "Nebula Drift", Style = "Ambient pads and celesta, 76 bpm", Synth = "SoundFont", Build = NebulaDrift },
             new Recipe { Title = "Pixel Parade", Style = "Chiptune march, 140 bpm", Synth = "Chip", Build = PixelParade },
             new Recipe { Title = "Velvet Circuit", Style = "FM funk: slap bass, e-piano, brass, 104 bpm", Synth = "DX7", Build = VelvetCircuit },
-            new Recipe { Title = "The Lighthouse Keeper", Style = "Adventure-game theme in 3/4, 92 bpm", Synth = "MT-32", Build = LighthouseKeeper },
+            new Recipe { Title = "The Lighthouse Keeper", Style = "Adventure-game theme in 3/4, 92 bpm", Synth = "LA-like", Build = LighthouseKeeper },
             new Recipe { Title = "Overdrive Alley", Style = "AdLib-era rock, 150 bpm", Synth = "OPL3", Build = OverdriveAlley },
         };
 

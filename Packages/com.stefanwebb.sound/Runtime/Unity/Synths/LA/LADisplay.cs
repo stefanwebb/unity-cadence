@@ -6,11 +6,11 @@ using StefanWebb.Sound.Synths.LA;
 namespace StefanWebb.Sound
 {
     /// <summary>
-    /// Main-thread view of a running MT-32 synthesizer's LCD, for game UI. Poll it from
+    /// Main-thread view of a running LA synthesizer's LCD, for game UI. Poll it from
     /// <c>Update</c>: <see cref="Poll"/> returns true only when the text or part activity changed,
     /// so UI updates (and string allocations) happen only when needed.
     /// <code>
-    /// var display = LADisplay.For(source.Synthesizer);   // null if it is not an MT-32
+    /// var display = LADisplay.For(source.Synthesizer);   // null if it is not an LA synth
     /// if (display != null &amp;&amp; display.Poll()) label.text = display.Text;
     /// </code>
     /// </summary>
@@ -27,7 +27,7 @@ namespace StefanWebb.Sound
         public static LADisplay For(ISynthesizer synthesizer) =>
             synthesizer is LASynthesizer m ? new LADisplay(m) : null;
 
-        /// <summary>The LCD text of any synthesizer that is an MT-32, or null.</summary>
+        /// <summary>The LCD text of any synthesizer that is an LA synth, or null.</summary>
         public static string GetText(ISynthesizer synthesizer) => (synthesizer as LASynthesizer)?.DisplayText;
 
         /// <summary>The synthesizer being displayed.</summary>

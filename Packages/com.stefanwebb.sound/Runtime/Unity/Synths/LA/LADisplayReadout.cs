@@ -8,12 +8,12 @@ using UnityEngine.Events;
 namespace StefanWebb.Sound
 {
     /// <summary>
-    /// Mirrors the LCD of a running MT-32 synthesizer into a <see cref="UnityEvent{T}"/>, so a UI
+    /// Mirrors the LCD of a running LA synthesizer into a <see cref="UnityEvent{T}"/>, so a UI
     /// label can show it without code (wire <see cref="onTextChanged"/> to a Text/TMP "text" setter).
     /// The synthesizer is found through its <see cref="LASynthesizerAsset"/> (the most recently
     /// started instance), or set explicitly with <see cref="SetSynthesizer"/>.
     /// </summary>
-    [AddComponentMenu("Sonority/MT-32 Display Readout")]
+    [AddComponentMenu("Sonority/LA Display Readout")]
     public sealed class LADisplayReadout : MonoBehaviour
     {
         /// <summary>Event carrying the new LCD text.</summary>
@@ -21,7 +21,7 @@ namespace StefanWebb.Sound
         public sealed class TextEvent : UnityEvent<string> { }
 
         /// <summary>The asset whose running instance is displayed.</summary>
-        [Tooltip("The MT-32 synthesizer asset whose running instance is displayed (most recently started).")]
+        [Tooltip("The LA-like synthesizer asset whose running instance is displayed (most recently started).")]
         public LASynthesizerAsset synthesizerAsset;
 
         /// <summary>Mark playing parts on the status line (like the unit's part indicators).</summary>

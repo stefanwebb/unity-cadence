@@ -2,7 +2,7 @@
 
 namespace StefanWebb.Sound.Synths.LA
 {
-    /// <summary>The memory areas of the MT-32-style parameter address space.</summary>
+    /// <summary>The memory areas of the MT-32-compatible parameter address space.</summary>
     public enum LAArea
     {
         /// <summary>Address not mapped to anything.</summary>

@@ -15,7 +15,7 @@ namespace Sonority.Demos
     {
         [SerializeField] private DemoShell shell;
         [SerializeField] private MidiPlayer music;
-        [SerializeField] private string[] musicSynths = { "SoundFont", "DX7", "OPL3", "Chip", "MT-32" };
+        [SerializeField] private string[] musicSynths = { "SoundFont", "DX7", "OPL3", "Chip", "LA-like" };
 
         private Label _nowPlaying;
         private Label _position;
@@ -36,7 +36,7 @@ namespace Sonority.Demos
             hero.Add(DemoUI.Text("SONORITY", "hub-logo"));
             hero.Add(DemoUI.Text("SOUND SYSTEM  ·  INTERACTIVE DEMOS", "hub-tagline"));
             hero.Add(DemoUI.Text("A complete game sound subsystem for Unity 6: pooled sound events and buses, procedural sfxr effects, " +
-                                 "a sample-accurate MIDI engine and five synthesizers from the SoundFont sampler to DX7 FM, MT-32 LA, OPL and chip PSG. " +
+                                 "a sample-accurate MIDI engine and five synthesizers from the SoundFont sampler to DX7 FM, LA-like, OPL and chip PSG. " +
                                  "Pick a demo below; every scene explains itself and Esc always brings you back here.", "hub-intro"));
             scroll.Add(hero);
 

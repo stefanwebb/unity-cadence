@@ -12,7 +12,7 @@ namespace Sonority.Demos
 {
     /// <summary>
     /// The MIDI Jukebox: song list, live synth switching, transport with seek / tempo / transpose / loop,
-    /// a 16-channel mixer driven by the activity snapshot, a piano roll, scope and spectrum, and an MT-32
+    /// a 16-channel mixer driven by the activity snapshot, a piano roll, scope and spectrum, and an LA-like
     /// LCD that shows the song title via SysEx like an old adventure game.
     /// </summary>
     public sealed class JukeboxController : DemoAutoPilot
@@ -200,7 +200,7 @@ namespace Sonority.Demos
             vis.Add(_voices);
             shell.Right.Add(vis);
 
-            _lcdPanel = DemoUI.Panel("mt-32 display", "The song title is sent to the LCD as a Roland SysEx display message.");
+            _lcdPanel = DemoUI.Panel("la-like display", "The song title is sent to the LCD as an MT-32-format SysEx display message.");
             _lcd = new LcdView();
             _lcd.style.height = 64;
             _lcdPanel.Add(_lcd);

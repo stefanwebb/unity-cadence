@@ -42,7 +42,8 @@ namespace StefanWebb.Sound.Synths.LA
     public delegate void LASysExReplyHandler(ReadOnlySpan<byte> message);
 
     /// <summary>
-    /// A Roland MT-32-style Linear Arithmetic (LA) synthesizer: 8 melodic parts and a rhythm part,
+    /// The LA-like synthesizer: an original Linear Arithmetic (LA) style synth that is MT-32-compatible
+    /// at the MIDI and SysEx level but not sound-accurate. 8 melodic parts and a rhythm part,
     /// timbres of up to four partials arranged as two pairs with 13 structures (synth, PCM and ring
     /// modulation), a 32-partial limit with per-part partial reserve, the MT-32 SysEx address map
     /// (timbre uploads, patch and rhythm setup, system area, LCD messages), four reverb modes and a
@@ -124,7 +125,7 @@ namespace StefanWebb.Sound.Synths.LA
         }
 
         /// <inheritdoc />
-        public override string Name => "MT-32 LA";
+        public override string Name => "LA-like";
 
         /// <summary>Number of partials currently sounding (not counting the few that are fading out after being stolen).</summary>
         public override int ActiveVoiceCount => _playing;
@@ -173,7 +174,7 @@ namespace StefanWebb.Sound.Synths.LA
         /// <summary>The SysEx device ID this unit answers to (default 0x10).</summary>
         public byte DeviceId { get; set; } = LAAddress.DefaultDeviceId;
 
-        /// <summary>If true, Roland MT-32 SysEx is accepted for any device ID. Default false.</summary>
+        /// <summary>If true, MT-32-format SysEx is accepted for any device ID. Default false.</summary>
         public bool AcceptAnyDeviceId { get; set; }
 
         /// <summary>
@@ -701,7 +702,7 @@ namespace StefanWebb.Sound.Synths.LA
         /// <summary>
         /// Universal GM / GS / XG resets and master volume/balance are swallowed while
         /// <see cref="IgnoreUniversalSysEx"/> is true; otherwise handled like other Sonority synths.
-        /// Roland MT-32 DT1/RQ1 messages for this unit's device ID are handled in <see cref="OnSysEx"/>.
+        /// MT-32-format DT1/RQ1 messages for this unit's device ID are handled in <see cref="OnSysEx"/>.
         /// </summary>
         protected override bool HandleUniversalSysEx(ReadOnlySpan<byte> data)
         {

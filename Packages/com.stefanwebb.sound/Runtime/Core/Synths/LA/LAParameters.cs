@@ -27,7 +27,7 @@ namespace StefanWebb.Sound.Synths.LA
         }
     }
 
-    /// <summary>Metadata for building editors of MT-32 timbres.</summary>
+    /// <summary>Metadata for building editors of LA timbres.</summary>
     public static class LAParameters
     {
         /// <summary>All 58 partial parameters in layout order.</summary>

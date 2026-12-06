@@ -19,8 +19,8 @@ namespace StefanWebb.Sound.Synths.LA
     }
 
     /// <summary>
-    /// The 20-character LCD of the MT-32-style module. Written by the synthesizer on the audio
-    /// thread without allocating; <see cref="Text"/>, <see cref="CopyTo"/> and <see cref="ChangeCount"/>
+    /// The 20-character LCD of the LA synthesizer, modelled on the MT-32's. Written by the synthesizer
+    /// on the audio thread without allocating; <see cref="Text"/>, <see cref="CopyTo"/> and <see cref="ChangeCount"/>
     /// are safe to call from any thread (a sequence lock guarantees a consistent snapshot).
     /// </summary>
     public sealed class LALcd

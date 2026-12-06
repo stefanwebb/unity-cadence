@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e5b419b928bd94af0b5ffc86bb134933, type: 3}
-  m_Name: MT-32 LA (GM)
+  m_Name: LA-like (GM)
   m_EditorClassIdentifier: StefanWebb.Sound::StefanWebb.Sound.LASynthesizerAsset
   startupSysEx: []
   channelMapping: 1

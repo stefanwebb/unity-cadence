@@ -12,7 +12,7 @@ namespace Sonority.Demos
 {
     /// <summary>
     /// The Synth Playground: a playable keyboard (mouse + computer keys) for every engine, with engine pages
-    /// (DX7, MT-32, OPL, chip, SoundFont, sine), an oscilloscope and spectrum of the output, pitch bend,
+    /// (DX7, LA-like, OPL, chip, SoundFont, sine), an oscilloscope and spectrum of the output, pitch bend,
     /// modulation, sustain and octave controls.
     /// </summary>
     public sealed class SynthPlaygroundController : DemoAutoPilot
@@ -53,9 +53,9 @@ namespace Sonority.Demos
         public SynthesizerSource Source => source;
         /// <summary>The scene shell.</summary>
         public DemoShell Shell => shell;
-        /// <summary>MT-32 example setup SysEx.</summary>
+        /// <summary>LA example setup SysEx.</summary>
         public SysExAsset LASetup => laSetup;
-        /// <summary>MT-32 reset SysEx.</summary>
+        /// <summary>LA reset SysEx.</summary>
         public SysExAsset LAReset => laReset;
         /// <summary>Latest activity snapshot.</summary>
         public MidiActivitySnapshot Activity => _snap;
@@ -381,7 +381,7 @@ namespace Sonority.Demos
         }
 
         /// <inheritdoc />
-        public override string[] Variants => new[] { "DX7", "MT-32", "OPL", "Chip", "SoundFont" };
+        public override string[] Variants => new[] { "DX7", "LA-like", "OPL", "Chip", "SoundFont" };
 
         /// <inheritdoc />
         public override void ShowVariant(int index)

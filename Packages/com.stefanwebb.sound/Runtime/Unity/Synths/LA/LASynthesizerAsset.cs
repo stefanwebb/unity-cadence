@@ -9,11 +9,11 @@ using UnityEngine;
 namespace StefanWebb.Sound
 {
     /// <summary>
-    /// Creates an MT-32-style LA synthesizer (<see cref="LASynthesizer"/>). Assign it to a MIDI
-    /// player to play MT-32-targeted music; add the game's MT-32 setup file(s) to
+    /// Creates an LA-like synthesizer (<see cref="LASynthesizer"/>). Assign it to a MIDI
+    /// player to play music written for the MT-32 (it accepts MT-32-format SysEx); add the game's setup file(s) to
     /// <see cref="startupSysEx"/> and they are sent after every reset, as the game would at start-up.
     /// </summary>
-    [CreateAssetMenu(menuName = "Sonority/Synthesizers/MT-32 LA", fileName = "MT-32 LA Synth", order = 30)]
+    [CreateAssetMenu(menuName = "Sonority/Synthesizers/LA-like", fileName = "LA-like Synth", order = 30)]
     public sealed class LASynthesizerAsset : SynthesizerAsset
     {
         /// <summary>SysEx files (.syx) sent in order after every reset: custom timbres, patches, rhythm setup, display messages.</summary>
@@ -39,8 +39,8 @@ namespace StefanWebb.Sound
         /// <summary>Reverb level 0–7 at reset (0 = off).</summary>
         [Range(0, 7)] public int reverbLevel = 3;
 
-        /// <summary>MT-32 master volume 0–100 at reset (system area; SysEx can change it).</summary>
-        [Range(0, 100)] [Tooltip("MT-32 master volume (system area) at reset. Music SysEx may change it.")]
+        /// <summary>Master volume 0–100 at reset (system area; SysEx can change it).</summary>
+        [Range(0, 100)] [Tooltip("Master volume (system area) at reset. Music SysEx may change it.")]
         public int masterVolume = 100;
 
         /// <summary>Linear output gain applied after the synth (not visible to SysEx).</summary>
@@ -65,8 +65,8 @@ namespace StefanWebb.Sound
         [Tooltip("Use the General MIDI direction for CC 10 (0 = left). The original MT-32 maps CC 10 straight onto its panpot, where 0 is right.")]
         public bool gmPanDirection;
 
-        /// <summary>Translate General MIDI program numbers to the closest MT-32 presets (for playing GM files).</summary>
-        [Tooltip("Treat program changes as General MIDI programs and translate them to the closest MT-32 preset. Useful for GM files (with the Alternate channel mapping); leave off for MT-32 music.")]
+        /// <summary>Translate General MIDI program numbers to the closest LA presets (for playing GM files).</summary>
+        [Tooltip("Treat program changes as General MIDI programs and translate them to the closest preset. Useful for GM files (with the Alternate channel mapping); leave off for MT-32 music.")]
         public bool translateGmPrograms;
 
         /// <summary>Ignore GM/GS/XG reset and universal master volume SysEx, as the original MT-32 does.</summary>

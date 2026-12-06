@@ -9,8 +9,8 @@ using UnityEngine;
 namespace StefanWebb.Sound.Editor
 {
     /// <summary>
-    /// Window/Sonority/MT-32 Timbre Editor: edit LA timbres parameter by parameter, audition them on
-    /// a running MT-32 synthesizer (uploaded to a part's timbre temp area, as games do), and collect
+    /// Window/Sonority/LA Timbre Editor: edit LA timbres parameter by parameter, audition them on
+    /// a running LA-like synthesizer (uploaded to a part's timbre temp area, as games do), and collect
     /// timbre memory, patch and display messages into a setup .syx file.
     /// </summary>
     public sealed class LATimbreEditorWindow : EditorWindow
@@ -38,13 +38,13 @@ namespace StefanWebb.Sound.Editor
         private string[] _pcmNames;
 
         /// <summary>Opens the window.</summary>
-        [MenuItem("Window/Sonority/MT-32 Timbre Editor")]
+        [MenuItem("Window/Sonority/LA Timbre Editor")]
         public static void Open() => Open(null);
 
         /// <summary>Opens the window targeting an asset.</summary>
         public static void Open(LASynthesizerAsset asset)
         {
-            var w = GetWindow<LATimbreEditorWindow>("MT-32 Timbres");
+            var w = GetWindow<LATimbreEditorWindow>("LA Timbres");
             if (asset != null) w.target = asset;
             w.minSize = new Vector2(420, 480);
             w.Show();
@@ -253,8 +253,8 @@ namespace StefanWebb.Sound.Editor
                     {
                         var all = new List<byte[]>(_setup);
                         if (!string.IsNullOrEmpty(setupMessage)) all.Add(LASysEx.DisplayMessage(setupMessage, dev));
-                        var asset = LASyxFiles.SaveToProject(all, "Save MT-32 setup", "LA Custom Timbres");
-                        if (asset != null && target != null && EditorUtility.DisplayDialog("MT-32 setup saved",
+                        var asset = LASyxFiles.SaveToProject(all, "Save LA setup", "LA Custom Timbres");
+                        if (asset != null && target != null && EditorUtility.DisplayDialog("LA setup saved",
                                 $"Add {asset.name} to {target.name}'s Startup SysEx?", "Add", "No"))
                         {
                             Undo.RecordObject(target, "Add Startup SysEx");

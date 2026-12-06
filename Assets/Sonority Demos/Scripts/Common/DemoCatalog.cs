@@ -51,7 +51,7 @@ namespace Sonority.Demos
                 Scene = "MIDI Jukebox",
                 Title = "MIDI Jukebox",
                 Tagline = "Original songs composed in code, hot-swappable synthesizers, 16-channel mixer",
-                Description = "Songs written with MidiBuilder play through any synth: SoundFont, DX7 FM, MT-32 LA, OPL2/OPL3, chip PSG or sine. Switch live, mute and solo channels, change tempo and key, and watch the piano roll.",
+                Description = "Songs written with MidiBuilder play through any synth: SoundFont, DX7 FM, LA-like, OPL2/OPL3, chip PSG or sine. Switch live, mute and solo channels, change tempo and key, and watch the piano roll.",
                 Tags = new[] { "MidiPlayer", "MidiBuilder", "Synth swap", "Mixer", "Piano roll" },
             },
             new DemoInfo
@@ -59,8 +59,8 @@ namespace Sonority.Demos
                 Scene = "Synth Playground",
                 Title = "Synth Playground",
                 Tagline = "Play every synthesizer from your keyboard and look inside",
-                Description = "A playable keyboard for each engine: browse DX7 patches with algorithm diagrams and envelopes, drive the MT-32 LCD like a 1990 adventure game, flip the OPL between AdLib and SB16, watch chip macros.",
-                Tags = new[] { "DX7", "MT-32", "OPL", "Chip", "Scope" },
+                Description = "A playable keyboard for each engine: browse DX7 patches with algorithm diagrams and envelopes, drive the LA-like synth's LCD like a 1990 adventure game, flip the OPL between AdLib and SB16, watch chip macros.",
+                Tags = new[] { "DX7", "LA-like", "OPL", "Chip", "Scope" },
             },
             new DemoInfo
             {
@@ -76,8 +76,8 @@ namespace Sonority.Demos
                 Scene = "Harbour Town",
                 Title = "Harbour Town",
                 Tagline = "Seamless interactive MIDI transitions in the style of iMUSE",
-                Description = "Walk between locations in a harbour town. Each move queues a musical transition at the next decision point, a character arms a hook, and the MT-32 LCD shows where you are.",
-                Tags = new[] { "Interactive MIDI", "Cues", "Hooks", "MT-32" },
+                Description = "Walk between locations in a harbour town. Each move queues a musical transition at the next decision point, a character arms a hook, and the LA-like synth's LCD shows where you are.",
+                Tags = new[] { "Interactive MIDI", "Cues", "Hooks", "LA-like" },
                 LockedNote = "Arrives with the adaptive-music update",
             },
             new DemoInfo

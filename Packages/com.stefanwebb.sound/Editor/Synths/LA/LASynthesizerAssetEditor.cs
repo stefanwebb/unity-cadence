@@ -191,7 +191,7 @@ namespace StefanWebb.Sound.Editor
                     if (GUILayout.Button("Copy Hex")) EditorGUIUtility.systemCopyBuffer = SysEx.ToHex(msg);
                     if (GUILayout.Button("Save .syx…"))
                     {
-                        var a = LASyxFiles.SaveToProject(new[] { msg }, "Save MT-32 display message", "LA Message");
+                        var a = LASyxFiles.SaveToProject(new[] { msg }, "Save LA display message", "LA Message");
                         if (a != null && _addToStartup) AddStartup(a);
                     }
                 }
@@ -208,7 +208,7 @@ namespace StefanWebb.Sound.Editor
                 {
                     var s = LASyxFiles.GetOrCreateInstance(Asset, out _);
                     var dump = LASysEx.CreateDump(s.Memory, _dumpContent, (byte)Asset.deviceId);
-                    var a = LASyxFiles.SaveToProject(dump, "Export MT-32 setup dump", "LA Setup");
+                    var a = LASyxFiles.SaveToProject(dump, "Export LA setup dump", "LA Setup");
                     if (a != null && _addToStartup && !Asset.startupSysEx.Contains(a)) AddStartup(a);
                 }
             }

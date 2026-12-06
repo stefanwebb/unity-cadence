@@ -29,7 +29,7 @@ namespace StefanWebb.Sound.Synths.LA
     }
 
     /// <summary>
-    /// Builds Roland MT-32 SysEx messages: DT1 data sets for every area of the address map, RQ1
+    /// Builds MT-32-format (Roland model 0x16) SysEx messages: DT1 data sets for every area of the address map, RQ1
     /// requests, LCD display messages and complete setup dumps (.syx files).
     /// </summary>
     public static class LASysEx
