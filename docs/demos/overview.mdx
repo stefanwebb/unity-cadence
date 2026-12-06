@@ -1,50 +1,189 @@
 ---
 title: "Demo scenes"
 sidebarTitle: "Overview"
-description: "Explore Sonority through playable demo scenes: sound effects, a MIDI jukebox, a synth playground and adaptive music."
+description: "Eight playable Unity scenes that show off every part of Sonority: sound effects, the event bus, a MIDI jukebox, a synth playground and three adaptive-music demos."
 icon: "play"
 ---
 
-The fastest way to understand Sonority is to hear it. The repository includes demo scenes in `Assets/Sonority Demos` that show each system working in a small, playable setting, with everything wired up in the Inspector so you can take it apart.
+Reading about game audio only gets you so far. The Sonority repository includes **eight playable scenes** that show every system working in a small game. You can walk an arena full of sound, play a DX7 from your computer keyboard, and hear the music follow you around a harbour town. Every scene explains itself on screen and shows you what the engine is doing while it plays.
+
+<Frame caption="The Sonority Demo Hub. An original ambient loop, Nebula Drift, plays behind a 3D ring that reacts to its spectrum. Click a card to open a demo.">
+  <img src="/images/demos/sonority-demo-hub.jpg" alt="The Sonority Demo Hub: a title, seven demo cards and a ring of spectrum bars on a neon grid" />
+</Frame>
 
 <Info>
-  The demos live in the Unity project that hosts the package, **not** inside the package itself, so they aren't imported when you install Sonority from git. Clone the repository and open it in Unity 6 to run them. Demos may use URP, the Input System, uGUI and TextMesh Pro; the package itself depends on none of these.
+  The demos live in the Unity project that hosts the package, in `Assets/Sonority Demos`. They are **not** part of `com.stefanwebb.sound`, so installing Sonority from git doesn't import them. Clone the repository to run them. The demos use URP, the Input System, UI Toolkit and [Zero-Alloc Events](https://github.com/stefanwebb/unity-events). The package itself depends on none of these.
 </Info>
 
 ## The scenes
 
 <Columns cols={2}>
-  <Card title="Sound effects" icon="volume-2" href="/demos/sound-effects">
-    Walk around a small level: pooled sound events, footsteps by surface, ambient zones, occlusion behind walls, and buses ducking under dialogue.
+  <Card title="Sound Effects Playground" img="/images/demos/sound-effects-playground.jpg" href="/demos/sound-effects">
+    Walk an arena full of sound: random containers, instance limits, cooldowns, voice stealing, doppler drones, occlusion, ambient zones, footsteps, ducking and a live sfxr generator.
   </Card>
-  <Card title="MIDI jukebox" icon="disc-3" href="/demos/midi-jukebox">
-    Play songs and hot-swap the synthesizer: hear the same notes as a SoundFont, a DX7, an MT-32, an AdLib and a chip.
+  <Card title="Event Bus Integration" img="/images/demos/event-bus-integration.jpg" href="/demos/event-bus">
+    An auto-playing mini game raises Zero-Alloc Events. Three ways to bind sounds to events, plus MIDI beats and markers that drive the gameplay.
   </Card>
-  <Card title="Synth playground" icon="keyboard-music" href="/demos/synth-playground">
-    Play every synth from your keyboard and tweak its parameters live.
+  <Card title="MIDI Jukebox" img="/images/demos/midi-jukebox.jpg" href="/demos/midi-jukebox">
+    Original songs composed in C# play on any of seven synths. Switch synths while a song plays, mute and solo channels, change the tempo and key, and watch the piano roll.
   </Card>
-  <Card title="Adaptive music" icon="git-branch" href="/demos/adaptive-music">
-    The score reacts to a tiny game world: transitions, layers and stingers driven by game state.
+  <Card title="Synth Playground" img="/images/demos/synth-playground.jpg" href="/demos/synth-playground">
+    Play every engine from your keyboard and look inside: DX7 algorithms, the MT-32 LCD, OPL operators, chip macros and the SoundFont drum map.
+  </Card>
+  <Card title="Adaptive Overworld" img="/images/demos/adaptive-overworld.jpg" href="/demos/adaptive-overworld">
+    Layered MIDI in the style of a 64-bit era adventure. Running brings in percussion, enemies bring danger layers, battles start with a stinger, and night adds a choir.
+  </Card>
+  <Card title="Harbour Town" img="/images/demos/harbour-town.jpg" href="/demos/harbour-town">
+    Interactive MIDI in the style of iMUSE. Walk between four locations and the music waits for a decision point, then plays a composed bridge into the next piece.
+  </Card>
+  <Card title="Stems & Stingers" img="/images/demos/stem-music.jpg" href="/demos/stems-and-stingers">
+    Recorded AudioClip stems: mix layers with states, switch segments on the DSP clock and fire quantized stingers on a live timeline.
+  </Card>
+  <Card title="The three music demos" icon="git-branch" href="/demos/adaptive-music">
+    How the Overworld, Harbour Town and Stems scenes compare, which system each one uses and what they share.
   </Card>
 </Columns>
 
-## Running the demos
+## Getting started
 
 <Steps>
-  <Step title="Clone the repository">
+  <Step title="Clone the repository" icon="git-branch">
     ```bash
     git clone https://github.com/stefanwebb/sound-subsystem.git
     ```
   </Step>
-  <Step title="Open it in Unity 6">
-    Add the cloned folder in Unity Hub and open it with Unity 6000.0 or later. The first import takes a few minutes.
+  <Step title="Open it in Unity 6" icon="box">
+    In Unity Hub, choose **Add > Add project from disk**, pick the cloned folder and open it with **Unity 6000.6** or later. The project was last saved with 6000.6.8f1. The first import takes a few minutes, because Unity has to import the synth banks, songs and generated audio.
   </Step>
-  <Step title="Open a scene">
-    In the Project window, open `Assets/Sonority Demos` and double-click a scene, then press **Play**.
+  <Step title="Open the hub" icon="layout-grid">
+    In the Project window, open `Assets/Sonority Demos/Scenes/Sonority Demo Hub.unity` and press **Play**.
   </Step>
-  <Step title="Watch what's happening">
-    Open **Window > Sonority** for the voice monitor while the demo runs, and the Event Bus Debugger (**Window > Analysis > Event Bus Debugger**) to see sound requests and music notifications flowing.
+  <Step title="Pick a demo" icon="mouse-pointer-click">
+    Click a card. Each scene has a header with a back button, side panels with live readouts, and a footer that lists its keys. Press <kbd>Esc</kbd> to return to the hub at any time.
   </Step>
 </Steps>
 
-{/* TODO(phase2) */}
+<Tip>
+  You can also open any scene in `Assets/Sonority Demos/Scenes` and press Play directly. The scene's `DemoShell` creates a configured Sound Manager, the buses and an EventSystem if none exist, so every scene runs on its own.
+</Tip>
+
+### Scene files
+
+All eight scenes are in `Assets/Sonority Demos/Scenes`. They're added to **Build Settings** in this order, with the hub first:
+
+| # | Scene file | Demo |
+| --- | --- | --- |
+| 0 | `Sonority Demo Hub.unity` | The hub (this page) |
+| 1 | `Sound Effects Playground.unity` | [Sound Effects Playground](/demos/sound-effects) |
+| 2 | `Event Bus Integration.unity` | [Event Bus Integration](/demos/event-bus) |
+| 3 | `MIDI Jukebox.unity` | [MIDI Jukebox](/demos/midi-jukebox) |
+| 4 | `Synth Playground.unity` | [Synth Playground](/demos/synth-playground) |
+| 5 | `Adaptive Overworld.unity` | [Adaptive Overworld](/demos/adaptive-overworld) |
+| 6 | `Harbour Town.unity` | [Harbour Town](/demos/harbour-town) |
+| 7 | `Stem Music.unity` | [Stems & Stingers](/demos/stems-and-stingers) |
+
+## The hub
+
+The hub is the title screen. **Nebula Drift**, an eight-bar ambient loop written in code with `MidiBuilder`, plays through a `MidiPlayer`. A ring of bars around the floor follows its spectrum.
+
+The footer shows the song and bar position. Use the **Play it on** buttons to change the synthesizer while the song plays. **SoundFont**, **DX7**, **OPL3**, **Chip** and **MT-32** each play the same notes, and the song keeps its place. The hub does this with one property assignment:
+
+```csharp HubController.cs
+private void SetSynth(DemoSynth synth)
+{
+    if (music == null || synth == null) return;
+    music.Synthesizer = synth.gmAsset;
+    RefreshSynthButtons();
+    shell.Toast("Same notes, new synth: " + synth.label, synth.accent);
+}
+```
+
+Press <kbd>M</kbd> in the hub to mute the Music bus.
+
+## Controls in every scene
+
+| Input | Action |
+| --- | --- |
+| <kbd>Esc</kbd> | Back to the hub |
+| <kbd>Tab</kbd> | Hide or show the side panels, so you can see the 3D view |
+| Mouse | Every button and slider in the panels. In the SFX playground you can also click 3D props |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / arrow keys | Move, in the scenes with a player character |
+| <kbd>Shift</kbd> | Run |
+| <kbd>Space</kbd> | Jump |
+
+Each scene's footer lists its own keys, and so does each demo page in these docs. The header shows a **Voices** chip with the number of pooled voices in use, for example `Voices 12 / 32`.
+
+## Before you press Play
+
+<CardGroup cols={3}>
+  <Card title="Turn the sound on" icon="volume-2">
+    Check that Unity's **Mute Audio** toggle in the Game view is off and your system volume is up.
+  </Card>
+  <Card title="Use headphones" icon="headphones">
+    The 3D demos use panning, doppler, distance falloff and occlusion filtering. They're much easier to hear on headphones.
+  </Card>
+  <Card title="Desktop only" icon="monitor">
+    Run the demos in the Editor or in a desktop build. WebGL isn't supported, because Unity's web player has no `OnAudioFilterRead`, which the synthesizers render through.
+  </Card>
+</CardGroup>
+
+## Watch the engine work
+
+The scenes show their own live readouts, but Sonority's Editor tools work in them too. Leave these open while a demo plays:
+
+- **Window > Sonority > Voice Monitor** lists every active voice with its sound event, bus, priority and position. See [Voice monitor](/sound-effects/voice-monitor).
+- **Window > Sonority > Music Debugger** works with the three music demos. Pick a player to see its cue or state, the pending transition, the bar and beat, layer volumes, parameters and hooks, and change them yourself.
+- **Window > Analysis > Event Bus Debugger** shows every event type, its subscribers and how often it was raised. Try it in the [Event Bus Integration](/demos/event-bus) and [Adaptive Overworld](/demos/adaptive-overworld) scenes.
+
+## How the scenes are made
+
+The scenes are **generated from code**, so don't edit them by hand. Change the builder scripts and regenerate the scenes instead:
+
+<Steps>
+  <Step title="Rebuild from the menu">
+    Choose **Tools > Sonority > Rebuild Demo Scenes**. The builder creates the shared assets, builds each scene from code, saves it to `Assets/Sonority Demos/Scenes`, adds the scenes to Build Settings with the hub first, and opens the hub.
+  </Step>
+  <Step title="Or rebuild in batch mode">
+    ```bash
+    Unity -batchmode -projectPath . -executeMethod Sonority.Demos.Editor.DemoSceneBuilder.BuildAllBatch
+    ```
+    The batch entry point exits with code `1` if anything fails.
+  </Step>
+</Steps>
+
+The builder writes the shared assets to `Assets/Sonority Demos/Generated`:
+
+- The bus hierarchy. **Master** is the parent of **Music**, **SFX**, **UI**, **Ambience** and **Voice**. Voice ducks Music by 15 dB and Ambience by 8 dB.
+- The Sound Manager prefab.
+- sfxr clips and procedurally synthesized ambience WAVs.
+- Every `SoundEvent`, synth asset and song used by the scenes.
+- Materials, the post-processing profile and the UI panel settings.
+
+The music assets in `Assets/Sonority Demos/Music` are the exception. The compositions, state profiles, stems, stingers and prefabs were authored once and are used as they are.
+
+```text
+Assets/Sonority Demos/
+├── Scenes/          the eight generated scenes
+├── Editor/          DemoSceneBuilder and one DemoScene*.cs builder per scene
+├── Scripts/         runtime MonoBehaviours: one controller per scene, shared UI and visuals
+├── Generated/       buses, sound events, sfxr clips, synths, songs (rebuilt by the menu item)
+├── Music/           adaptive-music compositions, state profiles, stems and stingers
+├── UI/              SonorityDemo.uss
+└── Tests/           DemoSmokeTests.cs
+```
+
+Most of the logic lives in one controller per scene under `Scripts/`. The UI is built with UI Toolkit in code. The custom visuals, such as the scope, spectrum, piano roll, LCD, algorithm diagram and timelines, are `VisualElement`s that draw batched meshes. Each demo page has a **How it's built** section that walks through its controller.
+
+### Smoke tests
+
+`Tests/DemoSmokeTests.cs` is a play-mode test. It loads every scene, drives it through a short auto-pilot, fails on any logged error and saves screenshots to `Logs/DemoScreenshots/`. The screenshots in these docs come from that test.
+
+```bash
+Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter Sonority.Demos.Tests
+```
+
+Leave out `-nographics` if you want the screenshots.
+
+<Note>
+  All music, patches and samples in the demos are original. No factory ROMs, commercial samples or existing game music are included.
+</Note>

@@ -223,6 +223,7 @@
             "pages": [
               "demos/overview",
               "demos/sound-effects",
+              "demos/event-bus",
               "demos/midi-jukebox",
               "demos/synth-playground",
               "demos/adaptive-music"
