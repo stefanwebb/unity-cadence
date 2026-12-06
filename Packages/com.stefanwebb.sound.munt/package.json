@@ -1,0 +1,22 @@
+{
+  "name": "com.stefanwebb.sound.munt",
+  "version": "0.1.0",
+  "displayName": "Sonority MT-32 (Munt) Add-on",
+  "description": "Optional add-on for the Sonority Sound System: plays MIDI through Munt's libmt32emu, the ROM-based, hardware-accurate MT-32 / CM-32L emulator. The wrapper is MIT-licensed; libmt32emu (LGPL-2.1-or-later) is not included and is built locally with the provided script. MT-32 ROM images are not included: supply dumps from hardware you own. Desktop only (Windows, macOS, Linux).",
+  "unity": "6000.0",
+  "license": "MIT",
+  "author": {
+    "name": "Stefan Webb"
+  },
+  "keywords": [
+    "audio",
+    "midi",
+    "synthesizer",
+    "mt-32",
+    "munt",
+    "emulation"
+  ],
+  "dependencies": {
+    "com.stefanwebb.sound": "0.1.0"
+  }
+}

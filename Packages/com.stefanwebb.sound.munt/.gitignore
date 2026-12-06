@@ -1,0 +1,23 @@
+# Native builds of libmt32emu (LGPL) are produced locally by Native~/build-libmt32emu.* and are never committed.
+Plugins/**/*.dylib
+Plugins/**/*.dylib.meta
+Plugins/**/*.bundle
+Plugins/**/*.bundle.meta
+Plugins/**/*.so
+Plugins/**/*.so.meta
+Plugins/**/*.so.*
+Plugins/**/*.dll
+Plugins/**/*.dll.meta
+
+# Temporary Munt checkout and CMake output.
+Native~/build/
+
+# MT-32 / CM-32L ROM dumps are Roland's copyrighted data: never commit them.
+*.ROM
+*.rom
+*.ROM.meta
+*.rom.meta
+**/[Rr]oms/**/*.bin
+**/[Rr]oms/**/*.bin.meta
+**/[Rr]oms/**/*.BIN
+**/[Rr]oms/**/*.BIN.meta
