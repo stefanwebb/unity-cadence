@@ -28,7 +28,7 @@ using StefanWebb.Sound.Editor;
     | **Synthesizers > SoundFont Sampler** | A `SoundFontSynthesizerAsset` (empty bank = the procedural GM bank). | `[CreateAssetMenu]` |
     | **Synthesizers > Wave Soundbank (AudioClips)** | A `WaveSoundBankAsset`. | `[CreateAssetMenu]` |
     | **Synthesizers > DX7 FM** | A `DX7SynthesizerAsset` (built-in banks). | `[CreateAssetMenu]` |
-    | **Synthesizers > MT-32 LA** | An `MT32SynthesizerAsset`. | `[CreateAssetMenu]` |
+    | **Synthesizers > LA-like** | An `LASynthesizerAsset`. | `[CreateAssetMenu]` |
     | **Synthesizers > Chiptune PSG** | A `ChipSynthesizerAsset` with the built-in instrument set. | `[CreateAssetMenu]` |
     | **Synthesizers > Sine (Test)** | A `SineSynthesizerAsset`. | `[CreateAssetMenu]` |
     | **Synthesizers > OPL FM (AdLib)** | An `OPLSynthesizerAsset`. | `[CreateAssetMenu]` |
@@ -50,7 +50,7 @@ using StefanWebb.Sound.Editor;
     | **Sound Event Trigger** | `SoundEventTrigger` (event bus installed) |
     | **MIDI Player** | `MidiPlayer` |
     | **Synthesizer Source** | `SynthesizerSource` |
-    | **MT-32 Display Readout** | `MT32DisplayReadout` |
+    | **LA Display Readout** | `LADisplayReadout` |
     | **Music > Music Director** | `MusicDirector` |
     | **Music > Interactive Music Player** | `InteractiveMusicPlayer` (adds a `MidiPlayer`) |
     | **Music > Layered Music Player** | `LayeredMusicPlayer` (adds a `MidiPlayer`) |
@@ -67,7 +67,7 @@ using StefanWebb.Sound.Editor;
     | **SFX Generator** | [`SfxGeneratorWindow`](#sfx-generator) |
     | **Voice Monitor** | [`VoiceMonitorWindow`](#voice-monitor) |
     | **DX7 Patch Editor** | [`DX7PatchEditorWindow`](#dx7-patch-editor) |
-    | **MT-32 Timbre Editor** | [`MT32TimbreEditorWindow`](#mt-32-timbre-editor) |
+    | **LA Timbre Editor** | [`LATimbreEditorWindow`](#la-timbre-editor) |
     | **Music Debugger** | [`MusicDebuggerWindow`](#music-debugger) |
   </Tab>
   <Tab title="Context menus">
@@ -292,20 +292,20 @@ public sealed class DX7PatchEditorWindow : EditorWindow
 
 Reusable helpers: `DX7Audition` (`Play(DX7Patch patch, int[] notes, int velocity, float holdSeconds, bool vintage = false, int operatorMask = 63, int modWheel = 0)`, `Stop()`, and `Render(...)` into a `float[]`) and `DX7EditorGui` (`DrawAlgorithm`, `DrawEnvelope`, `Piano`, `AlgorithmLayout` and the carrier, modulator and feedback colours).
 
-### MT-32
+### LA-like synth
 
-`MT32SynthesizerAssetEditor` (for `MT32SynthesizerAsset`) shows a retro dot-matrix LCD that mirrors the running instance's display in Play mode, the settings, the 128 preset timbres (with **Open Timbre Editor…**), the **Rhythm Key Map** (live while a synth runs, else the default kit) and **SysEx Tools**: compose a **Display message** and **Send to Running Synth** (Play mode), **Copy Hex** or **Save .syx…**; and **Export Setup Dump (.syx)…** of the running (or a temporary) instance, optionally adding saved files to the asset's **Startup SysEx**.
+`LASynthesizerAssetEditor` (for `LASynthesizerAsset`) shows a retro dot-matrix LCD that mirrors the running instance's display in Play mode, the settings, the 128 preset timbres (with **Open Timbre Editor…**), the **Rhythm Key Map** (live while a synth runs, else the default kit) and **SysEx Tools**: compose a **Display message** and **Send to Running Synth** (Play mode), **Copy Hex** or **Save .syx…**; and **Export Setup Dump (.syx)…** of the running (or a temporary) instance, optionally adding saved files to the asset's **Startup SysEx**.
 
-#### MT-32 Timbre Editor
+#### LA Timbre Editor
 
 ```csharp
-public sealed class MT32TimbreEditorWindow : EditorWindow
+public sealed class LATimbreEditorWindow : EditorWindow
 ```
 
-**Window > Sonority > MT-32 Timbre Editor.** Edit LA timbres parameter by parameter (**Partial 1–4** tabs), **Load** a preset, rhythm or memory timbre, audition on a running MT-32 synth (**Upload to Part *n*** writes the part's timbre temp area, as games do; **Play Note**), and collect timbre-memory, patch and display messages with **Add Timbre to Setup** into a setup file (**Save Setup .syx…**, **Clear**). Guide: [MT-32 guide](/synthesizers/la/guide#the-timbre-editor).
+**Window > Sonority > LA Timbre Editor.** Edit LA timbres parameter by parameter (**Partial 1–4** tabs), **Load** a preset, rhythm or memory timbre, audition on a running LA-like synth (**Upload to Part *n*** writes the part's timbre temp area, as games do; **Play Note**), and collect timbre-memory, patch and display messages with **Add Timbre to Setup** into a setup file (**Save Setup .syx…**, **Clear**). Guide: [MT-32 guide](/synthesizers/la/guide#the-timbre-editor).
 
 <ResponseField name="static Open()" type="void">Opens the window (the menu item).</ResponseField>
-<ResponseField name="static Open(MT32SynthesizerAsset asset)" type="void">Opens the window targeting an asset.</ResponseField>
+<ResponseField name="static Open(LASynthesizerAsset asset)" type="void">Opens the window targeting an asset.</ResponseField>
 
 ## Adaptive music
 

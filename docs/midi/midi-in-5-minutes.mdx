@@ -174,7 +174,7 @@ The manufacturer ID tells every other device to ignore it. `0x41` is Roland, `0x
 | GS Reset | `F0 41 10 42 12 40 00 7F 00 41 F7` |
 | Master Volume | `F0 7F 7F 04 01 <lsb> <msb> F7` |
 
-Roland's "Data Set 1" messages write bytes into a device's memory map and end with a **checksum** so the receiver can detect corruption. It is the low seven bits of `128 - (sum of address and data bytes)`. This is how late-80s games uploaded custom instruments to MT-32-class modules; [Linear Arithmetic synthesis and the MT-32](/synthesizers/la/la-synthesis) tells that story.
+Roland's "Data Set 1" messages write bytes into a device's memory map and end with a **checksum** so the receiver can detect corruption. It is the low seven bits of `128 - (sum of address and data bytes)`. This is how late-80s games uploaded custom instruments to MT-32-class modules; [Linear Arithmetic synthesis](/synthesizers/la/la-synthesis) tells that story.
 
 Sonority's core has helpers for both jobs: `SysEx.Split` cuts a `.syx` file into individual messages, and `SysEx.RolandChecksum` / `SysEx.RolandDataSet` build valid Roland messages. DX7 voice banks also travel as SysEx; see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks).
 

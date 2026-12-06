@@ -1,6 +1,6 @@
 ---
 title: "Synthesizer engines"
-description: "Reference for the synthesizer engines in StefanWebb.Sound.Synths.SoundFont, .DX7, .MT32, .OPL and .Chip."
+description: "Reference for the synthesizer engines in StefanWebb.Sound.Synths.SoundFont, .DX7, .LA, .OPL and .Chip."
 icon: "audio-waveform"
 ---
 
@@ -10,7 +10,7 @@ Each synthesizer engine lives in its own namespace in the engine-free core and i
 | --- | --- | --- |
 | [`StefanWebb.Sound.Synths.SoundFont`](#soundfont-engine) | SF2/DLS model, reader and writer, sampler, Sonority GM generator | [`SoundFontSynthesizerAsset`](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset), [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset), [`WaveSoundBankAsset`](/api-reference/unity/midi-and-synths#wavesoundbankasset) |
 | [`StefanWebb.Sound.Synths.DX7`](#dx7-engine) | FM engine, voice and bank formats, built-in banks | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) |
-| [`StefanWebb.Sound.Synths.MT32`](#mt-32-engine) | LA engine, timbres, address map, SysEx, LCD | [`MT32SynthesizerAsset`](/api-reference/unity/midi-and-synths#mt32synthesizerasset), [`MT32Display`](/api-reference/unity/midi-and-synths#mt32display) |
+| [`StefanWebb.Sound.Synths.LA`](#la-engine) | LA engine, timbres, address map, SysEx, LCD | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset), [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) |
 | [`StefanWebb.Sound.Synths.OPL`](#opl-engine) | OPL2/OPL3-style FM engine, register-level chip, SBI/IBK/OP2/WOPL banks | `OPLSynthesizerAsset`, `OPLBankAsset` |
 | [`StefanWebb.Sound.Synths.Chip`](#chiptune-engine) | PSG engine, instruments, macros, drum kits | `ChipSynthesizerAsset` |
 
@@ -329,51 +329,51 @@ The `Queue…` methods return false if the lock-free command queue is full.
 | `DX7LfoWave` | `Triangle`, `SawDown`, `SawUp`, `Square`, `Sine`, `SampleAndHold`. |
 | `DX7ControllerAssign` | Flags: `None`, `Pitch` 1, `Amplitude` 2, `EgBias` 4. |
 
-## MT-32 engine
+## LA engine
 
 ```csharp
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 ```
 
-An MT-32-style Linear Arithmetic engine: 8 melodic parts plus a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures, a 32-partial limit with partial reserve, the MT-32 SysEx address map, four reverb modes and a 20-character LCD. All sounds (128 presets, rhythm timbres and the PCM bank) are original designs; no ROM data. Guides: [LA synthesis](/synthesizers/la/la-synthesis), [MT-32 guide](/synthesizers/la/guide), [SysEx and the display](/synthesizers/la/sysex-and-display), [Address map](/synthesizers/la/address-map).
+The LA-like synthesizer: an original Linear Arithmetic engine, MT-32-compatible at the MIDI and SysEx level but not sound-accurate. 8 melodic parts plus a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures, a 32-partial limit with partial reserve, the MT-32 SysEx address map, four reverb modes and a 20-character LCD. All sounds (128 presets, rhythm timbres and the PCM bank) are original designs; no ROM data. Guides: [LA synthesis](/synthesizers/la/la-synthesis), [MT-32 guide](/synthesizers/la/guide), [SysEx and the display](/synthesizers/la/sysex-and-display), [Address map](/synthesizers/la/address-map).
 
 | Type | Kind | Summary |
 | --- | --- | --- |
-| [`MT32Synthesizer`](#mt32synthesizer) | sealed class | The synth, its SysEx queue, LCD and part state. |
-| [`MT32Timbre`](#mt32timbre-and-mt32partialparams) · `MT32PartialParams` | sealed classes | Timbres (246 bytes) and partials (58 bytes) with fluent setters. |
-| [`MT32Structure`](#mt32structure) · `MT32PairMix` | static class · enum | The 13 partial-pair structures. |
-| [`MT32SysEx`](#mt32sysex) | static class | DT1/RQ1 builders, display messages, setup dumps. |
-| [`MT32Memory`](#mt32memory) · [`MT32Address`](#mt32address) | sealed class · static class | Raw parameter memory and the address map. |
-| [`MT32Lcd`](#mt32lcd) · `MT32LcdMode` | sealed class · enum | The LCD model. |
-| [Data and presets](#mt-32-data-and-presets) | | `MT32Patch`, `MT32RhythmKey`, `MT32Presets`, `MT32RhythmBank`, `MT32PcmBank`, `MT32PcmSample`, `MT32Pcm`, `MT32Reverb`. |
-| [Offsets, metadata and enums](#mt-32-offsets-metadata-and-enums) | | `MT32PartialOffset`, `MT32PatchOffset`, `MT32SystemOffset`, `MT32TimbreOffset`, `MT32KeyFollow`, `MT32Parameters`, `MT32ParameterInfo`, `MT32Area`, `MT32TimbreGroup`, `MT32ChannelMapping`, `MT32ReverbMode`, `MT32DumpContent`, `MT32SysExReplyHandler`. |
+| [`LASynthesizer`](#lasynthesizer) | sealed class | The synth, its SysEx queue, LCD and part state. |
+| [`LATimbre`](#latimbre-and-lapartialparams) · `LAPartialParams` | sealed classes | Timbres (246 bytes) and partials (58 bytes) with fluent setters. |
+| [`LAStructure`](#lastructure) · `LAPairMix` | static class · enum | The 13 partial-pair structures. |
+| [`LASysEx`](#lasysex) | static class | DT1/RQ1 builders, display messages, setup dumps. |
+| [`LAMemory`](#lamemory) · [`LAAddress`](#laaddress) | sealed class · static class | Raw parameter memory and the address map. |
+| [`LALcd`](#lalcd) · `LALcdMode` | sealed class · enum | The LCD model. |
+| [Data and presets](#la-data-and-presets) | | `LAPatch`, `LARhythmKey`, `LAPresets`, `LARhythmBank`, `LAPcmBank`, `LAPcmSample`, `LAPcm`, `LAReverb`. |
+| [Offsets, metadata and enums](#la-offsets-metadata-and-enums) | | `LAPartialOffset`, `LAPatchOffset`, `LASystemOffset`, `LATimbreOffset`, `LAKeyFollow`, `LAParameters`, `LAParameterInfo`, `LAArea`, `LATimbreGroup`, `LAChannelMapping`, `LAReverbMode`, `LADumpContent`, `LASysExReplyHandler`. |
 
-### MT32Synthesizer
+### LASynthesizer
 
 ```csharp
-public sealed class MT32Synthesizer : SynthesizerBase, ISynthesizer
+public sealed class LASynthesizer : SynthesizerBase, ISynthesizer
 ```
 
 Threading follows `ISynthesizer`: MIDI, SysEx and `Render` on one thread. From other threads use `EnqueueSysEx`/`EnqueueMidi`, and read `DisplayText`, `DisplayChangeCount`, `GetPartActivity` and `TryDequeueReply`. Call `WarmUp()` during loading so `Initialize` never generates the PCM bank on the audio thread.
 
 ```csharp
-MT32Synthesizer.WarmUp();                                         // ~0.1-0.3 s the first time
-var mt32 = new MT32Synthesizer { ChannelMapping = MT32ChannelMapping.Alternate, TranslateGmPrograms = true };
-mt32.Initialize(48000);
-mt32.EnqueueSysEx(MT32SysEx.DisplayMessage("Insert disk 2"));
-mt32.EnqueueSysEx(MT32SysEx.Reverb(MT32ReverbMode.Hall, 6, 4));
+LASynthesizer.WarmUp();                                         // ~0.1-0.3 s the first time
+var la = new LASynthesizer { ChannelMapping = LAChannelMapping.Alternate, TranslateGmPrograms = true };
+la.Initialize(48000);
+la.EnqueueSysEx(LASysEx.DisplayMessage("Insert disk 2"));
+la.EnqueueSysEx(LASysEx.Reverb(LAReverbMode.Hall, 6, 4));
 ```
 
 | Member | Description |
 | --- | --- |
 | `const int PartCount` (9) · `RhythmPart` (8) · `HardwarePartialLimit` (32) · `UnlimitedPartialCount` (256) | Constants. |
 | `static void WarmUp()` | Generates the shared PCM bank, presets and rhythm timbres now. Thread-safe. |
-| `string Name` | `"MT-32 LA"`. |
+| `string Name` | `"LA-like"`. |
 | `int ActiveVoiceCount` · `ActivePartialCount` · `ActiveNoteCount` · `GetPartPartialCount(int part)` | Partials and notes sounding. |
 | `int DroppedNoteCount` · `SysExCount` · `ChecksumErrorCount` | Counters since the last reset. |
 | `bool PartialLimitEnabled` · `int PartialLimit` | Enforce the 32-partial limit with reserve and stealing (default true); false lifts it to 256. |
-| `MT32ChannelMapping ChannelMapping` | `Standard` (parts on channels 2–9) or `Alternate` (1–8); rhythm on 10. Writes the system area; re-applied on reset. |
-| `bool TranslateGmPrograms` | Program changes are GM program numbers, translated with `MT32Presets.GmToMT32` (for GM files; combine with `Alternate`). Default false: program *n* selects patch *n*. |
+| `LAChannelMapping ChannelMapping` | `Standard` (parts on channels 2–9) or `Alternate` (1–8); rhythm on 10. Writes the system area; re-applied on reset. |
+| `bool TranslateGmPrograms` | Program changes are GM program numbers, translated with `LAPresets.GmToLA` (for GM files; combine with `Alternate`). Default false: program *n* selects patch *n*. |
 | `bool GmPanDirection` | CC 10 uses the GM direction (0 = left); default maps CC 10 straight onto the MT-32 panpot (0 = right). |
 | `bool IgnoreUniversalSysEx` | Default true: GM/GS/XG resets and universal master volume are ignored, as on the original (see [`HandleUniversalSysEx`](/api-reference/core/synthesis#optional-overrides)). |
 | `byte DeviceId` (0x10) · `bool AcceptAnyDeviceId` | SysEx addressing. |
@@ -381,41 +381,41 @@ mt32.EnqueueSysEx(MT32SysEx.Reverb(MT32ReverbMode.Hall, 6, 4));
 | `string PowerUpMessage` | Shown after a reset (max 20 characters). |
 | `DefaultReverbMode` (`Room`) · `DefaultReverbTime` (5) · `DefaultReverbLevel` (3) · `DefaultMasterLevel` (100) | Applied at reset. |
 | `ReverbMode` · `ReverbTime` · `ReverbLevel` · `MasterLevel` | Current system-area values. |
-| `MT32Memory Memory` · `MT32Lcd Lcd` | Raw memory (audio-thread owned) and the LCD (thread-safe readers). |
+| `LAMemory Memory` · `LALcd Lcd` | Raw memory (audio-thread owned) and the LCD (thread-safe readers). |
 | `string DisplayText` · `int DisplayChangeCount` | The 20-character LCD text and a change counter. <Badge color="gray">Any thread</Badge> |
 | `float GetPartActivity(int part)` | 0–1 per zero-based part (8 = rhythm): 1 while the part holds a note (key down or sustain pedal), then fading over ~150 ms after release, like the unit's indicators. <Badge color="gray">Any thread</Badge> |
 | `int GetPartChannel(int part)` · `int GetPartProgram(int part)` · `string GetPartTimbreName(int part)` | Part state. |
 | `void EnqueueSysEx(byte[] message)` · `void EnqueueMidi(MidiMessage message)` | Queue for the next render. <Badge color="gray">Any thread</Badge> |
-| `bool TryDequeueReply(out byte[] message)` · `MT32SysExReplyHandler ReplyHandler` | RQ1 replies (64-message queue; single reader) or a callback on the audio thread. |
+| `bool TryDequeueReply(out byte[] message)` · `LASysExReplyHandler ReplyHandler` | RQ1 replies (64-message queue; single reader) or a callback on the audio thread. |
 | `int ReadMemory(int address, Span<byte> dest)` · `void WriteMemory(int address, ReadOnlySpan<byte> data)` | Memory at a packed address; writes behave like DT1 messages. Audio thread (or before rendering). |
-| `void ShowMessage(string text)` | LCD message. Audio thread; from elsewhere enqueue `MT32SysEx.DisplayMessage`. |
+| `void ShowMessage(string text)` | LCD message. Audio thread; from elsewhere enqueue `LASysEx.DisplayMessage`. |
 
 <Note>
-  The LCD isn't published on the event bus. Poll `DisplayChangeCount`/`DisplayText`, or in Unity use [`MT32Display`](/api-reference/unity/midi-and-synths#mt32display) or the [`MT32DisplayReadout`](/api-reference/unity/midi-and-synths#mt32displayreadout) component.
+  The LCD isn't published on the event bus. Poll `DisplayChangeCount`/`DisplayText`, or in Unity use [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) or the [`LADisplayReadout`](/api-reference/unity/midi-and-synths#ladisplayreadout) component.
 </Note>
 
-### MT32Timbre and MT32PartialParams
+### LATimbre and LAPartialParams
 
-`public sealed class MT32Timbre`: a name, two pair structures, a partial mute mask, an envelope mode and four partials, convertible to and from the 246-byte MT-32 layout (`Size` = 246, `NameLength` = 10).
+`public sealed class LATimbre`: a name, two pair structures, a partial mute mask, an envelope mode and four partials, convertible to and from the 246-byte MT-32 layout (`Size` = 246, `NameLength` = 10).
 
 | Member | Description |
 | --- | --- |
-| `Name` · `Structure12` · `Structure34` (0–12, see `MT32Structure`) · `PartialMask` (bit *n* = partial *n*+1 sounds) · `NoSustain` | Common parameters. |
-| `MT32PartialParams[] Partials` · `this[int]` · `PartialCount` | The four partials. |
+| `Name` · `Structure12` · `Structure34` (0–12, see `LAStructure`) · `PartialMask` (bit *n* = partial *n*+1 sounds) · `NoSustain` | Common parameters. |
+| `LAPartialParams[] Partials` · `this[int]` · `PartialCount` | The four partials. |
 | `Write(Span<byte>)` · `ToBytes()` · `static FromBytes(ReadOnlySpan<byte>)` · `static ReadName(...)` · `Clone()` | Conversion. |
 
-`public sealed class MT32PartialParams` stores the 58 partial bytes (`Data`, `Size` = 58, indexer by `MT32PartialOffset`) with fluent setters taking musical values: `Square(pulseWidth, pwVelocitySens)`, `Saw()`, `Pcm(wave)`, `Pitch(semitones, fineCents, keyFollow, bender)`, `Lfo(rate, depth, modSens)`, `PitchEnv(...)`, `Filter(cutoff, resonance, keyFollow)`, `FilterBias(...)`, `FilterEnv(...)`, `Level(level, velocitySens)`, `LevelBias(...)`, `AmpEnv(...)`, plus `FromBytes` and `Clone`.
+`public sealed class LAPartialParams` stores the 58 partial bytes (`Data`, `Size` = 58, indexer by `LAPartialOffset`) with fluent setters taking musical values: `Square(pulseWidth, pwVelocitySens)`, `Saw()`, `Pcm(wave)`, `Pitch(semitones, fineCents, keyFollow, bender)`, `Lfo(rate, depth, modSens)`, `PitchEnv(...)`, `Filter(cutoff, resonance, keyFollow)`, `FilterBias(...)`, `FilterEnv(...)`, `Level(level, velocitySens)`, `LevelBias(...)`, `AmpEnv(...)`, plus `FromBytes` and `Clone`.
 
 ```csharp
-var timbre = new MT32Timbre("Glass Pad") { Structure12 = MT32Structure.PS, PartialMask = 3 };
-timbre[0].Pcm(MT32Pcm.GlassLoop).Pitch(0).Level(80);
+var timbre = new LATimbre("Glass Pad") { Structure12 = LAStructure.PS, PartialMask = 3 };
+timbre[0].Pcm(LAPcm.GlassLoop).Pitch(0).Level(80);
 timbre[1].Saw().Filter(55, 8).Lfo(30, 10).Level(70);
-byte[] upload = MT32SysEx.TimbreTemp(0, timbre);   // part 1 plays it immediately
+byte[] upload = LASysEx.TimbreTemp(0, timbre);   // part 1 plays it immediately
 ```
 
-### MT32Structure
+### LAStructure
 
-`public static class MT32Structure`: the 13 partial-pair structures (`Count` = 13). Each structure byte says whether each partial of the pair is a synth (S) or PCM (P) partial and how the pair combines (`MT32PairMix`):
+`public static class LAStructure`: the 13 partial-pair structures (`Count` = 13). Each structure byte says whether each partial of the pair is a synth (S) or PCM (P) partial and how the pair combines (`LAPairMix`):
 
 | Byte | Constant | Pair | `GetMix` |
 | --- | --- | --- | --- |
@@ -433,11 +433,11 @@ byte[] upload = MT32SysEx.TimbreTemp(0, timbre);   // part 1 plays it immediatel
 | 11 | `RingPP` | ring(PCM, PCM) only | `RingOnly` |
 | 12 | `SSStereo` | synth left, synth right (a **stereo pair**, no ring modulation) | `Stereo` |
 
-Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g. `"P + S"`). `MT32PairMix`: `Mix`, `RingWithTop` (first partial plus the ring modulation of both), `RingOnly`, `Stereo` (first partial left, second right).
+Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g. `"P + S"`). `LAPairMix`: `Mix`, `RingWithTop` (first partial plus the ring modulation of both), `RingOnly`, `Stereo` (first partial left, second right).
 
-### MT32SysEx
+### LASysEx
 
-`public static class MT32SysEx` builds Roland MT-32 messages (default device ID 0x10; `MaxDataPerMessage` = 256):
+`public static class LASysEx` builds MT-32-format (Roland model 0x16) messages (default device ID 0x10; `MaxDataPerMessage` = 256):
 
 | Member | Description |
 | --- | --- |
@@ -446,46 +446,46 @@ Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g
 | `AllParametersReset(...)` | Restores power-on state. |
 | `TimbreTemp(part, timbre)` · `TimbreMemory(slot, timbre)` · `PatchMemory(program, patch)` · `PatchTemp(part, patch)` | Timbre and patch uploads. |
 | `PartLevelPan(part, level, panpot)` · `RhythmKey(key, mapping)` · `Reverb(mode, time, level)` · `PartialReserve(reserve9)` · `MidiChannels(channels9 | mapping)` · `MasterVolume(volume)` · `MasterTune(value)` | Part, rhythm and system settings. |
-| `CreateDump(MT32Memory memory, MT32DumpContent content = Setup, ...)` · `Concat(IEnumerable<byte[]>)` | Setup dumps (DT1 messages) and the bytes of a `.syx` file. |
-| `IsValidMT32Message(ReadOnlySpan<byte>)` · `GetAddress(ReadOnlySpan<byte>)` | Validation (model 0x16, checksum) and the packed address. |
+| `CreateDump(LAMemory memory, LADumpContent content = Setup, ...)` · `Concat(IEnumerable<byte[]>)` | Setup dumps (DT1 messages) and the bytes of a `.syx` file. |
+| `IsValidLAMessage(ReadOnlySpan<byte>)` · `GetAddress(ReadOnlySpan<byte>)` | Validation (model 0x16, checksum) and the packed address. |
 
-### MT32Memory
+### LAMemory
 
-`public sealed class MT32Memory`: the parameter memory as raw bytes laid out like the unit's address map: `PatchTemp` (9 × 16), `RhythmSetup` (85 keys × 4, keys 24–108), `TimbreTemp` (8 × 246), `PatchMemory` (128 × 8), `TimbreMemory` (64 × 256-byte stride), `System` (23), `Display` (20). Static defaults: `StandardChannels`, `AlternateChannels`, `DefaultPartialReserve` (sums to 32), `DefaultPrograms`. Methods: `InitializeDefaults`, `LoadTimbreTemp(part)`, `GetTimbreSource(group, number)`, `GetRhythmTimbre`, `GetPatchTemp`, `GetTimbreTemp`, `GetPatch`, `GetMemoryTimbre`, `GetRhythmKey`, `TryLocate`, `Read`, `ReadByte`.
+`public sealed class LAMemory`: the parameter memory as raw bytes laid out like the unit's address map: `PatchTemp` (9 × 16), `RhythmSetup` (85 keys × 4, keys 24–108), `TimbreTemp` (8 × 246), `PatchMemory` (128 × 8), `TimbreMemory` (64 × 256-byte stride), `System` (23), `Display` (20). Static defaults: `StandardChannels`, `AlternateChannels`, `DefaultPartialReserve` (sums to 32), `DefaultPrograms`. Methods: `InitializeDefaults`, `LoadTimbreTemp(part)`, `GetTimbreSource(group, number)`, `GetRhythmTimbre`, `GetPatchTemp`, `GetTimbreTemp`, `GetPatch`, `GetMemoryTimbre`, `GetRhythmKey`, `TryLocate`, `Read`, `ReadByte`.
 
-### MT32Address
+### LAAddress
 
-`public static class MT32Address`: the address map, with Roland's three 7-bit address bytes packed into one integer, `(aa << 14) | (bb << 7) | cc`. Constants for every area (`PatchTemp`, `RhythmSetupTemp`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`, `Reset`) and their sizes and counts, plus `RolandId` (0x41), `ModelId` (0x16), `DefaultDeviceId` (0x10), `CommandRq1` (0x11), `CommandDt1` (0x12). Methods: `Pack`, `Unpack`, `ToHex`, `PatchTempAddress`, `RhythmKeyAddress`, `TimbreTempAddress`, `PatchMemoryAddress`, `TimbreMemoryAddress`, `SystemAddress`, `Decode(address, out index, out offset)` (returns an `MT32Area`). The full table is on [Address map](/synthesizers/la/address-map).
+`public static class LAAddress`: the address map, with Roland's three 7-bit address bytes packed into one integer, `(aa << 14) | (bb << 7) | cc`. Constants for every area (`PatchTemp`, `RhythmSetupTemp`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`, `Reset`) and their sizes and counts, plus `RolandId` (0x41), `ModelId` (0x16), `DefaultDeviceId` (0x10), `CommandRq1` (0x11), `CommandDt1` (0x12). Methods: `Pack`, `Unpack`, `ToHex`, `PatchTempAddress`, `RhythmKeyAddress`, `TimbreTempAddress`, `PatchMemoryAddress`, `TimbreMemoryAddress`, `SystemAddress`, `Decode(address, out index, out offset)` (returns an `LAArea`). The full table is on [Address map](/synthesizers/la/address-map).
 
-### MT32Lcd
+### LALcd
 
-`public sealed class MT32Lcd`: the 20-character LCD (`Width` = 20, `DefaultPowerUpMessage` = `"Sonority LA Synth"`). Written by the synth on the audio thread without allocating; `Text`, `CopyTo(Span<char>)` and `ChangeCount` are safe from any thread (a sequence lock guarantees a consistent snapshot). `PowerUpSeconds` (1.5) and `MessageTimeoutSeconds` (0 = until replaced) control timing; `Mode` is an `MT32LcdMode`: `PowerUp`, `Status`, `Message`, `Error`. `SetPowerUpMessage(string)` sets the power-up text.
+`public sealed class LALcd`: the 20-character LCD (`Width` = 20, `DefaultPowerUpMessage` = `"Sonority LA Synth"`). Written by the synth on the audio thread without allocating; `Text`, `CopyTo(Span<char>)` and `ChangeCount` are safe from any thread (a sequence lock guarantees a consistent snapshot). `PowerUpSeconds` (1.5) and `MessageTimeoutSeconds` (0 = until replaced) control timing; `Mode` is an `LALcdMode`: `PowerUp`, `Status`, `Message`, `Error`. `SetPowerUpMessage(string)` sets the power-up text.
 
-### MT-32 data and presets
-
-| Type | Summary |
-| --- | --- |
-| `MT32Patch` (struct) | What a program change selects: `TimbreGroup`, `TimbreNumber` (0–63), `KeyShift` (±24), `FineTune` (±50), `BenderRange` (0–24), `AssignMode` (0–3), `Reverb`; `Default(program)`, `Write`, `ToBytes`, `FromBytes`. |
-| `MT32RhythmKey` (struct) | A rhythm key: `Timbre` (0–63 memory, 64–127 rhythm bank), `Level` (0–100), `Pan` (0–14, 0 = right), `Reverb`. |
-| `MT32Presets` (static) | The 128 original preset timbres (group A 0–63, B 64–127): `Names`, `GmToMT32` (used by `TranslateGmPrograms`), `GetPresetBytes(index)`, `GetPreset(index)`. |
-| `MT32RhythmBank` (static) | Rhythm timbres R-1… and the default key map: `Count`, `GetName`, `GetTimbreBytes`, `GetTimbre`, `DescribeKeyTimbre`, `DefaultKey(key)`. |
-| `MT32PcmBank` · `MT32PcmSample` | The procedural PCM bank: 128 original waves at 32 kHz (`SampleRate`, `Count`, `Shared`, indexer, `TotalSamples`); each sample has `Name`, `Data`, `Looped`, `LoopStart`, `LoopEnd`, `RootNote`, `Seconds`. |
-| `MT32Pcm` (static) | Wave-number constants: `Kick1` 0 … `BottleLoop` 103, `SpecRandomFirst` 104. |
-| `MT32Reverb` | The reverb unit (`Mode`, `Time`, `Level`, `Set`, `Clear`, `Process` adds the wet signal). |
-
-### MT-32 offsets, metadata and enums
+### LA data and presets
 
 | Type | Summary |
 | --- | --- |
-| `MT32PartialOffset` · `MT32TimbreOffset` · `MT32PatchOffset` · `MT32SystemOffset` | Byte offsets within a partial (58 parameters), the timbre common block, a patch, and the system area. |
-| `MT32KeyFollow` | Pitch and filter key-follow tables; `Fixed` 3, `Half` 7, `Normal` 11. |
-| `MT32Parameters` · `MT32ParameterInfo` | Editor metadata for all 58 partial parameters (`Group`, `Name`, `Offset`, `Max`, `DisplayOffset`), key-follow names, `FormatBiasPoint`, `FormatPan`. |
-| `MT32Area` | `None`, `PatchTemp`, `RhythmSetupTemp`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`, `Reset`. |
-| `MT32TimbreGroup` | `A`, `B`, `Memory`, `Rhythm`. |
-| `MT32ChannelMapping` | `Standard`, `Alternate`. |
-| `MT32ReverbMode` | `Room`, `Hall`, `Plate`, `TapDelay`. |
-| `MT32DumpContent` | Flags: `TimbreMemory`, `PatchMemory`, `RhythmSetup`, `System`, `Parts`; `Setup` (the first four), `All`. |
-| `MT32SysExReplyHandler` | `delegate void (ReadOnlySpan<byte> message)`: receives RQ1 replies on the audio thread. |
+| `LAPatch` (struct) | What a program change selects: `TimbreGroup`, `TimbreNumber` (0–63), `KeyShift` (±24), `FineTune` (±50), `BenderRange` (0–24), `AssignMode` (0–3), `Reverb`; `Default(program)`, `Write`, `ToBytes`, `FromBytes`. |
+| `LARhythmKey` (struct) | A rhythm key: `Timbre` (0–63 memory, 64–127 rhythm bank), `Level` (0–100), `Pan` (0–14, 0 = right), `Reverb`. |
+| `LAPresets` (static) | The 128 original preset timbres (group A 0–63, B 64–127): `Names`, `GmToLA` (used by `TranslateGmPrograms`), `GetPresetBytes(index)`, `GetPreset(index)`. |
+| `LARhythmBank` (static) | Rhythm timbres R-1… and the default key map: `Count`, `GetName`, `GetTimbreBytes`, `GetTimbre`, `DescribeKeyTimbre`, `DefaultKey(key)`. |
+| `LAPcmBank` · `LAPcmSample` | The procedural PCM bank: 128 original waves at 32 kHz (`SampleRate`, `Count`, `Shared`, indexer, `TotalSamples`); each sample has `Name`, `Data`, `Looped`, `LoopStart`, `LoopEnd`, `RootNote`, `Seconds`. |
+| `LAPcm` (static) | Wave-number constants: `Kick1` 0 … `BottleLoop` 103, `SpecRandomFirst` 104. |
+| `LAReverb` | The reverb unit (`Mode`, `Time`, `Level`, `Set`, `Clear`, `Process` adds the wet signal). |
+
+### LA offsets, metadata and enums
+
+| Type | Summary |
+| --- | --- |
+| `LAPartialOffset` · `LATimbreOffset` · `LAPatchOffset` · `LASystemOffset` | Byte offsets within a partial (58 parameters), the timbre common block, a patch, and the system area. |
+| `LAKeyFollow` | Pitch and filter key-follow tables; `Fixed` 3, `Half` 7, `Normal` 11. |
+| `LAParameters` · `LAParameterInfo` | Editor metadata for all 58 partial parameters (`Group`, `Name`, `Offset`, `Max`, `DisplayOffset`), key-follow names, `FormatBiasPoint`, `FormatPan`. |
+| `LAArea` | `None`, `PatchTemp`, `RhythmSetupTemp`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`, `Reset`. |
+| `LATimbreGroup` | `A`, `B`, `Memory`, `Rhythm`. |
+| `LAChannelMapping` | `Standard`, `Alternate`. |
+| `LAReverbMode` | `Room`, `Hall`, `Plate`, `TapDelay`. |
+| `LADumpContent` | Flags: `TimbreMemory`, `PatchMemory`, `RhythmSetup`, `System`, `Parts`; `Setup` (the first four), `All`. |
+| `LASysExReplyHandler` | `delegate void (ReadOnlySpan<byte> message)`: receives RQ1 replies on the audio thread. |
 
 ## OPL engine
 

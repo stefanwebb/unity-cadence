@@ -305,7 +305,7 @@ If `CreateSynthesizer` throws or returns `null`, the host logs the problem (nami
 | `HandleUniversalSysEx(data)` | Every SysEx message (4+ bytes), before `OnSysEx`. Returns true if it handled the message. | Ignore universal messages your instrument shouldn't react to. |
 | `OnSysEx(data)` | Every SysEx message, after `HandleUniversalSysEx` | Your own manufacturer-specific messages, such as patch dumps. |
 
-By default `HandleUniversalSysEx` resets the synth on **GM System On** (and GM2 On), **GS Reset** and **XG System On**, and applies the universal real-time **Master Volume** message to `MasterVolume`. Override it to change that: Sonority's MT-32-style synth, for example, ignores the universal resets and Master Volume like the real module when its **Ignore Universal Sys Ex** option is on (the default), so a player's "GM System On" can't wipe uploaded timbres, and the DX7-style synth uses `OnModeChange` for its mono mode.
+By default `HandleUniversalSysEx` resets the synth on **GM System On** (and GM2 On), **GS Reset** and **XG System On**, and applies the universal real-time **Master Volume** message to `MasterVolume`. Override it to change that: Sonority's LA-like synth, for example, ignores the universal resets and Master Volume like the MT-32 when its **Ignore Universal Sys Ex** option is on (the default), so a player's "GM System On" can't wipe uploaded timbres, and the DX7-style synth uses `OnModeChange` for its mono mode.
 
 ```csharp TinyFmSynthesizer.cs (additions)
 // Inside TinyFmSynthesizer:

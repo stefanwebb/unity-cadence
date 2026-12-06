@@ -14,7 +14,7 @@ flowchart TD
   Q{"What should the<br/>music sound like?"}
   Q -->|"Realistic instruments,<br/>orchestral, band"| SF["SoundFont sampler<br/><small>with a sampled .sf2 or Sonority GM</small>"]
   Q -->|"Glassy keys, punchy bass,<br/>bells, 80s pop"| FM["DX7-compatible FM"]
-  Q -->|"Late-80s adventure game,<br/>warm orchestral pads"| LA["MT-32-style LA"]
+  Q -->|"Late-80s adventure game,<br/>warm orchestral pads"| LA["LA-like"]
   Q -->|"DOS PC, buzzy FM,<br/>90s shooter"| OPL["OPL / AdLib"]
   Q -->|"8-bit console,<br/>chiptune"| CHIP["Chiptune PSG"]
   Q -->|"A bit of everything"| MIX["Channel routing:<br/>mix several synths"]
@@ -33,14 +33,14 @@ flowchart TD
     | OPL / AdLib | Its built-in bank *is* a General MIDI bank | none needed |
     | DX7 FM | GM programs map to the closest of its 64 patches; channel 10 plays an FM kit | **General MIDI Mapping** (on by default) |
     | Chiptune PSG | GM programs map to its tracker-style instruments; channel 10 plays a chip kit | **Use Gm Program Map** (on by default) |
-    | MT-32 LA | GM programs are translated to the closest MT-32 preset | **Translate Gm Programs** + **Alternate** channel mapping (both off by default) |
+    | LA-like | GM programs are translated to the closest LA preset | **Translate Gm Programs** + **Alternate** channel mapping (both off by default) |
   </Accordion>
   <Accordion title="I'm making a retro game in a specific era" icon="history">
     | If your game evokes... | Use |
     | --- | --- |
     | 8-bit consoles, early home computers | Chiptune PSG |
     | Late-80s/early-90s DOS games, Sound Blaster era | OPL |
-    | Late-80s point-and-click adventures | MT-32-style LA |
+    | Late-80s point-and-click adventures | LA-like |
     | Mid-80s arcades and synth-pop | DX7-compatible FM |
     | Mid-to-late-90s PC and console games | SoundFont sampler |
 
@@ -62,10 +62,10 @@ flowchart TD
 
 ## Side by side
 
-| | SoundFont sampler | DX7 FM | MT-32 LA | OPL / AdLib | Chiptune PSG |
+| | SoundFont sampler | DX7 FM | LA-like | OPL / AdLib | Chiptune PSG |
 | --- | --- | --- | --- | --- | --- |
-| **Create menu** | Synthesizers > SoundFont Sampler | Synthesizers > DX7 FM | Synthesizers > MT-32 LA | Synthesizers > OPL FM (AdLib) | Synthesizers > Chiptune PSG |
-| **Asset** | `SoundFontSynthesizerAsset` | `DX7SynthesizerAsset` | `MT32SynthesizerAsset` | `OPLSynthesizerAsset` | `ChipSynthesizerAsset` |
+| **Create menu** | Synthesizers > SoundFont Sampler | Synthesizers > DX7 FM | Synthesizers > LA-like | Synthesizers > OPL FM (AdLib) | Synthesizers > Chiptune PSG |
+| **Asset** | `SoundFontSynthesizerAsset` | `DX7SynthesizerAsset` | `LASynthesizerAsset` | `OPLSynthesizerAsset` | `ChipSynthesizerAsset` |
 | **Built-in sounds** | Sonority GM | Sonority FM 1 and 2 | 128 presets + rhythm kit | Sonority FM-AdLib GM | Sonority Chip |
 | **Bring your own** | `.sf2`, `.dls`, AudioClips | DX7 `.syx` banks | SysEx setups (`.syx`) | `.sbi`, `.ibk`, `.op2`, `.wopl` | Instruments on the asset |
 | **Authenticity switch** | Interpolation `None` for grit | **Vintage Mode** (12-bit DAC) | **Partial Limit** (32 partials) | **Render Mode** Authentic, chip voice budget | **Mode** Authentic, output filter |
@@ -83,7 +83,7 @@ Because every synth implements the same `ISynthesizer` contract and mixes additi
 | --- | --- | --- |
 | 1 | Lead | Chiptune PSG (pulse 25%) |
 | 2 | Bass | DX7 FM |
-| 3–4 | Pads | MT-32-style LA |
+| 3–4 | Pads | LA-like |
 | 10 | Drums | SoundFont (sampled kit) |
 
 In the Inspector, set the `MidiPlayer`'s **Synthesizer** to the synth that plays most channels, then add one **Channel Override** per range (channel numbers there are one-based, as shown). The same setup from code:
@@ -95,13 +95,13 @@ using UnityEngine;
 public sealed class HybridScore : MonoBehaviour
 {
     [SerializeField] private MidiPlayer player;
-    [SerializeField] private SynthesizerAsset chip, dx7, mt32, soundFont;
+    [SerializeField] private SynthesizerAsset chip, dx7, la, soundFont;
 
     private void Start()
     {
         player.Synthesizer = chip;                                          // channel 1 and anything unrouted
         player.ChannelOverrides.Add(new ChannelSynthOverride(2, 2, dx7));   // bass
-        player.ChannelOverrides.Add(new ChannelSynthOverride(3, 4, mt32));  // pads
+        player.ChannelOverrides.Add(new ChannelSynthOverride(3, 4, la));  // pads
         player.ChannelOverrides.Add(new ChannelSynthOverride(10, 10, soundFont)); // drums
         player.Rebuild();
     }
@@ -109,7 +109,7 @@ public sealed class HybridScore : MonoBehaviour
 ```
 
 <Note>
-  The MT-32 listens on channels 2–9 by default. When you route song channels 3–4 to it as above, they land on its parts 2 and 3; use `channelOffset` or the MT-32's **Alternate** channel mapping to line parts up with your tracks. See [Channel routing](/midi/channel-routing).
+  The LA-like synth listens on channels 2–9 by default (the MT-32 layout). When you route song channels 3–4 to it as above, they land on its parts 2 and 3; use `channelOffset` or the LA-like synth's **Alternate** channel mapping to line parts up with your tracks. See [Channel routing](/midi/channel-routing).
 </Note>
 
 <Callout icon="lightbulb">

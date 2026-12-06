@@ -250,13 +250,13 @@ MonoBehaviour:
   shell: {fileID: 331126073}
   source: {fileID: 1751202942}
   dx7Asset: {fileID: 11400000, guid: d46442f85d14a4881b2ad98428503f20, type: 2}
-  mt32Asset: {fileID: 11400000, guid: 080a63a41fb2d4ee99cd6910b4b34d82, type: 2}
+  laAsset: {fileID: 11400000, guid: 080a63a41fb2d4ee99cd6910b4b34d82, type: 2}
   oplAsset: {fileID: 11400000, guid: 548b1031599404b9fb564fe2dd45cf4f, type: 2}
   chipAsset: {fileID: 11400000, guid: 9fb8be61736274fd98f221273fafa954, type: 2}
   soundFontAsset: {fileID: 11400000, guid: 73bdf4da553f94e59964165d56148827, type: 2}
   sineAsset: {fileID: 11400000, guid: a161f70f2e5d14022a121f62efc84347, type: 2}
-  mt32Setup: {fileID: 2177149088324200857, guid: 2d0c3e43ba975419280cf2730b42dcbf, type: 3}
-  mt32Reset: {fileID: 2177149088324200857, guid: 7e650e41b20c14eaeb9dcf7e8dec1fd2, type: 3}
+  laSetup: {fileID: 2177149088324200857, guid: 2d0c3e43ba975419280cf2730b42dcbf, type: 3}
+  laReset: {fileID: 2177149088324200857, guid: 7e650e41b20c14eaeb9dcf7e8dec1fd2, type: 3}
 --- !u!114 &331126073
 MonoBehaviour:
   m_ObjectHideFlags: 0

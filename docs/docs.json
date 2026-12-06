@@ -3,7 +3,7 @@
   "theme": "maple",
   "themeVersion": 2,
   "name": "Sonority Sound System",
-  "description": "A complete game sound subsystem for Unity 6: pooled sound effects, an event-bus integration, a sample-accurate MIDI sequencer, SoundFont, DX7-style FM, MT-32-style LA, OPL and chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers.",
+  "description": "A complete game sound subsystem for Unity 6: pooled sound effects, an event-bus integration, a sample-accurate MIDI sequencer, SoundFont, DX7-style FM, LA-like, OPL and chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers.",
   "colors": {
     "primary": "#6D3AE8",
     "light": "#FFB547",
@@ -158,7 +158,7 @@
             ]
           },
           {
-            "group": "MT-32-Style LA",
+            "group": "LA-like Synth",
             "icon": "monitor-speaker",
             "pages": [
               "synthesizers/la/la-synthesis",
@@ -251,7 +251,7 @@
               "cookbook/compose-in-code",
               "cookbook/your-own-soundfont",
               "cookbook/dx7-bank",
-              "cookbook/adventure-game-mt32",
+              "cookbook/adventure-game-la",
               "cookbook/combat-music-layers",
               "cookbook/beat-synced-gameplay",
               "cookbook/procedural-pickups"
@@ -356,6 +356,9 @@
   "contextual": {
     "options": ["copy", "view", "chatgpt", "claude"]
   },
+  "redirects": [
+    { "source": "/cookbook/adventure-game-mt32", "destination": "/cookbook/adventure-game-la" }
+  ],
   "errors": {
     "404": {
       "redirect": false,

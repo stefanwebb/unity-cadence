@@ -76,8 +76,8 @@ MonoBehaviour:
     gmAsset: {fileID: 11400000, guid: 6087e389d31294be8affd3d9b9e2a81a, type: 2}
     playAsset: {fileID: 11400000, guid: d46442f85d14a4881b2ad98428503f20, type: 2}
     accent: {r: 1, g: 0.70980394, b: 0.2784314, a: 1}
-  - label: MT-32
-    description: 'MT-32-style LA synthesis: PCM attacks + synth partials, 32-partial limit, reverb.'
+  - label: LA-like
+    description: 'Original LA-style synthesis with MT-32-format SysEx: PCM attacks + synth partials, 32-partial limit, reverb.'
     gmAsset: {fileID: 11400000, guid: ac6fa32446d0f44299570e1690ac542a, type: 2}
     playAsset: {fileID: 11400000, guid: 080a63a41fb2d4ee99cd6910b4b34d82, type: 2}
     accent: {r: 1, g: 0.5411765, b: 0.23921569, a: 1}

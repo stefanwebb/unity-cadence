@@ -28,7 +28,7 @@ Reading about game audio only gets you so far. The Sonority repository includes 
     Original songs composed in C# play on any of seven synths. Switch synths while a song plays, mute and solo channels, change the tempo and key, and watch the piano roll.
   </Card>
   <Card title="Synth Playground" img="/images/demos/synth-playground.jpg" href="/demos/synth-playground">
-    Play every engine from your keyboard and look inside: DX7 algorithms, the MT-32 LCD, OPL operators, chip macros and the SoundFont drum map.
+    Play every engine from your keyboard and look inside: DX7 algorithms, the LA-like synth's LCD, OPL operators, chip macros and the SoundFont drum map.
   </Card>
   <Card title="Adaptive Overworld" img="/images/demos/adaptive-overworld.jpg" href="/demos/adaptive-overworld">
     Layered MIDI in the style of a 64-bit era adventure. Running brings in percussion, enemies bring danger layers, battles start with a stinger, and night adds a choir.
@@ -86,7 +86,7 @@ All eight scenes are in `Assets/Sonority Demos/Scenes`. They're added to **Build
 
 The hub is the title screen. **Nebula Drift**, an eight-bar ambient loop written in code with `MidiBuilder`, plays through a `MidiPlayer`. A ring of bars around the floor follows its spectrum.
 
-The footer shows the song and bar position. Use the **Play it on** buttons to change the synthesizer while the song plays. **SoundFont**, **DX7**, **OPL3**, **Chip** and **MT-32** each play the same notes, and the song keeps its place. The hub does this with one property assignment:
+The footer shows the song and bar position. Use the **Play it on** buttons to change the synthesizer while the song plays. **SoundFont**, **DX7**, **OPL3**, **Chip** and **LA-like** each play the same notes, and the song keeps its place. The hub does this with one property assignment:
 
 ```csharp HubController.cs
 private void SetSynth(DemoSynth synth)

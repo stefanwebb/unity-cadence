@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using StefanWebb.Sound;
 using StefanWebb.Sound.Midi;
 using StefanWebb.Sound.Music;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -15,7 +15,7 @@ namespace Sonority.Demos
     /// Harbour Town: interactive MIDI in the style of iMUSE. Walking into a location requests its cue; the
     /// change waits for the next decision point written into the MIDI, plays a bridge, and lands seamlessly.
     /// Characters arm hooks (the market guard, the tavern bard), keys toggle fog / key lift / the lighthouse
-    /// beam, and the music can play on an MT-32 whose LCD shows where you are.
+    /// beam, and the music can play on the LA-like synth, whose LCD shows where you are.
     /// </summary>
     public sealed class TownController : DemoAutoPilot
     {
@@ -28,7 +28,7 @@ namespace Sonority.Demos
         [SerializeField] private Camera viewCamera;
         [SerializeField] private InteractiveMusicPlayer town;
         [SerializeField] private SynthesizerAsset soundFont;
-        [SerializeField] private SynthesizerAsset mt32;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("mt32")] private SynthesizerAsset la;
 
         private int _location;
         private string _pending;
@@ -42,7 +42,7 @@ namespace Sonority.Demos
         private readonly Label[] _hookValues = new Label[5];
         private LcdView _lcd;
         private VisualElement _lcdPanel;
-        private Button _sfButton, _mtButton;
+        private Button _sfButton, _laButton;
         private WorldLabels _labels;
         private readonly List<Material> _windowMats = new List<Material>();
 
@@ -192,17 +192,17 @@ namespace Sonority.Demos
             }
             shell.Left.Add(hooks);
 
-            var synth = DemoUI.Panel("sound", "The same interactive cues on the SoundFont GM synth or an MT-32 (with location names on its LCD, sent as SysEx).");
+            var synth = DemoUI.Panel("sound", "The same interactive cues on the SoundFont GM synth or the LA-like synth (with location names on its LCD, sent as SysEx).");
             var sr = DemoUI.Row();
             _sfButton = DemoUI.Button("SoundFont", () => SetSynth(false));
-            _mtButton = DemoUI.Button("MT-32", () => SetSynth(true));
+            _laButton = DemoUI.Button("LA-like", () => SetSynth(true));
             sr.Add(_sfButton);
-            sr.Add(_mtButton);
+            sr.Add(_laButton);
             synth.Add(sr);
             _synthLabel = DemoUI.Text("", "sd-tiny", "sd-muted");
             synth.Add(_synthLabel);
             shell.Left.Add(synth);
-            _lcdPanel = DemoUI.Panel("mt-32 display");
+            _lcdPanel = DemoUI.Panel("la-like display");
             _lcd = new LcdView();
             _lcd.style.height = 60;
             _lcdPanel.Add(_lcd);
@@ -228,7 +228,7 @@ namespace Sonority.Demos
             f.Add(DemoUI.Key("F", "Fog"));
             f.Add(DemoUI.Key("L", "Lift"));
             f.Add(DemoUI.Key("E", "Light the beacon (at the lighthouse)"));
-            f.Add(DemoUI.Key("M", "MT-32 / SoundFont"));
+            f.Add(DemoUI.Key("M", "LA-like / SoundFont"));
 
             _labels = new WorldLabels(shell.Root);
             for (var i = 0; i < Locations.Length; i++)
@@ -242,20 +242,20 @@ namespace Sonority.Demos
             SetSynth(false);
         }
 
-        private void SetSynth(bool useMt32)
+        private void SetSynth(bool useLA)
         {
             var mp = town.MidiPlayer;
-            mp.Synthesizer = useMt32 ? mt32 : soundFont;
-            DemoUI.SetSelected(_sfButton, !useMt32);
-            DemoUI.SetSelected(_mtButton, useMt32);
-            _lcdPanel.style.display = useMt32 ? DisplayStyle.Flex : DisplayStyle.None;
-            _synthLabel.text = useMt32 ? "MT-32 (GM programs translated, alternate channel mapping)" : "SoundFont sampler, Sonority GM bank";
-            if (useMt32) SendLcd(Locations[_location]);
+            mp.Synthesizer = useLA ? la : soundFont;
+            DemoUI.SetSelected(_sfButton, !useLA);
+            DemoUI.SetSelected(_laButton, useLA);
+            _lcdPanel.style.display = useLA ? DisplayStyle.Flex : DisplayStyle.None;
+            _synthLabel.text = useLA ? "LA-like (GM programs translated, alternate channel mapping)" : "SoundFont sampler, Sonority GM bank";
+            if (useLA) SendLcd(Locations[_location]);
         }
 
         private void SendLcd(string text)
         {
-            if (town.MidiPlayer.Synthesizer is MT32SynthesizerAsset) town.MidiPlayer.SendSysEx(MT32SysEx.DisplayMessage(("~ " + text + " ~").PadRight(20).Substring(0, 20)));
+            if (town.MidiPlayer.Synthesizer is LASynthesizerAsset) town.MidiPlayer.SendSysEx(LASysEx.DisplayMessage(("~ " + text + " ~").PadRight(20).Substring(0, 20)));
         }
 
         // ---- music --------------------------------------------------------------------------------
@@ -309,7 +309,7 @@ namespace Sonority.Demos
                 if (kb.fKey.wasPressedThisFrame) { _fog = !_fog; town.SetHook("fog", _fog ? 1 : 0); }
                 if (kb.lKey.wasPressedThisFrame) town.SetHook("lift", town.GetHook("lift") == 0 ? 1 : 0);
                 if (kb.eKey.wasPressedThisFrame && Vector3.Distance(pp, Centers[3]) < 9f) ToggleBeam();
-                if (kb.mKey.wasPressedThisFrame) SetSynth(!(town.MidiPlayer.Synthesizer is MT32SynthesizerAsset));
+                if (kb.mKey.wasPressedThisFrame) SetSynth(!(town.MidiPlayer.Synthesizer is LASynthesizerAsset));
             }
 
             RenderSettings.fogDensity = Mathf.MoveTowards(RenderSettings.fogDensity, _fog ? 0.045f : 0.006f, Time.deltaTime * 0.02f);
@@ -357,7 +357,7 @@ namespace Sonority.Demos
                 _hookValues[i].style.color = v != 0 ? DemoUI.Good : DemoUI.Muted;
             }
             UpdateTimeline(has, pos);
-            if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && mt32 is MT32SynthesizerAsset mt && mt.TryGetRunningInstance(out var s)) _lcd.Text = s.DisplayText;
+            if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && la is LASynthesizerAsset mt && mt.TryGetRunningInstance(out var s)) _lcd.Text = s.DisplayText;
         }
 
         private MidiSequence _timelineSeq;

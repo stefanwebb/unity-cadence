@@ -7,7 +7,7 @@ namespace StefanWebb.Sound
 {
     /// <summary>
     /// Routes a range of MIDI channels of a <see cref="MidiPlayer"/> to a different synthesizer, e.g.
-    /// channels 1–8 to an MT-32-style synth and channel 10 to a SoundFont. Channel numbers here are
+    /// channels 1–8 to an LA-like synth and channel 10 to a SoundFont. Channel numbers here are
     /// <b>one-based</b> (1–16) as shown in the Inspector.
     /// </summary>
     [Serializable]

@@ -1,7 +1,7 @@
 ---
 title: "MIDI and synthesizer components"
 sidebarTitle: "MIDI and synths"
-description: "Reference for MidiPlayer, SynthesizerSource, MidiFileAsset, SysExAsset, ChannelSynthOverride, SynthesizerAsset, every built-in synthesizer asset and the MT-32 display helpers."
+description: "Reference for MidiPlayer, SynthesizerSource, MidiFileAsset, SysExAsset, ChannelSynthOverride, SynthesizerAsset, every built-in synthesizer asset and the LA display helpers."
 icon: "piano"
 ---
 
@@ -24,8 +24,8 @@ All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
 | [`SynthesizerAsset`](#synthesizerasset) | abstract ScriptableObject | Base class of every synthesizer asset. |
 | [`SineSynthesizerAsset`](#sinesynthesizerasset) · [`OPLSynthesizerAsset`](#oplsynthesizerasset) · [`OPLBankAsset`](#oplbankasset) · [`ChipSynthesizerAsset`](#chipsynthesizerasset) | ScriptableObjects | Sine test synth, OPL FM and its banks, chiptune PSG. |
 | [`SoundFontSynthesizerAsset`](#soundfontsynthesizerasset) · [`SoundFontAsset`](#soundfontasset) · [`WaveSoundBankAsset`](#wavesoundbankasset) | ScriptableObjects | The SoundFont sampler (also the default synth), imported `.sf2`/`.dls` banks, and banks built from AudioClips. |
-| [`DX7SynthesizerAsset`](#dx7synthesizerasset) · [`MT32SynthesizerAsset`](#mt32synthesizerasset) | ScriptableObjects | DX7-compatible FM and MT-32-style LA. |
-| [`MT32Display`](#mt32display) · [`MT32DisplayReadout`](#mt32displayreadout) | class · MonoBehaviour | Reading the MT-32 LCD for game UI. |
+| [`DX7SynthesizerAsset`](#dx7synthesizerasset) · [`LASynthesizerAsset`](#lasynthesizerasset) | ScriptableObjects | DX7-compatible FM and LA-like. |
+| [`LADisplay`](#ladisplay) · [`LADisplayReadout`](#ladisplayreadout) | class · MonoBehaviour | Reading the LA synth's LCD for game UI. |
 
 ## MidiPlayer
 
@@ -167,7 +167,7 @@ A Standard MIDI File in the project (`.mid`, `.midi`, `.rmi` and `.kar` import a
 
 `public sealed class SysExAsset : ScriptableObject`
 
-A `.syx` file imported into the project: the raw bytes plus the individual `F0 … F7` messages. Used for DX7 voice banks, MT-32-style setup dumps (the kind adventure games sent at start-up) and any other device configuration. Every `.syx` file in your project imports as a `SysExAsset` automatically.
+A `.syx` file imported into the project: the raw bytes plus the individual `F0 … F7` messages. Used for DX7 voice banks, MT-32-format setup dumps (the kind adventure games sent at start-up) and any other device configuration. Every `.syx` file in your project imports as a `SysExAsset` automatically.
 
 <ResponseField name="Bytes" type="byte[]">
   The file's raw contents.
@@ -409,46 +409,46 @@ Configures a [`DX7Synthesizer`](/api-reference/core/synths#dx7synthesizer): a DX
 | `void QueueFunctionParameter(int channel, int parameter, int value)` | Function parameter (64–77) on every live synth. <Badge color="gray">Any thread</Badge> |
 | `void QueuePatch(int channel, DX7Patch patch)` | A whole patch into a channel's edit buffer of every live synth. <Badge color="gray">Any thread</Badge> |
 
-### MT32SynthesizerAsset
+### LASynthesizerAsset
 
-`public sealed class MT32SynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > MT-32 LA**
+`public sealed class LASynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > LA-like**
 
-Creates an [`MT32Synthesizer`](/api-reference/core/synths#mt32synthesizer), an MT-32-style Linear Arithmetic synth. Add a game's MT-32 setup files to `startupSysEx` and they're sent after every reset, as the game would at start-up. `CreateMT32` calls `MT32Synthesizer.WarmUp()` first, so the PCM bank is generated on the main thread rather than in `Initialize` on the audio thread. Guide: [MT-32 guide](/synthesizers/la/guide).
+Creates an [`LASynthesizer`](/api-reference/core/synths#lasynthesizer), the LA-like synth: an original Linear Arithmetic synth that accepts MT-32-format SysEx but isn't sound-accurate. Add a game's setup files to `startupSysEx` and they're sent after every reset, as the game would at start-up. `CreateLA` calls `LASynthesizer.WarmUp()` first, so the PCM bank is generated on the main thread rather than in `Initialize` on the audio thread. Guide: [MT-32 guide](/synthesizers/la/guide).
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `startupSysEx` | `List<SysExAsset>` | empty | `.syx` files sent in order after every reset (timbres, patches, rhythm setup, reverb, display messages). |
-| `channelMapping` | `MT32ChannelMapping` | `Standard` | `Standard`: parts 1–8 on MIDI channels 2–9, rhythm on 10. `Alternate`: parts on 1–8, rhythm on 10. |
+| `channelMapping` | `LAChannelMapping` | `Standard` | `Standard`: parts 1–8 on MIDI channels 2–9, rhythm on 10. `Alternate`: parts on 1–8, rhythm on 10. |
 | `partialLimit` | `bool` | true | Enforce the 32-partial limit with partial reserve and note stealing; off lifts it to 256. |
-| `reverbMode` · `reverbTime` · `reverbLevel` | `MT32ReverbMode` · `int` 0–7 · `int` 0–7 | `Room` · 5 · 3 | Reverb at reset (music SysEx usually sets its own). |
-| `masterVolume` | `int` 0–100 | 100 | MT-32 master volume (system area) at reset; SysEx may change it. |
+| `reverbMode` · `reverbTime` · `reverbLevel` | `LAReverbMode` · `int` 0–7 · `int` 0–7 | `Room` · 5 · 3 | Reverb at reset (music SysEx usually sets its own). |
+| `masterVolume` | `int` 0–100 | 100 | Master volume (system area) at reset; SysEx may change it. |
 | `outputGain` | `float` 0–2 | 1 | Linear gain after the synth, invisible to SysEx. |
 | `powerUpMessage` | `string` | `"Sonority LA Synth"` | LCD text after a reset (max 20 characters). |
 | `deviceId` | `int` 0–127 | 16 (0x10) | SysEx device ID the unit answers to. |
 | `acceptAnyDeviceId` | `bool` | false | Accept MT-32 SysEx for any device ID. |
 | `gmPanDirection` | `bool` | false | CC 10 uses the GM direction (0 = left) instead of the MT-32's (0 = right). |
-| `translateGmPrograms` | `bool` | false | Treat program changes as GM programs and translate them to the closest MT-32 preset. For GM files (with the `Alternate` mapping); leave off for MT-32 music. |
+| `translateGmPrograms` | `bool` | false | Treat program changes as GM programs and translate them to the closest LA preset. For GM files (with the `Alternate` mapping); leave off for MT-32 music. |
 | `ignoreUniversalSysEx` | `bool` | true | Ignore GM/GS/XG resets and universal master volume, like the original, so a player's "GM System On" can't wipe uploaded timbres. |
 
 | Member | Description |
 | --- | --- |
-| `override ISynthesizer CreateSynthesizer()` · `MT32Synthesizer CreateMT32()` | A new, uninitialized, configured synth (typed overload for code). Instances are tracked weakly. |
-| `bool TryGetRunningInstance(out MT32Synthesizer synth)` | The most recently created instance that has been initialized and is still alive, for displays and debugging. <Badge color="teal">Main thread</Badge> |
+| `override ISynthesizer CreateSynthesizer()` · `LASynthesizer CreateLA()` | A new, uninitialized, configured synth (typed overload for code). Instances are tracked weakly. |
+| `bool TryGetRunningInstance(out LASynthesizer synth)` | The most recently created instance that has been initialized and is still alive, for displays and debugging. <Badge color="teal">Main thread</Badge> |
 | `void ClearInstanceTracking()` | Forgets created instances (they keep running). |
 
-### MT32Display
+### LADisplay
 
-`public sealed class MT32Display` (plain class)
+`public sealed class LADisplay` (plain class)
 
-A main-thread view of a running `MT32Synthesizer`'s 20-character LCD, for game UI. **Poll it** from `Update`: `Poll()` returns true only when the text or the part activity changed, so UI updates (and string allocations) happen only when needed. The LCD is not reported on the event bus; polling this class (or using `MT32DisplayReadout`) is how you get it. Guide: [SysEx and the display](/synthesizers/la/sysex-and-display).
+A main-thread view of a running `LASynthesizer`'s 20-character LCD, for game UI. **Poll it** from `Update`: `Poll()` returns true only when the text or the part activity changed, so UI updates (and string allocations) happen only when needed. The LCD is not reported on the event bus; polling this class (or using `LADisplayReadout`) is how you get it. Guide: [SysEx and the display](/synthesizers/la/sysex-and-display).
 
 | Member | Description |
 | --- | --- |
-| `MT32Display(MT32Synthesizer synthesizer)` | Wraps a synth. |
-| `static MT32Display For(ISynthesizer synthesizer)` | A display if the synth is an `MT32Synthesizer`, else null. |
-| `static string GetText(ISynthesizer synthesizer)` | The LCD text of an MT-32 synth, or null. |
-| `MT32Synthesizer Synthesizer` | The synth being displayed. |
-| `string Text` · `int ChangeCount` · `MT32LcdMode Mode` | The text (the power-up message if there's no synth), a counter that changes with it, and what the LCD shows (`PowerUp`, `Status`, `Message`, `Error`). |
+| `LADisplay(LASynthesizer synthesizer)` | Wraps a synth. |
+| `static LADisplay For(ISynthesizer synthesizer)` | A display if the synth is an `LASynthesizer`, else null. |
+| `static string GetText(ISynthesizer synthesizer)` | The LCD text of an LA synth, or null. |
+| `LASynthesizer Synthesizer` | The synth being displayed. |
+| `string Text` · `int ChangeCount` · `LALcdMode Mode` | The text (the power-up message if there's no synth), a counter that changes with it, and what the LCD shows (`PowerUp`, `Status`, `Message`, `Error`). |
 | `float GetPartActivity(int part)` · `int ActivityMask` | Activity 0–1 of part 0–8 (8 = rhythm): 1 while the part holds a note, fading over ~150 ms after release; bit *n* set while part *n* is above 0.25. |
 | `bool Poll()` | True if the text or activity mask changed since the last call. |
 | `string GetTextWithActivity(char activeGlyph = '#')` | The text with the digit of each playing part replaced by the glyph while the status line is shown, like the unit. Allocates. |
@@ -461,31 +461,31 @@ using UnityEngine.UI;
 
 public sealed class LcdLabel : MonoBehaviour
 {
-    [SerializeField] private SynthesizerSource source;   // hosting an MT32SynthesizerAsset
+    [SerializeField] private SynthesizerSource source;   // hosting an LASynthesizerAsset
     [SerializeField] private Text label;
-    private MT32Display _display;
+    private LADisplay _display;
 
     private void Update()
     {
-        if (_display == null && source.IsReady) _display = MT32Display.For(source.SynthesizerInstance);
+        if (_display == null && source.IsReady) _display = LADisplay.For(source.SynthesizerInstance);
         if (_display != null && _display.Poll()) label.text = _display.GetTextWithActivity();
     }
 }
 ```
 
-### MT32DisplayReadout
+### LADisplayReadout
 
-`public sealed class MT32DisplayReadout : MonoBehaviour` · **Add Component > Sonority > MT-32 Display Readout**
+`public sealed class LADisplayReadout : MonoBehaviour` · **Add Component > Sonority > LA Display Readout**
 
-Mirrors the LCD of a running MT-32 synth into a UnityEvent, so a UI label can show it without code: wire `onTextChanged` to a Text or TMP `text` setter. The synth is found through its asset (the most recently started instance) or set explicitly.
+Mirrors the LCD of a running LA synth into a UnityEvent, so a UI label can show it without code: wire `onTextChanged` to a Text or TMP `text` setter. The synth is found through its asset (the most recently started instance) or set explicitly.
 
 | Member | Description |
 | --- | --- |
-| `MT32SynthesizerAsset synthesizerAsset` | The asset whose running instance is displayed. |
+| `LASynthesizerAsset synthesizerAsset` | The asset whose running instance is displayed. |
 | `bool showPartActivity` (true) · `char activeGlyph` (`'#'`) | Mark playing parts on the status line. |
-| `TextEvent onTextChanged` | `UnityEvent<string>` raised on the main thread when the shown text changes. `MT32DisplayReadout.TextEvent` is its serializable subclass. |
-| `string Text` · `MT32Display Display` | The text shown; the display being mirrored (null until a synth runs). |
-| `void SetSynthesizer(MT32Synthesizer synthesizer)` | Displays a specific synth instead of looking it up through the asset. |
+| `TextEvent onTextChanged` | `UnityEvent<string>` raised on the main thread when the shown text changes. `LADisplayReadout.TextEvent` is its serializable subclass. |
+| `string Text` · `LADisplay Display` | The text shown; the display being mirrored (null until a synth runs). |
+| `void SetSynthesizer(LASynthesizer synthesizer)` | Displays a specific synth instead of looking it up through the asset. |
 
 ## Internal helpers
 

@@ -3,7 +3,7 @@
 using System.Collections.Generic;
 using StefanWebb.Sound;
 using StefanWebb.Sound.Sfxr;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using StefanWebb.Sound.Synths.OPL;
 using UnityEditor;
 using UnityEngine;
@@ -18,7 +18,7 @@ namespace Sonority.Demos.Editor
     internal static class DemoAssetFactory
     {
         public const string SoundFontPath = "Packages/com.stefanwebb.sound/SoundBanks/SoundFont/Sonority GM.sf2";
-        public const string MT32SetupPath = "Packages/com.stefanwebb.sound/SoundBanks/MT32/MT32 Example Setup.syx";
+        public const string LASetupPath = "Packages/com.stefanwebb.sound/SoundBanks/LA/LA Example Setup.syx";
 
         public static VolumeProfile Profile;
         public static DemoAssets Assets;
@@ -156,14 +156,14 @@ namespace Sonority.Demos.Editor
             dx7Play.generalMidiMapping = false;
             dx7Play = Save(dx7Play, GenPath("Synths", "DX7 FM (Patches).asset"));
 
-            var mt32 = ScriptableObject.CreateInstance<MT32SynthesizerAsset>();
-            mt32.channelMapping = MT32ChannelMapping.Alternate;
-            mt32.translateGmPrograms = true;
-            mt32.powerUpMessage = "Sonority Jukebox";
-            mt32 = Save(mt32, GenPath("Synths", "MT-32 LA (GM).asset"));
-            var mt32Play = ScriptableObject.CreateInstance<MT32SynthesizerAsset>();
-            mt32Play.powerUpMessage = "Sonority LA Synth";
-            mt32Play = Save(mt32Play, GenPath("Synths", "MT-32 LA (Native).asset"));
+            var la = ScriptableObject.CreateInstance<LASynthesizerAsset>();
+            la.channelMapping = LAChannelMapping.Alternate;
+            la.translateGmPrograms = true;
+            la.powerUpMessage = "Sonority Jukebox";
+            la = Save(la, GenPath("Synths", "LA-like (GM).asset"));
+            var laPlay = ScriptableObject.CreateInstance<LASynthesizerAsset>();
+            laPlay.powerUpMessage = "Sonority LA Synth";
+            laPlay = Save(laPlay, GenPath("Synths", "LA-like (Native).asset"));
 
             var opl3 = Save(ScriptableObject.CreateInstance<OPLSynthesizerAsset>(), GenPath("Synths", "OPL3 FM.asset"));
             var opl2 = ScriptableObject.CreateInstance<OPLSynthesizerAsset>();
@@ -181,7 +181,7 @@ namespace Sonority.Demos.Editor
             {
                 new DemoSynth { label = "SoundFont", description = "SoundFont 2 sampler playing the procedural Sonority GM bank (128 programs + drum kits).", gmAsset = soundFont, playAsset = soundFont, accent = new Color32(0x5E, 0xF0, 0xA8, 0xFF) },
                 new DemoSynth { label = "DX7", description = "DX7-compatible 6-operator FM with original Sonority FM banks.", gmAsset = dx7, playAsset = dx7Play, accent = new Color32(0xFF, 0xB5, 0x47, 0xFF) },
-                new DemoSynth { label = "MT-32", description = "MT-32-style LA synthesis: PCM attacks + synth partials, 32-partial limit, reverb.", gmAsset = mt32, playAsset = mt32Play, accent = new Color32(0xFF, 0x8A, 0x3D, 0xFF) },
+                new DemoSynth { label = "LA-like", description = "Original LA-style synthesis with MT-32-format SysEx: PCM attacks + synth partials, 32-partial limit, reverb.", gmAsset = la, playAsset = laPlay, accent = new Color32(0xFF, 0x8A, 0x3D, 0xFF) },
                 new DemoSynth { label = "OPL3", description = "OPL3 FM (Sound Blaster 16): 18 channels, 8 waveforms, stereo.", gmAsset = opl3, playAsset = opl3, accent = new Color32(0x4C, 0xD8, 0xFF, 0xFF) },
                 new DemoSynth { label = "OPL2", description = "OPL2 FM (AdLib): 9 channels, 4 waveforms, mono.", gmAsset = opl2, playAsset = opl2, accent = new Color32(0x6B, 0xA8, 0xFF, 0xFF) },
                 new DemoSynth { label = "Chip", description = "Chiptune PSG: pulse, triangle, noise and wavetable voices with frame macros.", gmAsset = chip, playAsset = chipPlay, accent = new Color32(0xFF, 0x6F, 0xB5, 0xFF) },

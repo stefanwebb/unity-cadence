@@ -55,10 +55,10 @@ namespace StefanWebb.Sound
         [Tooltip("Default synthesizer for all channels. If empty, the built-in General MIDI SoundFont synth (procedural Sonority GM bank) is used.")]
         [SerializeField] private SynthesizerAsset synthesizer;
 
-        [Tooltip("Send ranges of channels to other synthesizers (e.g. channels 1-8 to an MT-32, 10 to a SoundFont).")]
+        [Tooltip("Send ranges of channels to other synthesizers (e.g. channels 1-8 to the LA-like synth, 10 to a SoundFont).")]
         [SerializeField] private List<ChannelSynthOverride> channelOverrides = new List<ChannelSynthOverride>();
 
-        [Tooltip("SysEx files sent to the synthesizers whenever they are created (e.g. MT-32 setup).")]
+        [Tooltip("SysEx files sent to the synthesizers whenever they are created (e.g. an MT-32-format setup for the LA-like synth).")]
         [SerializeField] private SysExAsset[] startupSysEx = Array.Empty<SysExAsset>();
 
         [Tooltip("Playback speed multiplier.")]

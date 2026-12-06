@@ -1,11 +1,11 @@
 ---
 title: "Synth Playground"
 sidebarTitle: "Synth Playground"
-description: "Play every Sonority synthesizer from your computer keyboard and look inside: DX7 algorithms and envelopes, the MT-32 LCD and partial meter, OPL operators, chip macros, the SoundFont drum map and the reference sine synth."
+description: "Play every Sonority synthesizer from your computer keyboard and look inside: DX7 algorithms and envelopes, the LA-like synth's LCD and partial meter, OPL operators, chip macros, the SoundFont drum map and the reference sine synth."
 icon: "keyboard-music"
 ---
 
-The Synth Playground turns your computer keyboard into a synthesizer keyboard for each of Sonority's six engines. Every engine has its own page that shows how it works while you play. The DX7 page shows the operator algorithm and envelopes. The MT-32 page has a big amber LCD and a 32-partial meter. The OPL and chip pages show their hardware channel limits, and the SoundFont page has a drum map. An oscilloscope and a spectrum show what you're hearing.
+The Synth Playground turns your computer keyboard into a synthesizer keyboard for each of Sonority's six engines. Every engine has its own page that shows how it works while you play. The DX7 page shows the operator algorithm and envelopes. The LA-like page has a big amber LCD and a 32-partial meter. The OPL and chip pages show their hardware channel limits, and the SoundFont page has a drum map. An oscilloscope and a spectrum show what you're hearing.
 
 <Frame caption="The Synth Playground on the DX7 page: the patch browser on the left, the algorithm diagram and six operator envelopes in the middle, the playable keyboard below, and the scope and spectrum on the right.">
   <img src="/images/demos/synth-playground-dx7.jpg" alt="Synth Playground showing a DX7 patch list, an FM algorithm diagram, six operator envelope graphs and an on-screen piano keyboard" />
@@ -20,7 +20,7 @@ The Synth Playground turns your computer keyboard into a synthesizer keyboard fo
   <Card title="DX7-compatible FM" icon="atom" href="/synthesizers/fm/guide">
     64 original patches, 32 algorithms, operator envelopes and live parameter edits.
   </Card>
-  <Card title="MT-32-style LA" icon="monitor-speaker" href="/synthesizers/la/guide">
+  <Card title="LA-like" icon="monitor-speaker" href="/synthesizers/la/guide">
     The LCD, SysEx display messages, a game-style `.syx` setup with custom timbres, and the 32-partial limit.
   </Card>
   <Card title="OPL / AdLib FM" icon="cpu" href="/synthesizers/opl/guide">
@@ -51,7 +51,7 @@ Your computer keyboard works like a piano keyboard. The middle row of letters is
 | <kbd>↑</kbd> / <kbd>↓</kbd> (hold) | Pitch bend up or down. It springs back when you let go |
 | Mouse wheel over the 3D view | Mod wheel |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous or next sound in the browser |
-| <kbd>1</kbd> to <kbd>6</kbd> | Engine: DX7, MT-32, OPL, Chip, SoundFont, Sine |
+| <kbd>1</kbd> to <kbd>6</kbd> | Engine: DX7, LA-like, OPL, Chip, SoundFont, Sine |
 | <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
 
 The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** slider (20 to 127). The output panel shows the number of synth voices, the peak level and the notes that are sounding. **Panic** silences everything.
@@ -72,16 +72,16 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
 
     The sliders change the running synth the same way the hardware's front panel did. Turn a modulator's level down and the sound gets purer. Turn it up and the sound gets brighter and more metallic. Change the algorithm and some modulators become carriers, so you hear them directly.
   </Tab>
-  <Tab title="MT-32" icon="monitor-speaker">
+  <Tab title="LA-like" icon="monitor-speaker">
     <Frame>
-      <img src="/images/demos/synth-playground-mt-32.jpg" alt="MT-32 page with a large amber LCD, part lights and a partial meter" />
+      <img src="/images/demos/synth-playground-la.jpg" alt="LA-like page with a large amber LCD, part lights and a partial meter" />
     </Frame>
 
-    An LA synth in the style of the Roland MT-32, played on **part 1, MIDI channel 2**, its standard mapping. The page shows:
+    An original LA-style synth, MT-32-compatible at the MIDI and SysEx level (but not sound-accurate), played on **part 1, MIDI channel 2**, the MT-32's standard mapping. The page shows:
 
     - The **front-panel LCD**, drawn large, with a light for each of the 8 parts and the rhythm part. **Green / amber LCD** switches the backlight colour.
     - **Display messages**: *Insert Disk 2*, *Loading...*, *Game saved.*, *Thank you for playing* and *Sonority LA Synth*, or type up to 20 characters of your own and click **Send**. Each one is a Roland SysEx message to address `20 00 00`.
-    - **Load MT32 Example Setup.syx** uploads a game-style setup. It sets Hall reverb and partial reserves, puts four custom timbres (*SpaceBass*, *GlassPad*, *Laser*, *Thunder*) on programs 125 to 128, and adds two sound effects to rhythm keys. **FX: Laser (key 86)** and **FX: Thunder (key 87)** play them. **All parameters reset** puts everything back.
+    - **Load LA Example Setup.syx** uploads a game-style setup. It sets Hall reverb and partial reserves, puts four custom timbres (*SpaceBass*, *GlassPad*, *Laser*, *Thunder*) on programs 125 to 128, and adds two sound effects to rhythm keys. **FX: Laser (key 86)** and **FX: Thunder (key 87)** play them. **All parameters reset** puts everything back.
     - The **partial meter**. Each note uses 1 to 4 of the 32 partials. When you run out, notes get dropped, and the **Dropped notes** counter goes up.
   </Tab>
   <Tab title="OPL" icon="cpu">
@@ -133,10 +133,10 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
     Press <kbd>→</kbd> a few times to browse patches. Pick one with modulators, drag a violet operator's level down while you hold a note, and listen to the tone get purer. Then drag the **Algorithm** slider and watch the diagram redraw.
   </Step>
   <Step title="Be a 1990 adventure game">
-    Press <kbd>2</kbd> for the MT-32. Click **Insert Disk 2** and the LCD shows the message. Then click **Load MT32 Example Setup.syx**. A toast tells you how many SysEx messages were uploaded, and programs 125 to 128 in the browser change to `I-1 SpaceBass (custom)` and the other custom names. Play one, then click **FX: Thunder (key 87)**.
+    Press <kbd>2</kbd> for the LA-like synth. Click **Insert Disk 2** and the LCD shows the message. Then click **Load LA Example Setup.syx**. A toast tells you how many SysEx messages were uploaded, and programs 125 to 128 in the browser change to `I-1 SpaceBass (custom)` and the other custom names. Play one, then click **FX: Thunder (key 87)**.
   </Step>
   <Step title="Run out of partials">
-    Still on the MT-32, hold as many keys as you can with a rich preset. Watch the partial meter fill to 32 and the **Dropped notes** counter climb. The real unit dropped notes the same way.
+    Still on the LA-like synth, hold as many keys as you can with a rich preset. Watch the partial meter fill to 32 and the **Dropped notes** counter climb. The real unit dropped notes the same way.
   </Step>
   <Step title="Go back to 1987">
     Press <kbd>3</kbd> for the OPL and play a chord. Switch **Chip** to **OPL2 (AdLib)** and play it again. The channel meter drops from 18 cells to 9, 4-operator instruments fall back to 2 operators, and the stereo image collapses to mono.
@@ -151,7 +151,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
 
 ## How it's built
 
-The scene has one `SynthesizerSource` on an `AudioSource`, routed to the Music bus. `SynthPlaygroundController` (`Scripts/Synth/SynthPlaygroundController.cs`) handles the keyboard, and each engine page is an `EnginePanel` subclass: `Dx7Panel`, `Mt32Panel`, `OplPanel`, `ChipPanel`, `SoundFontPanel` and `SinePanel`.
+The scene has one `SynthesizerSource` on an `AudioSource`, routed to the Music bus. `SynthPlaygroundController` (`Scripts/Synth/SynthPlaygroundController.cs`) handles the keyboard, and each engine page is an `EnginePanel` subclass: `Dx7Panel`, `LAPanel`, `OplPanel`, `ChipPanel`, `SoundFontPanel` and `SinePanel`.
 
 ### Loading an engine
 
@@ -169,7 +169,7 @@ public void LoadSynth(SynthesizerAsset asset)
 
 ### Playing notes
 
-Every key press becomes a MIDI message on the active engine's channel. That's channel 1 for most engines and channel 2 for the MT-32:
+Every key press becomes a MIDI message on the active engine's channel. That's channel 1 for most engines and channel 2 for the LA-like synth:
 
 ```csharp Scripts/Synth/SynthPlaygroundController.cs
 public void NoteOn(int note, int velocity) => source.NoteOn(_active.Channel, Mathf.Clamp(note, 0, 127), Mathf.Clamp(velocity, 1, 127));
@@ -201,25 +201,25 @@ private void TweakOp(int op, DX7OperatorParam param, int value)
 }
 ```
 
-### Talking to the MT-32
+### Talking to the LA-like synth
 
-Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.sound/SoundBanks/MT32/MT32 Example Setup.syx`:
+Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.sound/SoundBanks/LA/LA Example Setup.syx`:
 
-```csharp Scripts/Synth/Mt32Panel.cs
+```csharp Scripts/Synth/LAPanel.cs
 private void Show(string text)
 {
-    Host.Source.SendSysEx(MT32SysEx.DisplayMessage(text ?? ""));
+    Host.Source.SendSysEx(LASysEx.DisplayMessage(text ?? ""));
 }
 
 private void LoadSetup()
 {
-    if (Host.Mt32Setup == null) return;
-    foreach (var m in Host.Mt32Setup.GetMessages()) Host.Source.SendSysEx(m);
+    if (Host.LASetup == null) return;
+    foreach (var m in Host.LASetup.GetMessages()) Host.Source.SendSysEx(m);
     // ...
 }
 ```
 
-The page reads the LCD text, partial count, dropped notes and reverb settings back from the running `MT32Synthesizer` every frame, through properties like `DisplayText`, `ActivePartialCount` and `DroppedNoteCount`.
+The page reads the LCD text, partial count, dropped notes and reverb settings back from the running `LASynthesizer` every frame, through properties like `DisplayText`, `ActivePartialCount` and `DroppedNoteCount`.
 
 ### What you see is what you hear
 
@@ -231,8 +231,8 @@ The scope and spectrum read the AudioListener mix, so they show exactly what's c
   <Card title="How FM synthesis works" icon="atom" href="/synthesizers/fm/how-fm-works">
     Carriers, modulators and algorithms explained from scratch.
   </Card>
-  <Card title="LA synthesis and the MT-32" icon="monitor-speaker" href="/synthesizers/la/la-synthesis">
-    Why the MT-32 sounded the way it did, and what partials are.
+  <Card title="Linear Arithmetic synthesis" icon="monitor-speaker" href="/synthesizers/la/la-synthesis">
+    How Linear Arithmetic synthesis works, and what partials are.
   </Card>
   <Card title="Chip macros" icon="gamepad-2" href="/synthesizers/chip/macros">
     Write your own volume, arpeggio, pitch and duty macros.

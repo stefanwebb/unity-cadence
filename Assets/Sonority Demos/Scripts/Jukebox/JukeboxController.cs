@@ -3,7 +3,7 @@
 using System.Collections.Generic;
 using StefanWebb.Sound;
 using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -12,7 +12,7 @@ namespace Sonority.Demos
 {
     /// <summary>
     /// The MIDI Jukebox: song list, live synth switching, transport with seek / tempo / transpose / loop,
-    /// a 16-channel mixer driven by the activity snapshot, a piano roll, scope and spectrum, and an MT-32
+    /// a 16-channel mixer driven by the activity snapshot, a piano roll, scope and spectrum, and an LA-like
     /// LCD that shows the song title via SysEx like an old adventure game.
     /// </summary>
     public sealed class JukeboxController : DemoAutoPilot
@@ -200,7 +200,7 @@ namespace Sonority.Demos
             vis.Add(_voices);
             shell.Right.Add(vis);
 
-            _lcdPanel = DemoUI.Panel("mt-32 display", "The song title is sent to the LCD as a Roland SysEx display message.");
+            _lcdPanel = DemoUI.Panel("la-like display", "The song title is sent to the LCD as an MT-32-format SysEx display message.");
             _lcd = new LcdView();
             _lcd.style.height = 64;
             _lcdPanel.Add(_lcd);
@@ -306,17 +306,17 @@ namespace Sonority.Demos
             player.Synthesizer = s.gmAsset;
             for (var i = 0; i < _synthButtons.Count; i++) DemoUI.SetSelected(_synthButtons[i], i == index);
             _synthInfo.text = s.description;
-            _lcdPanel.style.display = s.gmAsset is MT32SynthesizerAsset ? DisplayStyle.Flex : DisplayStyle.None;
+            _lcdPanel.style.display = s.gmAsset is LASynthesizerAsset ? DisplayStyle.Flex : DisplayStyle.None;
             if (toast) shell.Toast("Now playing on " + s.label, s.accent);
             SendLcdTitle();
         }
 
         private void SendLcdTitle()
         {
-            if (_song < 0 || !(player.Synthesizer is MT32SynthesizerAsset)) return;
+            if (_song < 0 || !(player.Synthesizer is LASynthesizerAsset)) return;
             var title = _assets.songs[_song].title;
             if (title.StartsWith("The ")) title = title.Substring(4);
-            player.SendSysEx(MT32SysEx.DisplayMessage(title.Length > 20 ? title.Substring(0, 20) : title));
+            player.SendSysEx(LASysEx.DisplayMessage(title.Length > 20 ? title.Substring(0, 20) : title));
         }
 
         private void TogglePlay()
@@ -383,7 +383,7 @@ namespace Sonority.Demos
             }
             _voices.text = "Synth voices " + _snap.VoiceCount + "   ·   peak " + DemoUI.Db(Mathf.Max(_snap.PeakLeft, _snap.PeakRight));
 
-            if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && player.Synthesizer is MT32SynthesizerAsset mt && mt.TryGetRunningInstance(out var synth))
+            if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && player.Synthesizer is LASynthesizerAsset mt && mt.TryGetRunningInstance(out var synth))
                 _lcd.Text = synth.DisplayText;
         }
 

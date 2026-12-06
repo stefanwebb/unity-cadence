@@ -56,7 +56,7 @@ namespace StefanWebb.Sound
                  "counts as active while voices sound, so its ducking rules fire. Use this or a SoundBusRouting, not both.")]
         [SerializeField] private SoundBus bus;
 
-        [Tooltip("SysEx files sent to the synth whenever it is created (e.g. an MT-32 patch setup).")]
+        [Tooltip("SysEx files sent to the synth whenever it is created (e.g. an MT-32-format patch setup).")]
         [SerializeField] private SysExAsset[] startupSysEx = Array.Empty<SysExAsset>();
 
         private volatile SynthAudioOutput _output;
