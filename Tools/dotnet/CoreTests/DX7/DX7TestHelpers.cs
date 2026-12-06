@@ -86,6 +86,57 @@ namespace StefanWebb.Sound.Tests.DX7
             return Math.Sqrt(h) / Math.Max(1e-12, fund);
         }
 
+        /// <summary>Magnitude spectrum (Hann window, radix-2 FFT) of <paramref name="n"/> samples (n a power of two).</summary>
+        public static double[] Spectrum(float[] x, int start, int n)
+        {
+            var re = new double[n];
+            var im = new double[n];
+            for (var i = 0; i < n; i++)
+            {
+                var idx = start + i;
+                re[i] = (idx < x.Length ? x[idx] : 0) * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (n - 1)));
+            }
+            for (int i = 1, j = 0; i < n; i++)
+            {
+                var bit = n >> 1;
+                for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+                j ^= bit;
+                if (i < j) { (re[i], re[j]) = (re[j], re[i]); (im[i], im[j]) = (im[j], im[i]); }
+            }
+            for (var len = 2; len <= n; len <<= 1)
+            {
+                var ang = -2 * Math.PI / len;
+                for (var i = 0; i < n; i += len)
+                for (var k = 0; k < len / 2; k++)
+                {
+                    double wr = Math.Cos(ang * k), wi = Math.Sin(ang * k);
+                    int a = i + k, c = i + k + len / 2;
+                    var tr = re[c] * wr - im[c] * wi;
+                    var ti = re[c] * wi + im[c] * wr;
+                    re[c] = re[a] - tr; im[c] = im[a] - ti;
+                    re[a] += tr; im[a] += ti;
+                }
+            }
+            var mag = new double[n / 2];
+            for (var i = 0; i < n / 2; i++) mag[i] = Math.Sqrt(re[i] * re[i] + im[i] * im[i]);
+            return mag;
+        }
+
+        /// <summary>Spectral centroid in Hz (power-weighted) of a 4096-sample segment.</summary>
+        public static double Centroid(float[] x, int start, int rate = Rate)
+        {
+            const int n = 4096;
+            var mag = Spectrum(x, start, n);
+            double num = 0, den = 0;
+            for (var i = 1; i < mag.Length; i++)
+            {
+                var p = mag[i] * mag[i];
+                num += p * i * rate / (double)n;
+                den += p;
+            }
+            return den > 0 ? num / den : 0;
+        }
+
         /// <summary>RMS envelope in windows of <paramref name="window"/> samples.</summary>
         public static double[] RmsEnvelope(float[] x, int window)
         {

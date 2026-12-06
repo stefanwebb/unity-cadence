@@ -1,0 +1,187 @@
+using System;
+using System.IO;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.DX7;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace StefanWebb.Sound.Tests.DX7
+{
+    public class DX7BuiltInBankTests
+    {
+        private readonly ITestOutputHelper _out;
+        private const int Rate = DX7TestHelpers.Rate;
+
+        public DX7BuiltInBankTests(ITestOutputHelper output) { _out = output; }
+
+        private static string PackageRoot =>
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../Packages/com.stefanwebb.sound"));
+
+        [Fact]
+        public void BuiltInBanks_AreValidBulkDumpsMatchingTheSyxFiles()
+        {
+            for (var b = 0; b < DX7BuiltInBanks.Count; b++)
+            {
+                var bytes = DX7BuiltInBanks.GetSysEx(b);
+                Assert.Equal(4104, bytes.Length);
+                var bank = DX7Bank.FromSysEx(bytes);
+                Assert.NotNull(bank);
+                Assert.True(bank.ChecksumValid);
+                var file = Path.Combine(PackageRoot, "SoundBanks/DX7", DX7BuiltInBanks.Names[b] + ".syx");
+                Assert.True(File.Exists(file), file);
+                Assert.Equal(bytes, File.ReadAllBytes(file));
+                // Names are unique and non-empty
+                var names = new System.Collections.Generic.HashSet<string>();
+                foreach (var v in bank.Voices) { Assert.False(string.IsNullOrWhiteSpace(v.Name)); Assert.True(names.Add(v.Name), v.Name); }
+            }
+        }
+
+        [Fact]
+        public void BuiltInBanks_MatchTheDesignSource()
+        {
+            var defs = new[] { SonorityBankDesign.Bank1(), SonorityBankDesign.Bank2() };
+            for (var b = 0; b < 2; b++)
+            {
+                var bank = DX7BuiltInBanks.Create(b);
+                for (var i = 0; i < 32; i++)
+                {
+                    var design = defs[b][i].P;
+                    var built = bank.Voices[i];
+                    Assert.Equal(design.Name, built.Name);
+                    Assert.Equal(design.Algorithm, built.Algorithm);
+                    // Only carrier output levels may differ (levelling).
+                    for (var o = 0; o < 6; o++)
+                    {
+                        Assert.Equal(design.Operators[o].FrequencyCoarse, built.Operators[o].FrequencyCoarse);
+                        Assert.Equal(design.Operators[o].Rates, built.Operators[o].Rates);
+                        if (!DX7Algorithms.IsCarrier(design.Algorithm, o))
+                            Assert.Equal(design.Operators[o].OutputLevel, built.Operators[o].OutputLevel);
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void EveryBuiltInPatch_RendersFiniteNonSilentAudioWithoutClipping()
+        {
+            for (var b = 0; b < DX7BuiltInBanks.Count; b++)
+            {
+                var bank = DX7BuiltInBanks.Create(b);
+                for (var v = 0; v < 32; v++)
+                {
+                    foreach (var note in new[] { 36, 60, 84 })
+                    {
+                        var s = DX7TestHelpers.CreateSynth(bank.Voices[v]);
+                        var x = DX7TestHelpers.PlayNote(s, note, 127, 0.6, 0.6);
+                        var name = $"{DX7BuiltInBanks.Names[b]} #{v + 1} {bank.Voices[v].Name} note {note}";
+                        Assert.True(TestUtil.AllFinite(x), name + " NaN/Inf");
+                        var peak = TestUtil.Peak(x);
+                        Assert.True(peak < 1f, $"{name} peak {peak}");
+                        var rms = TestUtil.Rms(x, 0, Rate / 2);
+                        Assert.True(rms > 1e-3, $"{name} is silent (rms {rms})");
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void GmMap_PointsAtTheIntendedPatches()
+        {
+            string Name(int program)
+            {
+                DX7GmMap.GetMelodic(program, out var bank, out var voice);
+                return DX7BuiltInBanks.Create(bank).Voices[voice].Name;
+            }
+            Assert.Equal("FM PIANO", Name(0));
+            Assert.Equal("TINE EP", Name(4));
+            Assert.Equal("PIPE ORGAN", Name(19));
+            Assert.Equal("NYLON GTR", Name(24));
+            Assert.Equal("ELEC BASS", Name(33));
+            Assert.Equal("STRINGS", Name(48));
+            Assert.Equal("SOLO BRASS", Name(56));
+            Assert.Equal("SAX", Name(65));
+            Assert.Equal("FLUTE", Name(73));
+            Assert.Equal("SQUARE LD", Name(80));
+            Assert.Equal("SITAR", Name(104));
+            Assert.Equal("EXPLOSION", Name(127));
+
+            string Drum(int key)
+            {
+                Assert.True(DX7GmMap.TryGetDrum(key, out var bank, out var voice, out _));
+                return DX7BuiltInBanks.Create(bank).Voices[voice].Name;
+            }
+            Assert.Equal("KICK", Drum(36));
+            Assert.Equal("SNARE", Drum(38));
+            Assert.Equal("CLOSED HAT", Drum(42));
+            Assert.Equal("OPEN HAT", Drum(46));
+            Assert.Equal("CRASH", Drum(49));
+            Assert.Equal("RIDE", Drum(51));
+            Assert.Equal("TOM", Drum(45));
+            Assert.Equal("COWBELL", Drum(56));
+            Assert.False(DX7GmMap.TryGetDrum(20, out _, out _, out _));
+        }
+
+        [Fact]
+        public void GmDrums_PlayOnChannel10AndEndByThemselves()
+        {
+            var s = new DX7Synthesizer { GeneralMidiMapping = true };
+            s.Initialize(Rate);
+            var (x, _) = TestUtil.Render(s, 4.0, 512, pos =>
+            {
+                var beat = pos / 512;
+                if (beat % 12 == 0)
+                {
+                    var key = new[] { 36, 42, 38, 42, 36, 46, 38, 49, 45, 47, 50, 51 }[(beat / 12) % 12];
+                    s.ProcessMidiMessage(MidiMessage.NoteOn(9, key, 110));
+                    s.ProcessMidiMessage(MidiMessage.NoteOff(9, key)); // drums ignore note off
+                }
+            });
+            Assert.True(TestUtil.AllFinite(x));
+            Assert.True(TestUtil.Peak(x) < 1f);
+            Assert.True(TestUtil.Rms(x) > 0.005);
+            TestUtil.SaveWav("dx7-gm-drums", x, x, Rate);
+            TestUtil.Render(s, 8.0);
+            Assert.Equal(0, s.ActiveVoiceCount);
+        }
+
+        [Fact]
+        public void RenderDemoOfAllPatches()
+        {
+            // A short phrase per patch: a chord for sustained sounds, a little melody for the rest.
+            for (var b = 0; b < DX7BuiltInBanks.Count; b++)
+            {
+                var bank = DX7BuiltInBanks.Create(b);
+                var s = new DX7Synthesizer();
+                s.Initialize(Rate);
+                s.SetBanks(new[] { bank });
+                var l = new System.Collections.Generic.List<float>();
+                var r = new System.Collections.Generic.List<float>();
+                for (var v = 0; v < 32; v++)
+                {
+                    s.ProcessMidiMessage(MidiMessage.ProgramChange(0, v));
+                    var perc = SonorityBankDesign.Percussive.Contains(bank.Voices[v].Name);
+                    int[] notes = perc ? new[] { 48, 55, 60, 67 } : new[] { 48, 52, 55, 60, 64, 67, 72 };
+                    var step = perc ? 0.35 : 0.18;
+                    var (ol, or) = TestUtil.Render(s, notes.Length * step + 1.6, 480, pos =>
+                    {
+                        var t = pos / (double)Rate;
+                        var idx = (int)(t / step);
+                        if (Math.Abs(t - idx * step) < 0.5 * 480.0 / Rate && idx < notes.Length)
+                            s.ProcessMidiMessage(MidiMessage.NoteOn(0, notes[idx], 100));
+                        if (Math.Abs(t - (notes.Length * step + 0.6)) < 0.5 * 480.0 / Rate)
+                            foreach (var n in notes) s.ProcessMidiMessage(MidiMessage.NoteOff(0, n));
+                    });
+                    l.AddRange(ol);
+                    r.AddRange(or);
+                    s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.AllSoundOff, 0));
+                }
+                var la = l.ToArray();
+                var ra = r.ToArray();
+                Assert.True(TestUtil.AllFinite(la));
+                Assert.True(TestUtil.Peak(la) < 1f, $"demo peak {TestUtil.Peak(la)}");
+                var path = TestUtil.SaveWav("dx7-demo-" + DX7BuiltInBanks.Names[b].Replace(' ', '-').ToLowerInvariant(), la, ra, Rate);
+                _out.WriteLine(path);
+            }
+        }
+    }
+}

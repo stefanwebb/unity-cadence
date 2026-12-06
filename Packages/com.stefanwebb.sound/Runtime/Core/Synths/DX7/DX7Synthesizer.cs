@@ -33,8 +33,10 @@ namespace StefanWebb.Sound.Synths.DX7
         private const int ChunkFrames = 1024;
         private const int SubBlocksPerChunk = ChunkFrames / SubBlock;
         private const int FadeSubBlocks = 4;
-        private const float VoiceOutputGain = 0.35f;
-        private const float ModulationScale = 4294967296f; // one phase cycle per unit of modulator output
+        private const float VoiceOutputGain = 0.5f;
+        // A full-scale modulator (output level 99, EG at maximum) deviates the carrier's phase by
+        // ±2 cycles, i.e. a modulation index of 4π, like the hardware.
+        private const float ModulationScale = 2f * 4294967296f;
         private const float SilenceGain = 2e-5f;
 
         private sealed class Channel
@@ -403,6 +405,7 @@ namespace StefanWebb.Sound.Synths.DX7
         /// <inheritdoc />
         protected override void OnNoteOn(int channel, int note, int velocity)
         {
+            DrainQueue(); // so a patch queued just before this note is heard on it
             var ch = _ch[channel];
             if (IsDrumChannel(channel))
             {
@@ -849,7 +852,7 @@ namespace StefanWebb.Sound.Synths.DX7
                 {
                     var mask = p.ModMask[o];
                     if (o == p.FeedbackTarget && p.FeedbackScale > 0f && mask == 0)
-                        RenderFeedback(ref v.Phase[o], _inc[o], g0, dg, ref v.Fb1, ref v.Fb2, p.FeedbackScale * ModulationScale, outBuf, n);
+                        RenderFeedback(ref v.Phase[o], _inc[o], g0, dg, ref v.Fb1, ref v.Fb2, p.FeedbackScale * 4294967296f, outBuf, n);
                     else if (mask == 0)
                         RenderPlain(ref v.Phase[o], _inc[o], g0, dg, outBuf, n);
                     else
@@ -1082,7 +1085,7 @@ namespace StefanWebb.Sound.Synths.DX7
         {
             var sine = DX7Tables.Sine;
             var inv = 1f / n;
-            var fbScale = p.FeedbackScale * ModulationScale;
+            var fbScale = p.FeedbackScale * 4294967296f;
             float g6 = v.Gain[5], g5 = v.Gain[4], g4 = v.Gain[3];
             float d6 = (_gainTarget[5] - g6) * inv, d5 = (_gainTarget[4] - g5) * inv, d4 = (_gainTarget[3] - g4) * inv;
             uint p6 = v.Phase[5], p5 = v.Phase[4], p4 = v.Phase[3];

@@ -125,8 +125,8 @@ namespace StefanWebb.Sound.Tests.DX7
                 p.Operators[1].OutputLevel = ol;
                 var s = DX7TestHelpers.CreateSynth(p);
                 var x = DX7TestHelpers.PlayNote(s, 57, 127, 0.4);
-                var h = DX7TestHelpers.HarmonicRatio(x, Rate / 5, 9600, 220, 20);
-                _out.WriteLine($"OP2 level {ol}: {h:F4}");
+                var h = DX7TestHelpers.Centroid(x, Rate / 5);
+                _out.WriteLine($"OP2 level {ol}: centroid {h:F1} Hz");
                 Assert.True(h > prev);
                 prev = h;
             }
