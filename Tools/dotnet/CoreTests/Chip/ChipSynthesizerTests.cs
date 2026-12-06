@@ -418,6 +418,31 @@ namespace StefanWebb.Sound.Tests.Chip
         }
 
         [Fact]
+        public void Clean_NoteBoundaries_AreClickFree()
+        {
+            var inst = ChipTestUtil.Plain(ChipWaveform.Triangle);
+            inst.ReleaseTicks = 0; // hard cut: the clean mode must still ramp out
+            var s = ChipTestUtil.SingleInstrument(inst, ChipOutputMode.Clean);
+            var events = new List<ChipTestUtil.Event>
+            {
+                new ChipTestUtil.Event(0.05, MidiMessage.NoteOn(0, 45, 127)),
+                new ChipTestUtil.Event(0.30, MidiMessage.NoteOff(0, 45)),
+            };
+            var (l, _) = ChipTestUtil.RenderEvents(s, events, 0.5);
+            float steadyMax = 0f, overallMax = 0f, peak = 0f;
+            for (var i = 1; i < l.Length; i++)
+            {
+                var d = Math.Abs(l[i] - l[i - 1]);
+                overallMax = Math.Max(overallMax, d);
+                if (i > 0.1 * 48000 && i < 0.28 * 48000) steadyMax = Math.Max(steadyMax, d);
+                peak = Math.Max(peak, Math.Abs(l[i]));
+            }
+            Assert.True(peak > 0.05f);
+            Assert.True(overallMax < steadyMax * 4f, $"click: max step {overallMax} vs steady {steadyMax}");
+            Assert.Equal(0, s.ActiveVoiceCount);
+        }
+
+        [Fact]
         public void Reset_SilencesEverything()
         {
             var s = new ChipSynthesizer();
