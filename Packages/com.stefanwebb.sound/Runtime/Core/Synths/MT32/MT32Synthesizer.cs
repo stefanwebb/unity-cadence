@@ -110,6 +110,18 @@ namespace StefanWebb.Sound.Synths.MT32
             for (var i = 0; i < PartCount; i++) _controls[i] = new LaPartControls();
         }
 
+        /// <summary>
+        /// Generates the shared PCM bank, presets and rhythm timbres now (about 0.1–0.3 s the first time,
+        /// instant afterwards). Thread-safe; call it during loading (or from a worker thread) so that
+        /// <see cref="ISynthesizer.Initialize"/> never does the work on the audio thread.
+        /// </summary>
+        public static void WarmUp()
+        {
+            _ = MT32PcmBank.Shared;
+            MT32Presets.GetPresetBytes(0);
+            MT32RhythmBank.GetTimbreBytes(0);
+        }
+
         /// <inheritdoc />
         public override string Name => "MT-32 LA";
 

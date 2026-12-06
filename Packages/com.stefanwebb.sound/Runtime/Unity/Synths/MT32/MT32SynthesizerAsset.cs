@@ -81,6 +81,7 @@ namespace StefanWebb.Sound
         /// <summary>Creates a new, uninitialised <see cref="MT32Synthesizer"/> configured from this asset.</summary>
         public MT32Synthesizer CreateMT32()
         {
+            MT32Synthesizer.WarmUp(); // generate the PCM bank here on the main thread, not in Initialize on the audio thread
             var s = new MT32Synthesizer
             {
                 PartialLimitEnabled = partialLimit,
