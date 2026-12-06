@@ -1,52 +1,159 @@
 ---
 title: "MIDI and synthesizer components"
 sidebarTitle: "MIDI and synths"
-description: "Reference for MidiPlayer, SynthesizerSource, SynthesizerAsset and its subclasses, and MIDI and SysEx assets."
+description: "Reference for MidiPlayer, SynthesizerSource, MidiFileAsset, SysExAsset, ChannelSynthOverride, SynthesizerAsset and the built-in synthesizer assets."
 icon: "piano"
 ---
 
-The components and assets that host synthesizers and play MIDI inside Unity. They live in the `StefanWebb.Sound` namespace of the `StefanWebb.Sound` assembly.
+The components and assets that host synthesizers and play MIDI inside Unity. They live in the `StefanWebb.Sound` namespace of the `StefanWebb.Sound` assembly. The engine-free types they wrap (`MidiPlaybackEngine`, `MidiSequence`, `MidiFile`...) are in [`StefanWebb.Sound.Midi`](/api-reference/core/midi); the synth engines are in [`StefanWebb.Sound.Synths.*`](/api-reference/core/synths).
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Sound;        // MidiPlayer, SynthesizerSource, MidiFileAsset, synthesizer assets
+using StefanWebb.Sound.Midi;   // MidiSequence, MidiMessage, TransitionTiming, SequencerState...
 ```
 
-## SynthesizerAsset
+All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
 
-```csharp
-public abstract class SynthesizerAsset : ScriptableObject
-```
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`MidiPlayer`](#midiplayer) | MonoBehaviour | Plays MIDI songs through synthesizers, with events, looping, channel control and song changes. |
+| [`SynthesizerSource`](#synthesizersource) | MonoBehaviour | Hosts one synthesizer for live MIDI from scripts. |
+| [`MidiFileAsset`](#midifileasset) | ScriptableObject | An imported (or runtime-created) Standard MIDI File. |
+| [`SysExAsset`](#sysexasset) | ScriptableObject | An imported `.syx` file. |
+| [`ChannelSynthOverride`](#channelsynthoverride) | serializable class | Routes a channel range of a `MidiPlayer` to another synthesizer. |
+| [`SynthesizerAsset`](#synthesizerasset) | abstract ScriptableObject | Base class of every synthesizer asset. |
+| [`SineSynthesizerAsset`](#sinesynthesizerasset) · [`OPLSynthesizerAsset`](#oplsynthesizerasset) · [`OPLBankAsset`](#oplbankasset) · [`ChipSynthesizerAsset`](#chipsynthesizerasset) | ScriptableObjects | The built-in synthesizer assets available today. |
 
-A project asset that configures and creates a synthesizer (a SoundFont sampler, a DX7, an MT-32...). MIDI players and music systems reference one of these and call `CreateSynthesizer` once per playback instance. <Badge color="teal">Main thread</Badge>
+## MidiPlayer
 
-<ResponseField name="CreateSynthesizer()" type="abstract ISynthesizer">
-  Creates a new, **uninitialized** synthesizer configured from this asset. The host calls [`ISynthesizer.Initialize`](/api-reference/core/synthesis#isynthesizer) with the output sample rate before rendering. Implementations may load and parse data here.
-</ResponseField>
+`public sealed class MidiPlayer : MonoBehaviour` · **Add Component > Sonority > MIDI Player** · `[RequireComponent(typeof(AudioSource))]` · `[DisallowMultipleComponent]`
 
-Every synthesizer ships a subclass with `[CreateAssetMenu(menuName = "Sonority/Synthesizers/...")]`, so it appears under **Create > Sonority > Synthesizers**. To write your own, see [Custom synthesizers](/synthesizers/custom-synthesizers).
+Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synthesizer on this GameObject's `AudioSource`, sample-accurately, rendering in `OnAudioFilterRead`. The API forwards to the thread-safe `Engine`; song events are queued by the audio thread and raised in `Update` as C# events and UnityEvents. Channels, bars and beats are **zero-based** in code; the Inspector shows channels 1–16. Guide: [MidiPlayer component](/midi/midi-player).
 
-### SineSynthesizerAsset
+**Serialized fields** (private; use the properties):
 
-```csharp
-public sealed class SineSynthesizerAsset : SynthesizerAsset
-```
-
-Creates a [`SineSynthesizer`](/api-reference/core/synthesis#sinesynthesizer), a dependency-free fallback synth. Menu: **Create > Sonority > Synthesizers > Sine (Test)**.
-
-| Field | Type | Default | Range |
+| Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `polyphony` | `int` | 32 | 1–128 |
-| `volume` | `float` | 1 | 0–2 |
+| `song` | `MidiFileAsset` | null | The song. |
+| `playOnAwake` | `bool` | true | Start when enabled. |
+| `loop` | `bool` | true | Loop (song loop points if present, else the whole song). |
+| `loopCount` | `int` (min −1) | −1 | Loops before playing to the end; −1 = forever. |
+| `synthesizer` | `SynthesizerAsset` | null | Default synth for all channels; null = sine synth. |
+| `channelOverrides` | `List<ChannelSynthOverride>` | empty | Per-channel-range synths. |
+| `startupSysEx` | `SysExAsset[]` | empty | Sent to the synths whenever they're created. |
+| `tempoScale` | `float` 0.25–4 | 1 | Speed multiplier. |
+| `transpose` | `int` −24–24 | 0 | Semitones (drum channel excluded). |
+| `volume` | `float` 0–2 | 1 | Output gain. |
+| `spatialize` | `bool` | false | Multiply by the AudioSource's signal so its volume and 3D settings apply. |
+| `beatEvents` | `bool` | true | Raise beat and bar events. |
+| `onMarker` · `onCuePoint` · `onLyric` | `UnityEvent<string>` | | Marker / cue point / lyric reached. |
+| `onBeat` | `UnityEvent<int, int>` | | Beat started (bar, beat). |
+| `onBar` | `UnityEvent<int>` | | Bar started. |
+| `onLooped` · `onFinished` | `UnityEvent` | | Looped; non-looping song finished. |
 
-### Built-in synthesizer assets
+**Transport**
 
-{/* TODO(phase2) */}
+| Member | Description |
+| --- | --- |
+| `void Play()` | Plays or resumes the current song. If the player is disabled, plays when it's enabled. |
+| `void Play(MidiFileAsset asset)` · `void Play(MidiFile file)` · `void Play(MidiSequence sequence)` | Loads and plays from the start. `Play(MidiFile)` compiles a sequence on each call. |
+| `void Stop(bool immediate = false)` · `void Pause()` · `void Resume()` · `void TogglePause()` | Stop and rewind (immediate cuts tails); pause releases notes. |
+| `void Seek(double seconds)` · `void SeekTicks(long tick)` · `void SeekBar(int bar, int beat = 0)` | Seek with controller chase. |
+| `void JumpToMarker(string markerName)` | Jumps to the first marker with this name (case-insensitive). |
+| `int QueueSong(MidiFileAsset next, TransitionTiming timing, long startTick = 0, string markerName = null)` · `int QueueSong(MidiSequence next, ...)` | Seamless song change at a musical moment. Returns the transition id, 0 if it started immediately because nothing was loaded, or −1. |
+
+**State and settings**
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `Song` | `MidiFileAsset` | Get/set. Setting it while playing switches to the new song from its start. |
+| `Synthesizer` | `SynthesizerAsset` | Get/set. Setting it in Play mode recreates the synths, keeping the position. |
+| `ChannelOverrides` | `List<ChannelSynthOverride>` | Call `Rebuild()` after editing at runtime. |
+| `CurrentSequence` | `MidiSequence` | The sequence loaded or playing. |
+| `PlayOnAwake` · `Loop` · `LoopCount` | `bool` · `bool` · `int` | Live settings. |
+| `TempoScale` | `float` | Clamped to 0.01–100. |
+| `Transpose` | `int` | Clamped to −48–48. |
+| `Volume` | `float` | 0–2. |
+| `Spatialize` | `bool` | See [Spatialize](/midi/synthesizer-source#2d-or-3d-the-spatialize-switch). |
+| `State` · `IsPlaying` · `IsPaused` | `SequencerState` · `bool` | As of the last audio block. |
+| `PositionTicks` · `PositionSeconds` · `MusicalPosition` | `long` · `double` · `MusicalPosition` | Position (zero-based musical position; `ToString()` is one-based). |
+| `DurationSeconds` · `LengthTicks` · `BarCount` · `LoopsCompleted` | | Song size and loops done. |
+| `Engine` | `MidiPlaybackEngine` | The thread-safe engine; null while disabled. Recreated when the synthesizer or audio configuration changes. |
+| `Activity` | `MidiActivityMonitor` | Per-channel activity; null while disabled. |
+
+**Channels and live MIDI**
+
+| Member | Description |
+| --- | --- |
+| `void SetChannelVolume(int channel, float gain)` | Multiplier 0–1 on top of the song's own volume. |
+| `void FadeChannel(int channel, float target, double seconds)` · `void FadeChannelBeats(int channel, float target, double beats)` · `void FadeChannels(int channelMask, float target, double seconds)` | Linear fades. Mask bit 0 = channel 0. |
+| `float GetChannelVolume(int channel)` | Current multiplier, including fades. |
+| `void SetChannelMute(int, bool)` · `bool IsChannelMuted(int)` · `void SetChannelSolo(int, bool)` · `bool IsChannelSoloed(int)` | Mute and solo. Survive rebuilds. |
+| `int GetChannelProgram(int channel)` · `void GetActivity(MidiActivitySnapshot snapshot)` | Last program; allocation-free activity snapshot. |
+| `void Send(MidiMessage message)` · `void SendSysEx(byte[] message)` · `void AllNotesOff()` | Live MIDI alongside the song (block-accurate). |
+| `void Rebuild(bool keepPosition = true)` | Recreates synths and engine (after editing overrides or a synth asset's settings). |
+
+**Events** (raised on the main thread in `Update`)
+
+| Event | Description |
+| --- | --- |
+| `event Action<string> MarkerReached` · `CuePointReached` · `LyricReached` · `TextReached` | Text meta events. |
+| `event Action<int, int> BeatReached` · `event Action<int> BarReached` | Beats and bars (zero-based; require `beatEvents`). |
+| `event Action Looped` · `Finished` · `Started` | Transport events. |
+| `event Action<SequencerEvent> SequencerEventRaised` | Every event, raw. |
+| `event Action<MidiPlaybackEngine> EngineCreated` | After the engine was (re)created; re-attach listeners here. |
+| `UnityEvent<string> OnMarker` · `OnCuePoint` · `OnLyric` · `UnityEvent<int, int> OnBeat` · `UnityEvent<int> OnBar` · `UnityEvent OnLooped` · `OnFinished` | The serialized UnityEvents. |
+
+## SynthesizerSource
+
+`public sealed class SynthesizerSource : MonoBehaviour` · **Add Component > Sonority > Synthesizer Source** · `[RequireComponent(typeof(AudioSource))]` · `[DisallowMultipleComponent]`
+
+Hosts a synthesizer on an `AudioSource` so it can be played live from scripts and routed through mixer groups. Renders in `OnAudioFilterRead` at `AudioSettings.outputSampleRate`. All MIDI methods are thread-safe: messages are queued lock-free and applied at the start of the next audio block. Guide: [SynthesizerSource component](/midi/synthesizer-source).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `synthesizer` | `SynthesizerAsset` | null | The synth to host; null = sine synth. |
+| `spatialize` | `bool` | false | Multiply by the AudioSource's signal (volume, 3D, panning apply). |
+| `volume` | `float` 0–2 | 1 | Output gain. |
+| `startupSysEx` | `SysExAsset[]` | empty | Sent whenever the synth is created. |
+
+| Member | Description |
+| --- | --- |
+| `SynthesizerAsset Synthesizer` | Get/set; setting it recreates the synth (sounding notes stop). |
+| `float Volume` · `bool Spatialize` | Live settings. |
+| `bool IsReady` | True once the synth is created and rendering. |
+| `ISynthesizer SynthesizerInstance` | The live synth. **Audio-thread object**: don't call its methods from the main thread. |
+| `MidiPlaybackEngine Engine` · `MidiActivityMonitor Activity` | The engine wrapping the synth (can also play sequences) and its activity monitor; null while disabled. |
+| `int ActiveVoiceCount` · `int SampleRate` | Voices as of the last block; the synth's sample rate. |
+| `void Send(MidiMessage message)` | Any short message. <Badge color="gray">Any thread</Badge> |
+| `void NoteOn(int channel, int note, int velocity = 100)` · `void NoteOff(int channel, int note, int velocity = 0)` | Notes. <Badge color="gray">Any thread</Badge> |
+| `void ControlChange(int channel, int controller, int value)` · `void ProgramChange(int channel, int program)` · `void PitchBend(int channel, int value14)` | Controllers, programs, bend. <Badge color="gray">Any thread</Badge> |
+| `void SendSysEx(byte[] message)` | Complete `F0 … F7`; don't modify the array afterwards. <Badge color="gray">Any thread</Badge> |
+| `void AllNotesOff()` · `void Panic()` · `void ResetSynthesizer()` | Release notes; cut everything; power-on reset. <Badge color="gray">Any thread</Badge> |
+| `void GetActivity(MidiActivitySnapshot snapshot)` | Allocation-free activity snapshot. |
+| `void Rebuild()` | Recreates the synth (after changing the asset's settings). Also runs on `AudioSettings.OnAudioConfigurationChanged`. |
+| `event Action SynthesizerCreated` | After the synth was (re)created; re-send setup here. |
+
+## MidiFileAsset
+
+`public sealed class MidiFileAsset : ScriptableObject` · `[PreferBinarySerialization]`
+
+A Standard MIDI File in the project (`.mid`, `.midi`, `.rmi` and `.kar` import as this) or created at runtime from a `MidiFile` or `MidiBuilder`. Stores the raw bytes and parses them lazily; the parsed `File` and the `Sequence` are cached. Guide: [Importing .mid files](/midi/importer).
+
+| Member | Description |
+| --- | --- |
+| `byte[] Bytes` | The raw file contents (SMF or RMID). |
+| `MidiFile File` | The parsed file, or null if invalid. Treat as read-only. |
+| `MidiSequence Sequence` | The cached playback sequence, or null. Immutable; usable from any thread once obtained. |
+| `string ParseError` | Why parsing failed, or null. |
+| `double DurationSeconds` | Length at the song's own tempo (0 if invalid). |
+| `void SetBytes(byte[] data)` | Replaces the contents and clears the caches. |
+| `static MidiFileAsset Create(MidiFile file, string assetName = null)` | In-memory asset; the file is serialized immediately. Throws `ArgumentNullException` for null. |
+| `static MidiFileAsset Create(MidiBuilder builder, string assetName = null)` | Builds and wraps a composed song. |
 
 ## SysExAsset
 
-```csharp
-public sealed class SysExAsset : ScriptableObject
-```
+`public sealed class SysExAsset : ScriptableObject`
 
 A `.syx` file imported into the project: the raw bytes plus the individual `F0 … F7` messages. Used for DX7 voice banks, MT-32-style setup dumps (the kind adventure games sent at start-up) and any other device configuration. Every `.syx` file in your project imports as a `SysExAsset` automatically.
 
@@ -62,14 +169,118 @@ A `.syx` file imported into the project: the raw bytes plus the individual `F0 �
   Replaces the contents. Used by the importer and by code that builds dumps.
 </ResponseField>
 
-## MidiPlayer
+## ChannelSynthOverride
+
+`[Serializable] public sealed class ChannelSynthOverride`
+
+Routes a range of a `MidiPlayer`'s channels to a different synthesizer. Channel numbers here are **one-based** (1–16), as shown in the Inspector. Guide: [Channel routing](/midi/channel-routing).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `firstChannel` | `int` 1–16 | 1 | First channel sent to this synth. |
+| `lastChannel` | `int` 1–16 | 1 | Last channel (inclusive). |
+| `synthesizer` | `SynthesizerAsset` | null | The synth for these channels. Overrides sharing an asset share one instance. |
+| `channelOffset` | `int` −15–15 | 0 | Shifts the channel number on the way to this synth. |
+| `layerWithDefault` | `bool` | false | Also keep sending these channels to the default synth. |
+
+Constructors: `ChannelSynthOverride()`, `ChannelSynthOverride(int first, int last, SynthesizerAsset synth)` (one-based channels).
+
+## SynthesizerAsset
+
+```csharp
+public abstract class SynthesizerAsset : ScriptableObject
+```
+
+A project asset that configures and creates a synthesizer. MIDI players and music systems reference one of these and call `CreateSynthesizer` once per playback instance. <Badge color="teal">Main thread</Badge>
+
+<ResponseField name="CreateSynthesizer()" type="abstract ISynthesizer">
+  Creates a new, **uninitialized** synthesizer configured from this asset. The host calls [`ISynthesizer.Initialize`](/api-reference/core/synthesis#isynthesizer) with the output sample rate before rendering. Implementations may load and parse data here. The synth copies the asset's settings, so later edits to the asset only affect synths created afterwards.
+</ResponseField>
+
+Every synthesizer ships a subclass with `[CreateAssetMenu(menuName = "Sonority/Synthesizers/...")]`, so it appears under **Create > Sonority > Synthesizers**. To write your own, see [Custom synthesizers](/synthesizers/custom-synthesizers). If `CreateSynthesizer` throws or returns null, `MidiPlayer` and `SynthesizerSource` log the problem and fall back to a `SineSynthesizer`.
+
+### SineSynthesizerAsset
+
+`public sealed class SineSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > Sine (Test)**
+
+Creates a [`SineSynthesizer`](/api-reference/core/synthesis#sinesynthesizer), a dependency-free fallback synth.
+
+| Field | Type | Default | Range |
+| --- | --- | --- | --- |
+| `polyphony` | `int` | 32 | 1–128 |
+| `volume` | `float` | 1 | 0–2 |
+
+### OPLSynthesizerAsset
+
+`public sealed class OPLSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > OPL FM (AdLib)**
+
+Creates an `OPLSynthesizer`: a General MIDI synth in the style of an AdLib (OPL2) or Sound Blaster (OPL3) FM card, using the built-in *Sonority FM-AdLib GM* bank unless a bank asset is assigned. Guide: [OPL guide](/synthesizers/opl/guide).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bank` | `OPLBankAsset` | null | Instrument bank; null uses the built-in bank. |
+| `chipMode` | `OPLChipMode` | `OPL3` | `OPL2` (9 channels, 4 waveforms, mono) or `OPL3` (18 channels, 8 waveforms, 4-op, stereo). |
+| `renderMode` | `OPLRenderMode` | `Authentic` | `Authentic` runs the chip at its native 49,716 Hz with quantized pitch and resamples; `Clean` renders directly at the output rate. |
+| `voiceBudget` | `OPLChannelBudget` | `Authentic` | The chip's 9/18 channels with voice stealing, `Custom`, or `Unlimited`. |
+| `customChannels` | `int` 1–128 | 18 | Two-operator channels when the budget is `Custom`. |
+| `panMode` | `OPLPanMode` | `Smooth` | `Hardware` (OPL3 left/right/both), `Smooth` (equal-power MIDI pan) or `Mono`. OPL2 is always mono. |
+| `useBankLfoDepth` | `bool` | true | Take deep tremolo/vibrato flags from the bank (WOPL banks store them). |
+| `deepTremolo` · `deepVibrato` | `bool` | true · true | 4.8 dB instead of 1 dB tremolo; 14 instead of 7 cents vibrato (when not taken from the bank). |
+| `velocitySensitivity` | `float` 0–1 | 1 | How strongly velocity attenuates the carriers. |
+| `modWheelVibratoCents` | `float` 0–200 | 50 | Vibrato depth at full modulation wheel. |
+| `masterVolume` | `float` 0–2 | 1 | Output gain. |
+
+`OPLSynthesizerSettings CreateSettings()` returns the engine settings the asset describes; `CreateSynthesizer()` returns `new OPLSynthesizer(CreateSettings(), bank?.CreateRuntimeBank())` with `MasterVolume` applied.
+
+### OPLBankAsset
+
+`public sealed class OPLBankAsset : ScriptableObject` · **Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**
+
+An OPL instrument bank: 128 melodic programs and 128 percussion slots (by MIDI key). Importing a `.op2` (DMX), `.wopl`, `.ibk` or `.sbi` file creates a read-only one; the Create menu makes an editable copy of the built-in bank. Assign it to an `OPLSynthesizerAsset`. Guide: [OPL instrument banks](/synthesizers/opl/instrument-banks).
+
+| Member | Description |
+| --- | --- |
+| `OPLBank Bank` | The bank data. Edits apply to synthesizers created afterwards. |
+| `OPLBankFormat SourceFormat` | `Unknown` (created in the editor), `Sbi`, `Ibk`, `Op2` or `Wopl`. |
+| `void SetBank(OPLBank value, OPLBankFormat format)` | Replaces the data (used by the importer). |
+| `OPLBank CreateRuntimeBank()` | A deep copy for a synth instance, safe from later edits. |
+
+### ChipSynthesizerAsset
+
+`public sealed class ChipSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > Chiptune PSG**
+
+Creates a `ChipSynthesizer`: a chiptune programmable sound generator with pulse, triangle, noise and wavetable channels and tracker-style instruments. The instrument list, GM program map and drum kit are edited in the Inspector and default to the built-in *Sonority Chip* set. Guide: [Chiptune guide](/synthesizers/chip/guide).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mode` | `ChipOutputMode` | `Authentic` | `Authentic`: raw aliasing oscillators, 4-bit volume, hardware pitch steps, NES-style mixer. `Clean`: band-limited oscillators, smooth volume. |
+| `outputFilter` | `ChipOutputFilter` | `Famicom` | Console-style analogue output filter: `None`, `Nes`, `Famicom`, `Handheld`. |
+| `nonLinearMixer` | `bool` | true | Authentic mode: mix through NES-style non-linear DAC curves. |
+| `quantizePitch` | `bool` | true | Authentic mode: quantize pitches to what the hardware timers can produce. |
+| `limitVoices` | `bool` | false | Authentic mode: limit simultaneous voices per channel type (the oldest of a type is stolen). |
+| `voiceLimits` | `ChipVoiceLimits` | 2 pulse, 1 triangle, 1 noise, 1 wavetable | Per-type limits used when `limitVoices` is on. |
+| `maxVoices` | `int` 4–128 | 64 | Voice pool size: the polyphony ceiling in clean mode. |
+| `macroTickRate` | `float` 10–240 | 60 | Macro tick rate in Hz (60 = NTSC frame rate, 50 = PAL). |
+| `useGmProgramMap` | `bool` | true | Bank 0 programs go through the GM program map; off (or bank MSB ≥ 1), program *N* plays instrument *N*. |
+| `modWheelVibratoCents` | `float` 0–200 | 50 | Mod-wheel vibrato depth. |
+| `masterVolume` | `float` 0–2 | 1 | Linear output gain. |
+| `instruments` | `List<ChipInstrument>` | built-in set | Melodic instruments. Empty = the built-in *Sonority Chip* set. |
+| `programMap` | `int[128]` | built-in GM map | For each GM program, the index of the instrument to play. |
+| `drumKit` | `ChipDrumKit` | built-in kit | Drum kit for the percussion channel (MIDI channel 10). |
+
+| Method | Description |
+| --- | --- |
+| `void ResetToBuiltIn()` | Replaces instruments, program map and drum kit with the built-in set. |
+| `ChipInstrumentSet BuildInstrumentSet()` | A deep, sanitized copy (the built-in set if `instruments` is empty), so later Inspector edits don't touch a running synth. |
+| `void ApplySettings(ChipSynthesizer synth)` | Copies the output and voice settings onto a synth. |
+| `ChipSynthesizer CreateChipSynthesizer()` | A new, uninitialized, typed synth. `CreateSynthesizer()` returns the same. |
+
+### More synthesizer assets
 
 {/* TODO(phase2) */}
 
-## SynthesizerSource
+The SoundFont, DX7-compatible FM and MT-32-style LA synthesizer assets will be documented here.
 
-{/* TODO(phase2) */}
+## Internal helpers
 
-## MIDI assets
-
-{/* TODO(phase2) */}
+Two internal classes do the shared plumbing for the components above and aren't part of the public API: `SynthAudioOutput` (scratch buffers, writing stereo into Unity's interleaved buffer by overwriting or multiplying, and the constant-1.0 carrier clip) and `SynthesizerFactory` (creates a synth from an asset, falling back to the sine synth with a logged error).

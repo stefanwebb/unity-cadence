@@ -1,17 +1,396 @@
 ---
 title: "The sequencer"
-description: "Sample-accurate playback with tempo changes, loop points (markers and CC 111), seeking with controller chase, and per-channel mute, solo and fades."
+description: "Sample-accurate playback with tempo changes, loop points (markers and CC 111), seeking with controller chase, per-channel mute, solo and fades, and the jump and song-change hooks adaptive music is built on."
 icon: "audio-lines"
 ---
 
-The sequencer turns a MIDI file into a stream of timed messages, scheduled to the exact sample. It handles tempo maps, looping, seeking and per-channel control, and is the engine underneath `MidiPlayer` and the adaptive music systems.
+The sequencer turns a MIDI song into a stream of timed messages, scheduled to the exact sample. It handles tempo maps, looping, seeking and per-channel control, and it's the engine underneath `MidiPlayer`, `SynthesizerSource`, the offline renderer and the adaptive music systems. All of it lives in the engine-free core (`StefanWebb.Sound.Midi`), so it behaves identically in Unity, in tests and in command-line tools.
 
-## On this page
+## Three layers
 
-- Sample-accurate scheduling within audio buffers
-- Loop points from `loopStart`/`loopEnd` markers or CC 111, and loop counts
-- Seeking with controller chase (program, bank, volume, pan, pitch bend)
-- Per-channel mute, solo, volume and fades
-- Tempo scaling and transposition
+You'll meet the sequencer at one of three levels. Pick the highest one that does what you need.
 
-{/* TODO(phase2) */}
+```mermaid
+flowchart TB
+  subgraph Main["Main thread"]
+    MP["MidiPlayer<br/><small>component · Inspector · UnityEvents</small>"]
+  end
+  subgraph Any["Any thread"]
+    ENG["MidiPlaybackEngine<br/><small>thread-safe commands · published state · Render</small>"]
+  end
+  subgraph Audio["Audio thread"]
+    SEQ["MidiSequencer<br/><small>immediate · not thread-safe</small>"]
+    RT["MidiRouter → ISynthesizer(s)"]
+  end
+  MP -- "Play, Seek, FadeChannel…" --> ENG
+  ENG -- "lock-free command queue,<br/>drained at the start of each block" --> SEQ
+  SEQ -- "MidiMessage at the exact frame" --> RT
+  SEQ -. "SequencerEvent queue" .-> MP
+```
+
+| Layer | Who it's for | Threading |
+| --- | --- | --- |
+| [`MidiPlayer`](/midi/midi-player) | Most games. Drop it on a GameObject. | Main thread. Wraps an engine and raises song events in `Update`. |
+| `MidiPlaybackEngine` | Code that needs more than the player wraps: scheduled jumps, song changes at ticks, listeners, offline or custom hosts. | Every method is thread-safe except `Render`, which the audio thread calls. Commands take effect at the start of the next block. |
+| `MidiSequencer` | Listener callbacks, custom hosts, tests. | **Audio thread only.** Calls take effect immediately; inside a listener callback, at the exact frame of the event. |
+
+`MidiPlayer.Engine` and `SynthesizerSource.Engine` expose the engine; `engine.Sequencer` exposes the sequencer for code that already runs on the audio thread.
+
+## Sample-accurate scheduling
+
+Unity hands the audio thread buffers of a few hundred frames. If every MIDI event in a buffer were applied at its start, notes would land up to one buffer late: 5 to 20 ms of jitter, very audible on drums. The sequencer instead tells its host how many frames it may render before the next event is due, so the host can split each buffer exactly at event boundaries.
+
+The contract is three calls:
+
+| Call | Does |
+| --- | --- |
+| `ProcessDueEvents()` | Sends everything due at the current frame: volume-ramp updates, scheduled transitions, beats, loop jumps and song events. |
+| `FramesUntilNextEvent(maxFrames)` | How many frames can be rendered before the next event is due, between 1 and `maxFrames`. Call it after `ProcessDueEvents`. |
+| `Advance(frames)` | Moves time forward. `frames` must not exceed what `FramesUntilNextEvent` returned. |
+
+This is the loop `MidiPlaybackEngine.Render` runs for every audio block:
+
+```csharp Sample-accurate rendering
+// Audio thread. 'left'/'right' were cleared by the caller; ISynthesizer.Render ADDS into them.
+int frames = left.Length;
+int done = 0;
+while (done < frames)
+{
+    sequencer.ProcessDueEvents();                                // send all MIDI due at this exact frame
+    int segment = sequencer.FramesUntilNextEvent(frames - done); // frames until the next event (at least 1)
+    synth.Render(left.Slice(done, segment), right.Slice(done, segment));
+    sequencer.Advance(segment);
+    done += segment;
+}
+```
+
+An event at tick *T* is sent immediately before rendering frame `ceil(time(T) × sampleRate)`, independent of the buffer size: render a song in 64-frame blocks or 4096-frame blocks and every note starts on the same sample. Positions are computed from tempo *anchors*, not accumulated block by block, so there is no drift over a long song. `TempoMap.TicksToFrame(tick, sampleRate)` predicts the frame for you.
+
+<Info>
+  Because every built-in synth's `Render` adds into its output, `MidiPlaybackEngine.Render` simply calls `Render` on each synthesizer the router uses, for each segment. Several synths share one buffer with no extra copies. See [Channel routing](/midi/channel-routing).
+</Info>
+
+## The playback engine
+
+`MidiPlaybackEngine` is a complete player: a sequencer, a [`MidiRouter`](/midi/channel-routing) and the synths, plus a lock-free command queue so you can control it from the main thread.
+
+```csharp EngineOutsideUnity.cs
+using System;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.OPL;
+
+var synth = new OPLSynthesizer();                      // any ISynthesizer
+var engine = new MidiPlaybackEngine(synth, 48000);     // initializes the synth at 48 kHz
+engine.Load(MidiFile.Load("song.mid"));                // compiles to a MidiSequence on this thread
+engine.SetLoop(true);                                  // loop forever (markers / CC 111 respected)
+engine.Play();
+
+var left = new float[512];
+var right = new float[512];
+for (int block = 0; block < 100; block++)
+{
+    Array.Clear(left, 0, left.Length);                 // Render adds, so clear first
+    Array.Clear(right, 0, right.Length);
+    engine.Render(left, right);                        // runs queued commands, then renders 512 frames
+    while (engine.Events.TryDequeue(out SequencerEvent e)) Console.WriteLine(e);
+}
+```
+
+The constructor takes either one `ISynthesizer` (all 16 channels) or a `MidiRouter`, and initializes any synth whose `SampleRate` differs from the engine's. Inside Unity you rarely construct one yourself: `MidiPlayer` and `SynthesizerSource` build one at `AudioSettings.outputSampleRate` and render it in `OnAudioFilterRead`.
+
+<AccordionGroup>
+  <Accordion title="Threading model" icon="git-merge" defaultOpen>
+    - **Commands are queued.** Every public method except `Render` posts a command to a single-producer/single-consumer ring buffer (producers are serialized with a lock on the calling side; the audio thread never locks). `Render` drains the queue before it renders, so commands are **block-accurate**: they take effect at the start of the next buffer.
+    - **Need musical precision?** Don't time commands from `Update`. Schedule a jump or song change at a musical position (`ScheduleJump`, `QueueSequence`), or act inside an [`ISequencerListener`](#listener-callbacks) callback. Those happen on the exact frame.
+    - **State is published.** `State`, `PositionTicks`, `PositionSeconds`, `MusicalPosition`, `LoopsCompleted`, `CurrentSequence`, `RenderedFrames` and `GetChannelVolume(c)` are values the audio thread publishes after each block. `LoadedSequence` is the main-thread view, updated immediately when you call `Load`.
+    - **Events come back on a queue.** `engine.Events` is the consumer side of the sequencer's `SpscQueue<SequencerEvent>`. Exactly one thread may dequeue from it; `MidiPlayer` does so in `Update`.
+    - **`Invoke(action)`** runs a delegate on the audio thread at the start of the next block, with direct access to the `MidiSequencer`. The delegate must not allocate or block (create it once and reuse it).
+  </Accordion>
+  <Accordion title="Engine members at a glance" icon="list">
+    | Group | Members |
+    | --- | --- |
+    | Transport | `Load(MidiSequence)`, `Load(MidiFile)`, `Play()`, `Play(MidiSequence)`, `Pause()`, `Resume()`, `Stop(immediate)`, `Seek(tick)`, `SeekSeconds(s)`, `SeekBar(bar, beat)` |
+    | Looping | `SetLoop(enabled, count)`, `LoopEnabled`, `SetLoopRegion(start, end)`, `ClearLoopRegion()`, `SetUseSongLoopPoints(bool)` |
+    | Feel | `TempoScale`, `Transpose`, `SetEmitBeatEvents(bool)` |
+    | Jumps and songs | `JumpTo(tick)`, `JumpToMarker(name)`, `ScheduleJump(...)`, `QueueSequence(...)`, `CancelJump(id)`, `ClearScheduledJumps()`, `Invoke(action)` |
+    | Channels | `SetChannelVolume`, `FadeChannel`, `FadeChannelBeats`, `FadeChannels`, `SetChannelMute`, `SetChannelSolo`, `GetChannelVolume`, `IsChannelMuted`, `IsChannelSoloed` |
+    | Live MIDI | `SendMessage`, `SendSysEx`, `AllNotesOff`, `Panic`, `ResetSynthesizers` |
+    | Plumbing | `Sequencer`, `Router`, `Activity`, `Events`, `SampleRate`, `Render(left, right)` |
+
+    Full signatures are in the [API reference](/api-reference/core/midi#midiplaybackengine).
+  </Accordion>
+</AccordionGroup>
+
+## Transport
+
+| `SequencerState` | Meaning |
+| --- | --- |
+| `Stopped` | Not playing. The position is the start, or wherever `Seek` put it. |
+| `Playing` | Playing. |
+| `Paused` | Holding the current position. Notes were released (the synth keeps rendering their release tails). |
+| `Finished` | A non-looping song reached its end. `Play()` restarts it from the beginning. |
+
+- `Play()` from `Stopped` at tick 0, or from `Finished`, starts at the beginning and first resets every controller the song doesn't set itself, so a previous song's leftovers (a pitch bend, a sustain pedal, an odd volume) can't leak in.
+- `Pause()` releases sounding notes and lifts sustain pedals; `Resume()` (same as `Play()`) carries on from the same tick.
+- `Stop(immediate: false)` releases every note and pedal and rewinds. With `immediate: true` it also sends All Sound Off, cutting release tails.
+- `Load(sequence)` stops, releases notes, cancels scheduled jumps and rewinds. The synth keeps its state until the next `Play()` from the top. For a seamless change while playing use `QueueSequence`.
+
+## Seeking and controller chase
+
+Jumping into the middle of a song is only useful if every instrument sounds as though you'd played from the start. `Seek(tick)`, `SeekSeconds(seconds)` and `SeekBar(bar, beat)` (zero-based) all:
+
+<Steps>
+  <Step title="Release what's sounding">
+    Note Offs for every sounding note, and sustain and sostenuto pedals lifted.
+  </Step>
+  <Step title="Send any SysEx not yet sent">
+    Setup messages near the start of a song (a GM reset, an MT-32-style patch upload) are sent first, in order.
+  </Step>
+  <Step title="Chase each channel to the target">
+    For each of the 16 channels, the sequencer computes the state the song would have just before the target tick and sends whatever differs from what the synth last received: bank select and program, controllers (volume, pan, expression, modulation, sustain, effect sends...), RPN 0–2 (pitch-bend range, fine and coarse tuning), pitch bend and channel pressure.
+  </Step>
+  <Step title="Carry on">
+    Playback resumes at the target. Notes that started before it are not re-struck; they begin at their next Note On.
+  </Step>
+</Steps>
+
+Bank select, data entry, RPN/NRPN selection, CC 111 and the channel-mode messages (CC 120–127) are deliberately not chased; they're handled through the bank, program and RPN state instead, or are meaningless out of context. Jumps and loops chase the same way.
+
+<Note>
+  Seeks, jumps and loops only send state the song sets *before* the target; a controller the song never touches before that point keeps its current value. `Play()` from the top and song changes (`QueueSequence`) go further and return such controllers to their power-on defaults. SysEx events are sent once per playthrough: seeking backwards doesn't resend setup dumps.
+</Note>
+
+## Loop points
+
+Game music loops, often with an intro that plays once. The sequencer understands both conventions found in the wild, and lets you override them:
+
+<Tabs>
+  <Tab title="Markers">
+    A Marker or Cue Point meta event named `loopStart`, and optionally one named `loopEnd`. Names are compared case-insensitively, ignoring spaces, `_` and `-`, so `Loop Start`, `loop_start` and `LOOPSTART` all work. The first of each counts.
+  </Tab>
+  <Tab title="CC 111">
+    The first Control Change 111, on any channel, marks the loop start (the RPG Maker convention). The loop end is the end of the song. CC 111 itself is never chased.
+  </Tab>
+  <Tab title="Explicit region">
+    `SetLoopRegion(startTick, endTick)` on the engine or sequencer. Pass `-1` for either end to fall back to the song's point (or the song's bounds) for that end. `ClearLoopRegion()` removes it.
+  </Tab>
+</Tabs>
+
+**Which loop wins.** The loop start is the explicit start if set, else the song's loop start (if `UseSongLoopPoints`, the default), else tick 0. The loop end is the explicit end if set, else the song's `loopEnd` marker (same condition), else the end of the song. When a song has both, a `loopStart` marker beats CC 111; a `loopEnd` marker without a `loopStart` loops back to the CC 111 position, or to the top. A `loopEnd` at or before the loop start is ignored.
+
+Looping only happens while `LoopEnabled` is on (`MidiPlayer`'s **Loop** checkbox, `engine.SetLoop(true)`). `LoopCount` limits how many times playback jumps back (−1, the default, is forever); after the last loop the song plays on through the loop end to its real end. `LoopsCompleted` counts loops since the song started, and each one queues a `Looped` event.
+
+At the seam the sequencer sends the Note Offs due exactly at the loop end, releases anything still sounding, jumps, and chases controllers to the loop start, so a song whose loop-start bar sets a different program or volume than its last bar still loops cleanly.
+
+<Accordion title="What happens at the end of a song" icon="flag">
+  When playback reaches the end of the song, the sequencer tries these in order:
+
+  1. A transition scheduled with `TransitionTiming.SongEnd` fires (a jump or a queued song).
+  2. If looping is on and loops remain, it loops.
+  3. The listener's `OnSongEnd` gets a chance to jump or queue another song with `TransitionTiming.Immediate`.
+  4. Otherwise it releases every note, enters `Finished` and queues a `Finished` event.
+</Accordion>
+
+## Channel mute, solo, volume and fades
+
+Each of the 16 channels has a volume **multiplier**, linear 0–1, applied on top of whatever the song does with CC 7 and CC 11. 1 means "as the song wrote it".
+
+```csharp ChannelControl.cs
+engine.SetChannelMute(9, true);              // drums off (channel 10)
+engine.SetChannelSolo(0, true);              // only channel 1 is heard while any channel is soloed
+engine.SetChannelVolume(3, 0.5f);            // half amplitude on channel 4
+engine.FadeChannel(4, 0f, 2.0);              // fade channel 5 out over 2 s of real time
+engine.FadeChannelBeats(5, 1f, 4);           // fade channel 6 in over 4 beats at the current tempo
+engine.FadeChannels((1 << 6) | (1 << 7), 1f, 1.0); // channels 7 and 8 together (bit 0 = channel 1)
+```
+
+How it works: the sequencer rewrites the CC 7 values it sends. When the song sends CC 7 = 100 and the channel multiplier is 0.25, the synth receives `round(100 × √0.25)` = 50. Synths apply CC 7 with the General MIDI squared (40·log10) curve, so scaling the controller by √gain scales the channel's **amplitude** linearly by the gain. Because it's done by controller, it composes with the song's own volume moves, works with every synth, and costs nothing.
+
+- **Mute keeps playing.** A muted channel still receives its notes at volume 0, so unmuting mid-phrase is seamless. Solo works the same way.
+- **Fades** update every 64 frames (`MidiSequencer.RampUpdateInterval`, about 1.3 ms at 48 kHz) and keep running while paused. `FadeChannel` with 0 seconds is the same as `SetChannelVolume`.
+- **Layered music** in the style of Nintendo 64 games uses exactly this: one song holds every layer, all channels play in sync, and gameplay fades layers in and out. See [Layered MIDI](/adaptive-music/layered-midi).
+
+<Note>
+  On the sequencer, `GetChannelVolume(c)` is the current (mid-fade) multiplier, `GetChannelTargetVolume(c)` where it's heading and `IsChannelFading(c)` whether a ramp is running. `IsChannelAudible(c)` folds in mute and solo. The engine publishes `GetChannelVolume` after each block.
+</Note>
+
+## Tempo scale and transposition
+
+<ParamField path="TempoScale" type="double" default="1">
+  Playback speed multiplier, clamped to 0.01–100. Changing it keeps the musical position. `CurrentBpm` on the sequencer includes it; `TempoChanged` events report the song's own BPM, before scaling. `PositionSeconds` is always in song seconds at the song's own tempo.
+</ParamField>
+
+<ParamField path="Transpose" type="int" default="0">
+  Semitones added to every note on non-percussion channels (−127 to 127 on the sequencer; `MidiPlayer` clamps to ±48 and its Inspector slider to ±24). Notes that would leave 0–127 are dropped. Sounding notes keep their pitch until released, and each Note Off reaches the pitch that was actually started.
+</ParamField>
+
+<ParamField path="PercussionChannelMask" type="int" default="1 << 9">
+  Sequencer only. Channels that are never transposed: by default channel 9, the GM drum channel.
+</ParamField>
+
+## Adaptive-music hooks
+
+This is where the sequencer earns its keep. Interactive music in the style of iMUSE is built from three primitives, all **sample-accurate**:
+
+<Columns cols={3}>
+  <Card title="Jump" icon="corner-down-right">
+    Continue playback from another position of the same song: `JumpTo`, `JumpToMarker`, `ScheduleJump`.
+  </Card>
+  <Card title="Change song" icon="replace">
+    Switch to another sequence without stopping the synth: `QueueSequence` (`MidiPlayer.QueueSong`).
+  </Card>
+  <Card title="Listen" icon="ear">
+    React to markers, beats, notes and SysEx on the audio thread, at the exact frame: `ISequencerListener`.
+  </Card>
+</Columns>
+
+### When: TransitionTiming
+
+| `TransitionTiming` | The transition happens |
+| --- | --- |
+| `Immediate` | Right away: at the current position, or, inside a listener callback, at the event being processed. |
+| `NextBeat` | On the next beat (time-signature beat) strictly after the current position. |
+| `NextBar` | On the next bar line strictly after the current position. |
+| `NextMarker` | At the next marker or cue point after the current position, optionally only one with a given name. |
+| `AtTick` | At an explicit tick (`atTick`). |
+| `SongEnd` | When the song reaches its end, instead of looping or finishing. |
+
+### Scheduled jumps
+
+```csharp ScheduledJumps.cs
+// Back to the top at the next bar line:
+int id = engine.ScheduleJump(TransitionTiming.NextBar, toTick: 0);
+
+// At the next marker named "exit", go to the outro:
+long outro = song.FindMarker("outro");
+engine.ScheduleJump(TransitionTiming.NextMarker, toTick: outro, markerName: "exit");
+
+// A one-shot jump between two explicit ticks:
+engine.ScheduleJump(atTick: 15360, toTick: 3840);
+
+engine.CancelJump(id);            // changed our mind
+engine.ClearScheduledJumps();     // cancel everything pending
+```
+
+- A scheduled jump is **one-shot**. If its tick is behind the current position, it waits until playback gets there again, after a loop or another jump.
+- At the jump point the Note Offs due at exactly that tick are sent, sounding notes are released (pass `releaseNotes: false` to let them ring across the jump) and controllers are chased to the target. A `Jumped` event is queued.
+- Up to `MidiSequencer.MaxTransitions` (16) jumps and song changes can be pending. On the sequencer, scheduling returns −1 if the table is full or the position doesn't exist; on the engine the id is returned immediately and an impossible request is dropped silently on the audio thread.
+- `JumpTo(tick)` and `JumpToMarker(name)` jump now (on the engine: at the start of the next block).
+
+<Warning>
+  The two `ScheduleJump(TransitionTiming, ...)` overloads order their optional parameters differently: `MidiSequencer.ScheduleJump(timing, toTick, markerName, releaseNotes, atTick)` versus `MidiPlaybackEngine.ScheduleJump(timing, toTick, markerName, atTick, releaseNotes)`. Use named arguments (`atTick:`, `releaseNotes:`) and the difference never bites.
+</Warning>
+
+### Seamless song changes
+
+```csharp
+// Switch to the boss theme on the next bar line, starting at its "intro" marker:
+engine.QueueSequence(boss, TransitionTiming.NextBar, startTick: boss.FindMarker("intro"));
+
+// Or when the current song ends:
+engine.QueueSequence(credits, TransitionTiming.SongEnd);
+```
+
+`QueueSequence(sequence, timing, startTick = 0, markerName = null, atTick = -1)` keeps the synthesizers running, so release tails and reverb carry across the seam. At the transition it sends the Note Offs due at that point, releases sounding notes, **cancels every other pending transition**, chases the new song to `startTick` (controllers the new song doesn't set return to their defaults) and continues. Loop settings stay; the loop counter restarts. `NextMarker` timing looks for markers in the *current* song. A `SequenceChanged` event carries the new sequence.
+
+### Listener callbacks
+
+An `ISequencerListener` is called **synchronously on the audio thread**, at the exact frame of each event. Calling `JumpTo`, `ScheduleJump` or `QueueSequence` from inside a callback takes effect at that event, sample-accurately. Derive from `SequencerListener` to override only what you need:
+
+| Callback | Called when |
+| --- | --- |
+| `OnMetaEvent(sequencer, in metaEvent, text)` | Any meta event is reached (marker, cue point, text, lyric, tempo, time signature...). `text` is the pre-decoded text for text events, otherwise null. |
+| `OnBeat(sequencer, tick, bar, beat)` | A beat starts (zero-based bar and beat), before the notes at that tick. Called even when `EmitBeatEvents` is off. |
+| `OnChannelMessage(sequencer, tick, ref message)` → `bool` | A channel message from the song is about to be sent. Modify it through the reference, or return false to swallow it (for example to use a controller as a hook). |
+| `OnSysEx(sequencer, tick, data)` → `bool` | A SysEx event from the song is about to be sent. Return false to swallow it. |
+| `OnTransition(sequencer, kind, fromTick, toTick)` | After a loop (`Looped`), jump (`Jumped`) or song change (`SequenceChanged`). |
+| `OnSongEnd(sequencer)` | The song reached its end and isn't going to loop. Jump or queue a song here to keep playing; otherwise it finishes. |
+
+```csharp VerseChorusListener.cs
+using StefanWebb.Sound.Midi;
+
+/// <summary>Repeats the verse until the game asks for the chorus, then jumps there on the verse's last beat.</summary>
+public sealed class VerseChorusListener : SequencerListener
+{
+    private volatile bool _wantChorus;   // written by the main thread, read on the audio thread
+
+    public void RequestChorus() => _wantChorus = true;
+
+    public override void OnMetaEvent(MidiSequencer sequencer, in MidiEvent metaEvent, string text)
+    {
+        // Audio thread, at the exact frame of the marker.
+        if (metaEvent.MetaType == MetaEventType.Marker && text == "verseEnd")
+        {
+            long target = _wantChorus ? sequencer.Sequence.FindMarker("chorus") : sequencer.Sequence.FindMarker("verse");
+            if (target >= 0) sequencer.JumpTo(target);   // happens exactly at this marker
+            _wantChorus = false;
+        }
+    }
+
+    public override bool OnChannelMessage(MidiSequencer sequencer, long tick, ref MidiMessage message)
+    {
+        // CC 110 in the song is a silent hook: swallow it so it never reaches the synth.
+        return !(message.Command == MidiCommand.ControlChange && message.Data1 == 110);
+    }
+
+    public override void OnSongEnd(MidiSequencer sequencer)
+    {
+        // Not looping? Keep the music going from the verse.
+        long verse = sequencer.Sequence.FindMarker("verse");
+        if (verse >= 0) sequencer.JumpTo(verse);
+    }
+}
+```
+
+Attach it with `engine.Sequencer.Listener = listener;`. `Listener` is the one sequencer property you may assign from any thread (a reference write is atomic); the callbacks always run on the audio thread. With a `MidiPlayer`, re-attach in its `EngineCreated` event, because the engine is rebuilt when the synthesizer or audio device changes ([example](/midi/midi-player#going-further-with-the-engine)).
+
+<Warning>
+  Listener callbacks run on the real-time audio thread. Follow the [real-time rules](/get-started/architecture#real-time-rules): no allocation (no string concatenation, LINQ or closures), no locks, no Unity APIs, no `Debug.Log`. Communicate with the game through `volatile` fields or lock-free queues, and let the main thread react to the `SequencerEvent`s instead when it doesn't need sample accuracy.
+</Warning>
+
+## Events for the main thread
+
+The sequencer reports what happened on a lock-free queue (`Events`, capacity 1024) that the main thread drains. `MidiPlayer` turns them into C# events and UnityEvents; with a bare engine, dequeue them yourself. If nobody consumes the queue, new events are dropped and playback carries on unaffected.
+
+| `SequencerEventType` | Fields worth reading |
+| --- | --- |
+| `Marker`, `CuePoint`, `Text`, `Lyric` | `Text` |
+| `Beat` | `Bar`, `Beat` (zero-based). Only when `EmitBeatEvents` is on (default). |
+| `Bar` | `Bar`. Sent just before the `Beat` event for beat 0. |
+| `Looped` | `FromTick` (loop end), `Tick` (loop start), `Value` = loops completed. |
+| `Jumped` | `FromTick`, `Tick`, `Data` = the jump's id. |
+| `SequenceChanged` | `Sequence` = the new song, `FromTick`, `Tick`, `Data` = the transition id. |
+| `Started`, `Stopped`, `Finished` | `Tick`. |
+| `TempoChanged` | `Value` = new BPM (before `TempoScale`). |
+| `TimeSignatureChanged` | `Value` = numerator, `Data` = denominator. |
+
+Every event also carries `Frame`, the sequencer clock (frames of playback rendered) when it happened, which you can compare with `engine.RenderedFrames` for latency compensation, and `Sequence`, the song that was playing. Text was decoded when the sequence was compiled, so producing events never allocates.
+
+## Live MIDI alongside the song
+
+`SendMessage(message)` sends a message through the sequencer's output stage as if it came from the song: transposition, channel volume scaling and note tracking apply, so a later `Stop` or `Seek` releases live notes too. `SendSysEx`, `AllNotesOff` (Note Offs, tails ring) and `Panic` (notes off, pedals up, All Sound Off on every channel) complete the set. After resetting a synth yourself, call the sequencer's `ResetOutputState()` so it forgets what it thinks the synth's controllers are; the engine's `ResetSynthesizers()` does both.
+
+## Rendering offline
+
+`MidiOfflineRenderer` runs the same engine faster than real time, so the result is sample-identical to live playback. Use it for tests, to bake music into `AudioClip`s, or to export WAV files.
+
+```csharp
+var options = new OfflineRenderOptions { SampleRate = 44100, Loops = 1, TailSeconds = 3, NormalizeTo = 0.89f };
+OfflineRenderResult result = MidiOfflineRenderer.Render(sequence, new OPLSynthesizer(), options);
+result.SaveWav("song.wav");            // 16-bit stereo; SaveWav(path, floatFormat: true) for 32-bit float
+float[] interleaved = result.ToInterleaved();
+```
+
+| `OfflineRenderOptions` | Default | Meaning |
+| --- | --- | --- |
+| `SampleRate` | 48000 | Output rate. |
+| `BlockSize` | 512 | Render block size. Inaudible: events are sample-accurate either way. |
+| `TailSeconds` | 3 | Longest time rendered after the song ends while voices still sound. |
+| `MaxSeconds` | 900 | Hard cap, protecting against endless loops. |
+| `Loops` | 0 | Times to loop before playing to the end. |
+| `TempoScale`, `Transpose` | 1, 0 | As on the engine. |
+| `NormalizeTo` | 0 | Peak-normalize to this level (0.89 ≈ −1 dBFS); 0 leaves the level alone. |
+| `Progress` | null | `Func<double, bool>` called with 0–1; return false to cancel (`result.Cancelled` is set). |
+| `Listener` | null | An `ISequencerListener` attached during rendering. |
+
+`Render` overloads accept a `MidiFile` or `MidiSequence` with one synth, or a `MidiSequence` with a `MidiRouter`; `RenderToWav(file, synth, path)` does it in one call. The Inspector's [MIDI preview](/midi/importer#previewing-a-song) is built on it.

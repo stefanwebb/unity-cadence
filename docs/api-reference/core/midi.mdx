@@ -1,7 +1,7 @@
 ---
 title: "StefanWebb.Sound.Midi"
 sidebarTitle: "MIDI"
-description: "Reference for MIDI messages, controllers, note and pitch helpers, SysEx utilities, MIDI files and the sequencer."
+description: "Reference for MIDI messages, controllers, SysEx utilities, MIDI files, the tempo map, the sequencer and playback engine, routing, offline rendering, MidiBuilder and music-theory helpers."
 icon: "piano"
 ---
 
@@ -11,13 +11,49 @@ The MIDI namespace holds the vocabulary every other part of Sonority speaks: sho
 using StefanWebb.Sound.Midi;
 ```
 
-| Type | Kind | Summary |
-| --- | --- | --- |
-| [`MidiMessage`](#midimessage) | readonly struct | A short MIDI message: one status byte and up to two data bytes. |
-| [`MidiCommand`](#midicommand) | enum | The high nibble of a channel-voice status byte. |
-| [`MidiController`](#midicontroller) | static class | Standard controller numbers as constants. |
-| [`MidiNote`](#midinote) | static class | Note-to-frequency and naming helpers. |
-| [`SysEx`](#sysex) | static class | Splitting `.syx` data and building Roland messages. |
+<Tabs>
+  <Tab title="Messages">
+    | Type | Kind | Summary |
+    | --- | --- | --- |
+    | [`MidiMessage`](#midimessage) | readonly struct | A short MIDI message: one status byte and up to two data bytes. |
+    | [`MidiCommand`](#midicommand) | enum | The high nibble of a channel-voice status byte. |
+    | [`MidiController`](#midicontroller) | static class | Standard controller numbers as constants. |
+    | [`MidiNote`](#midinote) | static class | Note-to-frequency and naming helpers. |
+    | [`SysEx`](#sysex) | static class | Splitting `.syx` data and building Roland messages. |
+  </Tab>
+  <Tab title="Files and time">
+    | Type | Kind | Summary |
+    | --- | --- | --- |
+    | [`MidiFile`](#midifile) | sealed class | A Standard MIDI File in memory; read, write, merge, compile. |
+    | [`MidiTrack`](#miditrack) | sealed class | One track: events at absolute ticks. |
+    | [`MidiEvent`](#midievent) | struct | One timed channel message, meta event or SysEx packet. |
+    | [`MidiEventKind`](#midieventkind) · [`MetaEventType`](#metaeventtype) | enum · static class | Event kinds and meta type numbers. |
+    | [`TempoMap`](#tempomap) | sealed class | Ticks ⇄ seconds ⇄ frames ⇄ bars, across tempo and meter changes. |
+    | [`TimeSignature`](#timesignature) · [`MusicalPosition`](#musicalposition) | readonly structs | A meter; a zero-based bar/beat/tick position. |
+    | [`MidiSequence`](#midisequence) · [`MidiMarker`](#midimarker) | sealed class · readonly struct | An immutable, playback-ready song; a named position. |
+  </Tab>
+  <Tab title="Playback">
+    | Type | Kind | Summary |
+    | --- | --- | --- |
+    | [`MidiSequencer`](#midisequencer) | sealed class | Sample-accurate sequencer. Audio thread. |
+    | [`MidiPlaybackEngine`](#midiplaybackengine) | sealed class | Sequencer + router + synths with a thread-safe command API. |
+    | [`MidiRouter`](#midirouter) | sealed class | Fans 16 channels out to several receivers. |
+    | [`ISequencerListener`](#isequencerlistener) · `SequencerListener` | interface · abstract class | Audio-thread callbacks for interactive music. |
+    | [`SequencerState`](#sequencerstate) · [`TransitionTiming`](#transitiontiming) | enums | Transport state; when a jump or song change happens. |
+    | [`SequencerEvent`](#sequencerevent) · `SequencerEventType` | struct · enum | What happened during playback, for the main thread. |
+    | [`MidiActivityMonitor`](#midiactivitymonitor) · `MidiActivitySnapshot` | sealed classes | Per-channel activity for visualizers. |
+    | [`SpscQueue<T>`](#spscqueue) | sealed class | Lock-free single-producer/single-consumer ring buffer. |
+    | [`MidiOfflineRenderer`](#midiofflinerenderer) | static class | Faster-than-real-time rendering to samples or WAV. |
+  </Tab>
+  <Tab title="Composing">
+    | Type | Kind | Summary |
+    | --- | --- | --- |
+    | [`MidiBuilder`](#midibuilder) · [`MidiTrackBuilder`](#miditrackbuilder) | sealed classes | Fluent composition in beats. |
+    | [`NoteName`](#notename) · [`Scale`](#scale) · [`Chord`](#chord) · `ChordQuality` | static classes · enum | Music theory helpers. |
+    | [`GeneralMidi`](#generalmidi) | static class | GM program, family and drum names. |
+    | `GeneralMidiProgram` · `GeneralMidiDrum` · `GeneralMidiFamily` | enums | Zero-based GM programs, drum keys and families. |
+  </Tab>
+</Tabs>
 
 New to the protocol? Read [MIDI in 5 minutes](/midi/midi-in-5-minutes) first.
 
@@ -208,6 +244,484 @@ System Exclusive helpers. `.syx` files in your project import as [`SysExAsset`](
   Formats bytes as spaced hex, for example `"F0 41 10 16 12 … F7"`. Handy for logging and tests.
 </ResponseField>
 
-## MIDI files and sequencing
+## MidiFile
 
-{/* TODO(phase2) */}
+```csharp
+public sealed class MidiFile
+```
+
+A Standard MIDI File in memory: format, timing division and tracks of absolute-tick events. Reading is tolerant of real-world damage (running status, RIFF RMID wrappers, missing End of Track, wrong chunk lengths, unknown chunks); every repair is recorded in `Warnings`. SMPTE-timed files are converted to PPQ on load. Guide: [Reading and writing MIDI files](/midi/midi-files). <Badge color="warning">Single thread</Badge> (mutable; allocates)
+
+| Member | Description |
+| --- | --- |
+| `const int DefaultTicksPerQuarterNote = 480` | Division used by `MidiBuilder` and new files. |
+| `MidiFile(int ticksPerQuarterNote = 480, int format = 1)` | An empty file. |
+| `static MidiFile Read(byte[] data)` | Parses SMF (`.mid`, `.kar`) or RIFF RMID (`.rmi`). Throws `InvalidDataException` if there's no MIDI data. |
+| `static MidiFile Read(Stream stream)` | Reads the stream to the end and parses it. |
+| `static MidiFile Load(string path)` | Reads and parses a file from disk. |
+| `static bool TryRead(byte[] data, out MidiFile file, out string error)` | Parses without throwing. |
+| `byte[] ToBytes(bool useRunningStatus = true)` | Serializes as SMF. |
+| `void Write(Stream stream, bool useRunningStatus = true)` · `void Save(string path, bool useRunningStatus = true)` | Writes SMF to a stream or file. |
+| `int Format { get; set; }` | 0, 1 or 2. |
+| `int TicksPerQuarterNote { get; set; }` | Division, clamped to 1–32767. |
+| `double SmpteFramesPerSecond { get; }` · `int SmpteTicksPerFrame { get; }` | Original SMPTE timing (24, 25, 29.97 or 30 fps), or 0 for PPQ files. |
+| `readonly List<MidiTrack> Tracks` | Tracks in file order. In format 1, track 0 is conventionally the conductor. |
+| `readonly List<string> Warnings` | Problems the reader recovered from. |
+| `MidiEvent[] GetMergedEvents()` | All tracks merged by (tick, track, order), End of Track events omitted except one final one; format 2 patterns are played in sequence. Sets `MidiEvent.Track`. |
+| `TempoMap CreateTempoMap()` | Builds the tempo map. Allocates; cache it. |
+| `MidiSequence ToSequence()` | Compiles an immutable playback sequence. Allocates; cache it. |
+| `long LengthTicks { get; }` · `double DurationSeconds { get; }` · `string Name { get; }` · `int NoteCount { get; }` | Length (sum of tracks for format 2), duration at the file's tempo (builds a tempo map), first track's name, total notes. |
+| `void ConvertToFormat0()` | Merges all tracks into one, in place. |
+| `MidiFile Clone()` | New track lists; event payloads are shared. |
+
+## MidiTrack
+
+```csharp
+public sealed class MidiTrack
+```
+
+One `MTrk` chunk: events at absolute ticks in playback order. Events with equal ticks keep their list order.
+
+| Member | Description |
+| --- | --- |
+| `MidiTrack()` · `MidiTrack(string name)` | An empty track, optionally with a Track Name meta event at tick 0. |
+| `readonly List<MidiEvent> Events` | The events. An End of Track event, if present, is last. |
+| `string Name` · `string InstrumentName` | First Track Name / Instrument Name text, or null. |
+| `long EndTick` · `int NoteCount` · `int ChannelMask` | Last event tick; Note On count; channels used (bit 0 = channel 1). |
+| `void Add(MidiEvent e)` · `void Add(long tick, MidiMessage message)` | Inserts in tick order (after events at the same tick), keeping End of Track last. |
+| `void Sort()` | Stable sort by tick, End of Track last at its tick. |
+| `void NormalizeEndOfTrack(long minTick = 0)` | Leaves exactly one End of Track, at or after the last event and `minTick`. |
+| `MidiTrack Clone()` | Shallow copy. |
+
+## MidiEvent
+
+```csharp
+[Serializable] public struct MidiEvent
+```
+
+One timed event at an absolute tick. A small value type; `Data` is shared, not copied, and treated as immutable once in a track. <Badge color="gray">Any thread</Badge>
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Tick` | `long` | Absolute position in ticks. |
+| `Kind` | `MidiEventKind` | Channel, Meta, SysEx or SysExEscape. |
+| `Message` | `MidiMessage` | The message, for channel events. |
+| `MetaType` | `byte` | The meta type, for meta events. |
+| `Data` | `byte[]` | Meta payload, complete SysEx (starting `0xF0`) or escape bytes; null for channel events. |
+| `Track` | `int` | Source track, set by `MidiFile.GetMergedEvents`. |
+
+| Factory | Creates |
+| --- | --- |
+| `FromMessage(tick, MidiMessage)` | A channel event. |
+| `Meta(tick, metaType, byte[] data)` · `TextMeta(tick, metaType, string text)` | A meta event; text is stored as ASCII when possible, else UTF-8. |
+| `Tempo(tick, int microsecondsPerQuarter)` · `TempoBpm(tick, double bpm)` | Set Tempo. |
+| `TimeSignature(tick, numerator, denominator, clocksPerClick = 24, thirtySecondsPerQuarter = 8)` | Time Signature (denominator a power of two). |
+| `KeySignature(tick, sharpsOrFlats, bool minor)` | Key Signature, −7…7. |
+| `EndOfTrack(tick)` | End of Track. |
+| `SysExMessage(tick, byte[] message)` | A complete SysEx message (`0xF0` added if missing). |
+| `Escape(tick, byte[] bytes)` | An `F7` escape packet. |
+
+| Accessor | Returns |
+| --- | --- |
+| `IsMeta(byte type)`, `IsNoteOn`, `IsNoteOff`, `IsEndOfTrack`, `IsTextMeta` | Tests. |
+| `TempoMicroseconds` | µs per quarter (500000 if malformed). |
+| `TimeSignatureNumerator`, `TimeSignatureDenominator` | Meter (4/4 if malformed). |
+| `KeySharpsOrFlats`, `KeyIsMinor` | Key. |
+| `Text` | Decoded text (UTF-8 if valid, else Latin-1). Allocates. |
+| `static DecodeText(byte[])` · `static EncodeText(string)` | The text codec. |
+
+### MidiEventKind
+
+| Member | Payload |
+| --- | --- |
+| `Channel` | `Message`. |
+| `Meta` | `MetaType` + `Data`. |
+| `SysEx` | `Data`, starting with `0xF0`. |
+| `SysExEscape` | `Data`: a continuation packet of a divided SysEx message, or raw bytes to send verbatim. |
+
+### MetaEventType
+
+`const byte` meta type numbers: `SequenceNumber` (0x00), `Text` (0x01), `Copyright` (0x02), `TrackName` (0x03), `InstrumentName` (0x04), `Lyric` (0x05), `Marker` (0x06), `CuePoint` (0x07), `ProgramName` (0x08), `DeviceName` (0x09), `ChannelPrefix` (0x20), `Port` (0x21), `EndOfTrack` (0x2F), `Tempo` (0x51), `SmpteOffset` (0x54), `TimeSignature` (0x58), `KeySignature` (0x59), `SequencerSpecific` (0x7F). `static bool IsText(byte type)` is true for 0x01–0x0F.
+
+## TempoMap
+
+```csharp
+public sealed class TempoMap
+```
+
+Converts between ticks, seconds, sample frames and musical positions for a song with tempo and time-signature changes. Built from Set Tempo and Time Signature events (120 BPM and 4/4 when absent). Immutable once built. <Badge color="gray">Any thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `const int DefaultMicrosecondsPerQuarter = 500000` | 120 BPM. |
+| `TempoMap(int ticksPerQuarterNote, double bpm = 120, TimeSignature? meter = null)` | Constant tempo and meter. |
+| `TempoMap(int ticksPerQuarterNote, IReadOnlyList<MidiEvent> events)` | From time-ordered events. |
+| `int TicksPerQuarterNote` | Division. |
+| `double TicksToSeconds(double tick)` · `double SecondsToTicks(double seconds)` | Time conversion (fractional ticks allowed). |
+| `long TicksToFrame(long tick, int sampleRate)` | The frame at which an event at `tick` plays (first frame at or after its time), as `MidiSequencer` does at tempo scale 1. |
+| `double TicksToFrameExact(double tick, int sampleRate)` · `double FrameToTicks(double frame, int sampleRate)` · `static long FrameOf(double exactFrame)` | Exact frame conversions. |
+| `double SamplesPerTickAt(long tick, int sampleRate)` | Samples per tick in the segment containing `tick`. |
+| `int MicrosecondsPerQuarterAt(long tick)` · `double BpmAt(long tick)` · `double InitialBpm` | Tempo. |
+| `TimeSignature TimeSignatureAt(long tick)` · `long TicksPerBeatAt(long tick)` · `long TicksPerBarAt(long tick)` | Meter. |
+| `MusicalPosition TicksToMusicalPosition(long tick)` | Zero-based bar/beat/tick. |
+| `long MusicalPositionToTicks(int bar, int beat = 0, int tick = 0)` · `MusicalPositionToTicks(MusicalPosition)` · `long BarToTicks(int bar)` | Back to ticks. Beats past the bar continue into later bars. |
+| `long NextBarTick(long tick)` · `long CeilingBarTick(long tick)` · `long NextBeatTick(long tick)` · `long CeilingBeatTick(long tick)` | Next bar/beat strictly after, or at or after, a tick. |
+| `int BarCount(long lengthTicks)` | Bars needed for a length (partial last bar counts). |
+| `int TempoCount` · `long GetTempoTick(int i)` · `int GetTempoMicroseconds(int i)` | Tempo segments. |
+| `int TimeSignatureCount` · `long GetTimeSignatureTick(int i)` · `TimeSignature GetTimeSignature(int i)` | Meter segments. |
+
+## TimeSignature
+
+```csharp
+[Serializable] public readonly struct TimeSignature : IEquatable<TimeSignature>
+```
+
+`Numerator`, `Denominator`, `TimeSignature(int numerator, int denominator)`, `static CommonTime` (4/4), `BeatLengthInQuarters` (0.5 in 6/8), `BarLengthInQuarters` (3 in 6/8), `TicksPerBeat(int ppq)`, `TicksPerBar(int ppq)`. `ToString()` gives `"6/8"`.
+
+## MusicalPosition
+
+```csharp
+[Serializable] public readonly struct MusicalPosition : IEquatable<MusicalPosition>
+```
+
+A position in bars, beats and ticks. All fields are **zero-based**: the first beat of a song is bar 0, beat 0, tick 0. A beat follows the time signature's denominator.
+
+| Member | Description |
+| --- | --- |
+| `int Bar` · `int Beat` · `int Tick` | Zero-based bar, beat within the bar, ticks after the beat. |
+| `MusicalPosition(int bar, int beat, int tick)` | Constructor. |
+| `bool IsOnBeat` · `bool IsOnBar` | Exactly on a beat / bar line. |
+| `string ToString()` | **One-based** `"bar.beat.tick"`, e.g. bar 4, beat 2, tick 120 prints `"5.3.120"`. |
+
+## MidiSequence
+
+```csharp
+public sealed class MidiSequence
+```
+
+An immutable, playback-ready compilation of a song: all tracks merged into one time-ordered array, text decoded in advance, divided SysEx messages joined, tempo map, markers and loop points extracted. Create it on the main thread; afterwards it can be shared by any number of sequencers and read from any thread. <Badge color="gray">Any thread</Badge> (after construction)
+
+**Loop points:** a Marker or Cue Point named `loopStart` / `loopEnd` (case-insensitive; spaces, `_` and `-` ignored) defines the loop region. Otherwise the first CC 111 marks the loop start and the loop ends at the end of the song. A `loopEnd` without a `loopStart` loops back to the CC 111 position, or to 0. A `loopEnd` at or before the start is ignored.
+
+| Member | Description |
+| --- | --- |
+| `MidiSequence(MidiFile file)` · `MidiSequence(int ticksPerQuarterNote, IReadOnlyList<MidiEvent> mergedEvents, string name = null)` | Compile a file, or a time-ordered event list (throws `ArgumentException` if out of order). |
+| `MidiFile SourceFile` · `string Name` · `int TicksPerQuarterNote` | Origin, song name (first track's name), division. |
+| `int EventCount` · `MidiEvent GetEvent(int index)` · `string GetText(int index)` · `int IndexOfTick(long tick)` | Read-only event access; pre-decoded text (no allocation); binary search. |
+| `TempoMap TempoMap` | Tempo and meter map. |
+| `long LengthTicks` · `double DurationSeconds` · `int BarCount` · `int NoteCount` · `long FirstNoteTick` · `int ChannelMask` | Statistics. `FirstNoteTick` is −1 without notes. |
+| `long LoopStartTick` · `long LoopEndTick` · `long Cc111Tick` · `bool HasLoopPoints` | Loop points (−1 = none; `LoopEndTick` −1 = loop at the end). |
+| `IReadOnlyList<MidiMarker> Markers` | Markers and cue points in time order. |
+| `long FindMarker(string name, long fromTick = 0)` | First marker/cue point with that name at or after `fromTick`, or −1. |
+| `long NextMarkerTick(long afterTick, string name = null)` | First marker strictly after a tick, optionally by name, or −1. Doesn't allocate. |
+
+## MidiMarker
+
+```csharp
+[Serializable] public readonly struct MidiMarker
+```
+
+`long Tick`, `string Name`, `MidiMarkerKind Kind` (`Marker` or `CuePoint`).
+
+## MidiSequencer
+
+```csharp
+public sealed class MidiSequencer
+```
+
+Plays a `MidiSequence` into an `IMidiReceiver` with sample-accurate timing: loops, seeking with controller chase, tempo scale, transposition, per-channel mute/solo/volume/fades, scheduled jumps, seamless song changes, listener callbacks and lock-free event reporting. Guide: [The sequencer](/midi/sequencer). <Badge color="violet">Audio thread</Badge> Not thread-safe: call everything from the rendering thread or listener callbacks. Only `Listener` (assignment), `Events` (consumer side) and `Sequence` (read) may be used from another thread.
+
+| Member | Description |
+| --- | --- |
+| `const int MaxTransitions = 16` · `const int RampUpdateInterval = 64` | Pending jump/song-change limit; frames between volume-ramp updates. |
+| `MidiSequencer(IMidiReceiver output, int sampleRate)` | Constructor. |
+| **Rendering** | |
+| `void ProcessDueEvents()` | Sends everything due at the current frame. |
+| `int FramesUntilNextEvent(int maxFrames)` | Frames renderable before the next event, 1…`maxFrames`. Call after `ProcessDueEvents`. |
+| `void Advance(int frames)` | Moves time forward (at most what `FramesUntilNextEvent` returned). |
+| **State** | |
+| `IMidiReceiver Output` · `int SampleRate` | Destination; output rate (changing it keeps the position). |
+| `MidiSequence Sequence` · `SequencerState State` · `bool IsPlaying` | What's loaded and the transport state. |
+| `ISequencerListener Listener` | Audio-thread callbacks. May be assigned from any thread. |
+| `SpscQueue<SequencerEvent> Events` | Events for one consumer thread (capacity 1024; drops when full). |
+| `bool EmitBeatEvents` | Queue Beat/Bar events (default true). Listener beat callbacks are always made. |
+| `long ClockFrames` | Frames of playback rendered (advances only while playing). |
+| `double PositionTicksExact` · `long PositionTicks` · `double PositionSeconds` · `MusicalPosition MusicalPosition` | Position. |
+| `long LengthTicks` · `TempoMap TempoMap` · `double CurrentBpm` | Song length, map, tempo including `TempoScale`. |
+| `double TempoScale` | Speed multiplier, 0.01–100. |
+| `int Transpose` · `int PercussionChannelMask` | Semitones (−127…127) for channels outside the mask (default bit 9). |
+| `int ActiveNoteCount` · `bool IsNoteActive(int channel, int note)` | Sounding notes. |
+| **Looping** | |
+| `bool LoopEnabled` · `int LoopCount` · `int LoopsCompleted` | Loop on/off; loops before playing on (−1 forever); loops done. |
+| `bool UseSongLoopPoints` | Honour `loopStart`/`loopEnd` markers and CC 111 (default true). |
+| `long EffectiveLoopStart` · `long EffectiveLoopEnd` | The loop region that will be used. |
+| `void SetLoopRegion(long startTick, long endTick)` · `void ClearLoopRegion()` | Explicit region (−1 = default for that end). |
+| **Transport** | |
+| `void Load(MidiSequence sequence)` | Loads (null unloads), stops, releases notes, cancels scheduled jumps. |
+| `void Play()` · `void Pause()` · `void Resume()` · `void Stop(bool immediate = false)` | Play from the top resets unset controllers; pause releases notes; stop rewinds (immediate adds All Sound Off). |
+| `void Seek(long tick)` · `void SeekSeconds(double seconds)` · `void SeekBar(int bar, int beat = 0)` | Seek with chase. |
+| **Jumps and song changes** | |
+| `void JumpTo(long toTick, bool releaseNotes = true)` · `bool JumpToMarker(string name, bool releaseNotes = true)` | Jump now (inside a callback: at that event). |
+| `int ScheduleJump(long atTick, long toTick, bool releaseNotes = true)` | One-shot jump at a tick. Returns an id, or −1 if the table is full. |
+| `int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, bool releaseNotes = true, long atTick = -1)` | Jump at the next beat, bar, marker, song end, tick, or now. −1 if impossible or full. |
+| `int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` | Seamless song change keeping the synth; cancels other pending transitions. |
+| `bool CancelJump(int id)` · `void ClearScheduledJumps()` · `int PendingTransitionCount` · `long GetTransitionTick(int id)` | Manage pending transitions (`GetTransitionTick`: −2 = at song end, −1 = not pending). |
+| **Channels** | |
+| `void SetChannelVolume(int channel, float gain)` | Linear multiplier 0–1 on top of the song's CC 7, immediately. |
+| `void FadeChannel(int channel, float target, double seconds)` · `void FadeChannelBeats(int channel, float target, double beats)` · `void FadeChannels(int channelMask, float target, double seconds)` | Linear ramps of the multiplier. |
+| `float GetChannelVolume(int)` · `float GetChannelTargetVolume(int)` · `bool IsChannelFading(int)` | Ramp state. |
+| `void SetChannelMute(int, bool)` · `bool IsChannelMuted(int)` · `int MuteMask` | Mute (notes keep playing silently). |
+| `void SetChannelSolo(int, bool)` · `bool IsChannelSoloed(int)` · `int SoloMask` | Solo. |
+| `bool IsChannelAudible(int channel)` | Not muted, not excluded by solo, volume above 0. |
+| **Direct MIDI** | |
+| `void SendMessage(MidiMessage)` · `void SendSysEx(ReadOnlySpan<byte>)` | Through the output stage, as if from the song. |
+| `void AllNotesOff()` · `void Panic()` | Release notes; release, lift pedals and All Sound Off. |
+| `void ResetOutputState()` | Forget what was sent (call after resetting the synth yourself). |
+
+## SequencerState
+
+`Stopped`, `Playing`, `Paused`, `Finished` (a non-looping song reached its end; `Play()` restarts it).
+
+## TransitionTiming
+
+| Member | When |
+| --- | --- |
+| `Immediate` | Now (inside a listener callback: at the current event). |
+| `NextBeat` | The next time-signature beat strictly after the current position. |
+| `NextBar` | The next bar line strictly after the current position. |
+| `NextMarker` | The next marker or cue point (optionally with a given name). |
+| `AtTick` | An explicit tick. |
+| `SongEnd` | When the song reaches its end, instead of looping or finishing. |
+
+## SequencerEvent
+
+```csharp
+public struct SequencerEvent
+```
+
+Something that happened during playback, queued by the audio thread for the main thread. Producing one never allocates (text was decoded when the sequence was compiled).
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Type` | `SequencerEventType` | What happened (below). |
+| `Tick` | `long` | Song position; for jumps, loops and song changes, the destination. |
+| `FromTick` | `long` | For jumps, loops and song changes, where playback came from; otherwise `Tick`. |
+| `Bar` · `Beat` | `int` | Zero-based bar and beat at `Tick`. |
+| `Frame` | `long` | Sequencer clock (`ClockFrames`) when it happened, for latency compensation. |
+| `Text` | `string` | Marker, cue point, text or lyric text; otherwise null. |
+| `Value` | `double` | Tempo BPM, time-signature numerator, loop count or jump id. |
+| `Data` | `int` | Time-signature denominator or transition id. |
+| `Sequence` | `MidiSequence` | The sequence playing when it happened (the new one for `SequenceChanged`). |
+
+`SequencerEventType`: `Marker`, `CuePoint`, `Text`, `Lyric`, `Beat`, `Bar` (sent just before beat 0's `Beat`), `Looped`, `Jumped`, `SequenceChanged`, `Finished`, `Started`, `Stopped`, `TempoChanged` (Value = BPM before tempo scaling), `TimeSignatureChanged` (Value = numerator, Data = denominator).
+
+## ISequencerListener
+
+```csharp
+public interface ISequencerListener
+public abstract class SequencerListener : ISequencerListener   // empty virtual implementations
+```
+
+Synchronous callbacks from a `MidiSequencer`, invoked at the exact sample frame of the event. Calling `JumpTo`, `ScheduleJump` or `QueueSequence` from inside a callback takes effect sample-accurately at that event. <Badge color="violet">Audio thread</Badge> No allocation, no locks, no Unity API.
+
+| Callback | Description |
+| --- | --- |
+| `void OnMetaEvent(MidiSequencer sequencer, in MidiEvent metaEvent, string text)` | Any meta event; `text` is pre-decoded for text events, else null. |
+| `void OnBeat(MidiSequencer sequencer, long tick, int bar, int beat)` | A beat starts (zero-based), before the notes at that tick. |
+| `bool OnChannelMessage(MidiSequencer sequencer, long tick, ref MidiMessage message)` | A song channel message is about to be sent. Modify it, or return false to suppress it. |
+| `bool OnSysEx(MidiSequencer sequencer, long tick, ReadOnlySpan<byte> data)` | A song SysEx event is about to be sent. Return false to suppress it. |
+| `void OnTransition(MidiSequencer sequencer, SequencerEventType kind, long fromTick, long toTick)` | After a `Looped`, `Jumped` or `SequenceChanged` discontinuity. |
+| `void OnSongEnd(MidiSequencer sequencer)` | The song ended and won't loop. Jump or queue (Immediate) to keep playing. |
+
+## MidiPlaybackEngine
+
+```csharp
+public sealed class MidiPlaybackEngine
+```
+
+A complete MIDI playback engine: a `MidiSequencer` driving one or more synthesizers through a `MidiRouter`, rendered sample-accurately by splitting each block at event times. `MidiPlayer`, `SynthesizerSource`, the offline renderer and adaptive-music systems all run one. <Badge color="gray">Any thread</Badge> for every method except `Render` (<Badge color="violet">Audio thread</Badge>): calls queue a command that executes at the start of the next `Render`. Getters return values published after each block.
+
+| Member | Description |
+| --- | --- |
+| `MidiPlaybackEngine(MidiRouter router, int sampleRate)` · `MidiPlaybackEngine(ISynthesizer synthesizer, int sampleRate)` | Initializes any synth whose sample rate differs. Throws if `sampleRate` ≤ 0. |
+| `void Render(Span<float> left, Span<float> right)` | Audio thread: runs queued commands, renders `left.Length` frames, MIDI at exact frames. **Adds** into the buffers. |
+| `int SampleRate` · `MidiSequencer Sequencer` · `MidiRouter Router` · `MidiActivityMonitor Activity` · `SpscQueue<SequencerEvent> Events` | Plumbing. `Sequencer` is audio-thread only. |
+| `SequencerState State` · `bool IsPlaying` · `long PositionTicks` · `double PositionSeconds` · `MusicalPosition MusicalPosition` · `double DurationSeconds` · `int LoopsCompleted` · `long RenderedFrames` | Published state. |
+| `MidiSequence CurrentSequence` · `MidiSequence LoadedSequence` | Playing sequence (as of the last block, or the requested one); the one most recently passed to `Load`. |
+| `void Load(MidiSequence)` · `void Load(MidiFile)` · `void Play()` · `void Play(MidiSequence)` · `void Pause()` · `void Resume()` · `void Stop(bool immediate = false)` | Transport. `Load(MidiFile)` compiles on the calling thread. |
+| `void Seek(long tick)` · `void SeekSeconds(double)` · `void SeekBar(int bar, int beat = 0)` | Seek with chase. |
+| `void SetLoop(bool enabled, int count = -1)` · `bool LoopEnabled` · `void SetLoopRegion(long, long)` · `void ClearLoopRegion()` · `void SetUseSongLoopPoints(bool)` | Looping. |
+| `double TempoScale` · `int Transpose` · `void SetEmitBeatEvents(bool)` | Feel. |
+| `void JumpTo(long tick, bool releaseNotes = true)` · `void JumpToMarker(string name, bool releaseNotes = true)` | Jump at the start of the next block. |
+| `int ScheduleJump(long atTick, long toTick, bool releaseNotes = true)` | Sample-accurate jump; returns its id. |
+| `int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, long atTick = -1, bool releaseNotes = true)` | Resolved on the audio thread; silently dropped if the position doesn't exist. Note the parameter order differs from `MidiSequencer.ScheduleJump`. |
+| `int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` | Seamless song change. Throws `ArgumentNullException` for null. |
+| `void CancelJump(int id)` · `void ClearScheduledJumps()` | Cancel pending transitions. |
+| `void Invoke(Action<MidiSequencer> action)` | Runs `action` on the audio thread at the next block. The delegate must not allocate or block. |
+| `void SetChannelVolume(int, float)` · `void FadeChannel(int, float, double)` · `void FadeChannelBeats(int, float, double)` · `void FadeChannels(int mask, float, double)` · `float GetChannelVolume(int)` | Channel volume. |
+| `void SetChannelMute(int, bool)` · `bool IsChannelMuted(int)` · `void SetChannelSolo(int, bool)` · `bool IsChannelSoloed(int)` | Mute and solo (getters reflect calls made through this engine). |
+| `void SendMessage(MidiMessage)` · `void SendSysEx(byte[])` · `void AllNotesOff()` · `void Panic()` · `void ResetSynthesizers()` | Live MIDI and resets. Don't modify a SysEx array after sending it. |
+
+## MidiRouter
+
+```csharp
+public sealed class MidiRouter : IMidiReceiver
+```
+
+Fans the 16 channels out to one or more receivers, with optional channel and program remapping. Configuration is copy-on-write, so it may be changed from the main thread while the audio thread routes. Guide: [Channel routing](/midi/channel-routing). <Badge color="gray">Any thread</Badge> (configuration allocates)
+
+| Member | Description |
+| --- | --- |
+| `const int MaxRoutesPerChannel = 8` | Destinations per channel. |
+| `MidiRouter()` · `MidiRouter(IMidiReceiver receiver)` | No routes; or all channels to one receiver. |
+| `IReadOnlyList<ISynthesizer> Synthesizers` · `IReadOnlyList<IMidiReceiver> Receivers` · `IMidiReceiver[] GetReceivers(int channel)` | Destinations. Hosts render every entry of `Synthesizers`. |
+| `void SetRoute(int channel, IMidiReceiver receiver, int targetChannel = -1)` | Replace a channel's routes (null silences it). |
+| `void AddRoute(int channel, IMidiReceiver receiver, int targetChannel = -1)` | Add a destination (layering). |
+| `void RouteAll(IMidiReceiver receiver)` · `void RouteChannels(int first, int last, IMidiReceiver receiver, int channelOffset = 0)` | Bulk routing (zero-based, inclusive). |
+| `void ClearRoutes(int channel)` · `void RemoveReceiver(IMidiReceiver receiver)` | Remove routes. |
+| `void RemapProgram(int channel, int fromProgram, int toProgram)` · `void RemapProgram(int from, int to)` · `void ClearProgramRemap()` | Program remapping. |
+| `void SetSysExTargets(params IMidiReceiver[] targets)` | Restrict SysEx (none = all receivers). |
+| `void ProcessMidiMessage(MidiMessage)` · `void ProcessSysEx(ReadOnlySpan<byte>)` | `IMidiReceiver`. System messages go to every receiver. |
+
+## MidiActivityMonitor
+
+```csharp
+public sealed class MidiActivityMonitor : IMidiReceiver
+public sealed class MidiActivitySnapshot
+```
+
+A pass-through receiver that records per-channel activity for visualizers: notes on, a decaying level per channel (velocity × CC 7/CC 11 gain), the current program, plus the host's voice count and output peak. The audio thread writes; the main thread reads lock-free (values may be microseconds old). Nothing allocates after construction.
+
+| Member | Description |
+| --- | --- |
+| `MidiActivityMonitor(IMidiReceiver inner = null)` · `IMidiReceiver Inner` | Forwards to `inner`. |
+| `float LevelDecaySeconds` | Time for a level to fall by about 63 % (default 0.25). |
+| `bool IsNoteOn(int channel, int note)` · `int GetNoteCount(int channel)` · `float GetLevel(int channel)` · `int GetProgram(int channel)` · `int GetNoteOnTotal(int channel)` | Per-channel reads. Compare `GetNoteOnTotal` between frames to flash a light even for very short notes. |
+| `int VoiceCount` · `float PeakLeft` · `float PeakRight` | Host-reported voices and output peak. |
+| `void CopyTo(MidiActivitySnapshot snapshot)` | Copies everything without allocating. |
+| `void Advance(int frames, int sampleRate)` · `void SetVoiceCount(int)` · `void SetOutputPeak(float, float)` · `void Reset()` | Audio-thread updates (hosts call these). |
+
+`MidiActivitySnapshot` fields: `long[] NoteBits` (channel *c*, note *n* is bit `n & 63` of `NoteBits[c * 2 + n / 64]`), `int[] NoteCounts`, `float[] Levels`, `int[] Programs`, `int[] NoteOnTotals`.
+
+## SpscQueue
+
+```csharp
+public sealed class SpscQueue<T>
+```
+
+A bounded, lock-free, allocation-free single-producer/single-consumer ring buffer for passing value types between exactly two threads. One thread only calls `TryEnqueue`; the other only `TryDequeue`, `TryPeek` and `Clear`.
+
+| Member | Description |
+| --- | --- |
+| `SpscQueue(int capacity)` | Capacity rounded up to a power of two. |
+| `bool TryEnqueue(in T item)` | Producer. Returns false (and stores nothing) when full. |
+| `bool TryDequeue(out T item)` · `bool TryPeek(out T item)` · `void Clear()` | Consumer. |
+| `int Capacity` · `int Count` · `bool IsEmpty` · `int DroppedCount` | Snapshot reads from either side; `DroppedCount` counts failed enqueues. |
+
+## MidiOfflineRenderer
+
+```csharp
+public static class MidiOfflineRenderer
+```
+
+Renders songs faster than real time with the same `MidiPlaybackEngine` as live playback, so results are sample-identical. <Badge color="teal">Main thread</Badge> or any worker thread (allocates)
+
+| Member | Description |
+| --- | --- |
+| `OfflineRenderResult Render(MidiFile file, ISynthesizer synthesizer, OfflineRenderOptions options = null)` | Renders a file (synth initialized at the requested rate if needed). |
+| `OfflineRenderResult Render(MidiSequence sequence, ISynthesizer synthesizer, OfflineRenderOptions options = null)` | Renders a sequence. |
+| `OfflineRenderResult Render(MidiSequence sequence, MidiRouter router, OfflineRenderOptions options = null)` | Renders through several synths. |
+| `void RenderToWav(MidiFile file, ISynthesizer synthesizer, string path, OfflineRenderOptions options = null)` | Renders and writes a 16-bit stereo WAV. |
+
+`OfflineRenderOptions` fields: `SampleRate` (48000), `BlockSize` (512), `TailSeconds` (3), `MaxSeconds` (900), `Loops` (0), `TempoScale` (1), `Transpose` (0), `NormalizeTo` (0 = off), `Func<double, bool> Progress` (return false to cancel), `ISequencerListener Listener`.
+
+`OfflineRenderResult`: `float[] Left`, `float[] Right`, `int SampleRate`, `bool Cancelled`, `int Frames`, `double Seconds`, `float[] ToInterleaved()`, `byte[] ToWavBytes(bool floatFormat = false)`, `void SaveWav(string path, bool floatFormat = false)`.
+
+## MidiBuilder
+
+```csharp
+public sealed class MidiBuilder
+```
+
+A fluent API for composing music in code; produces a format-1 `MidiFile`. **Positions and lengths are in beats (quarter notes)**, counted from 0; bars and channels are zero-based. Song-wide events go in a conductor track (track 0). Guide: [Composing with MidiBuilder](/midi/midi-builder).
+
+| Member | Description |
+| --- | --- |
+| `MidiBuilder(int ticksPerQuarterNote = 480)` · `int TicksPerQuarterNote` | Division (clamped to 24–32767). |
+| `IReadOnlyList<MidiTrackBuilder> Tracks` | Tracks added so far. |
+| `Title(string)` · `Tempo(double bpm)` · `Tempo(double beat, double bpm)` | Title and tempo (120 BPM if none at beat 0). |
+| `TimeSignature(int numerator, int denominator, int atBar = 0)` · `KeySignature(int sharpsOrFlats, bool minor = false, double beat = 0)` | Meter (in bar order) and key. |
+| `Marker(double beat, string)` · `CuePoint(double beat, string)` · `Text(double beat, string)` · `Lyric(double beat, string)` · `ConductorEvent(double beat, byte metaType, byte[] data)` | Conductor meta events. |
+| `LoopStart(double beat)` · `LoopEnd(double beat)` · `Loop(double startBeat, double endBeat)` | `loopStart` / `loopEnd` markers. |
+| `LengthBeats(double)` · `LengthBars(int)` | End of Track position (default: last event). |
+| `Track(string name, int channel = 0, int program = -1)` · `Track(string name, int channel, GeneralMidiProgram program)` · `DrumTrack(string name = "Drums")` | Add a track (drums on channel 9). |
+| `double Bar(int bar, double quarterNotesIntoBar = 0)` · `double BarLength(int bar)` · `long BeatsToTicks(double beats)` | Time helpers, following time-signature changes added so far. |
+| `MidiFile Build()` · `MidiSequence BuildSequence()` · `byte[] ToBytes()` | Output. The builder stays usable. |
+
+## MidiTrackBuilder
+
+```csharp
+public sealed class MidiTrackBuilder
+```
+
+Writes one track's events; every method returns the builder. Inside `Repeat`, `RepeatBars`, `At` and `AtBar` blocks positions are relative to the block.
+
+| Member | Description |
+| --- | --- |
+| `MidiBuilder Song` · `string Name` · `int Channel` · `int DefaultVelocity` (100) · `double Gate` (0.95) | Properties. `Gate` shortens notes written by `Melody` and `Arpeggio`. |
+| `Note(double beat, double length, int pitch, int velocity = -1)` · `Note(..., string pitch, ...)` | A note. |
+| `Chord(double beat, double length, int[] pitches, int velocity = -1)` · `Chord(..., string chord, int velocity = -1, int octave = 4)` · `Chord(..., int root, ChordQuality quality, int inversion = 0, int velocity = -1)` | Chords by pitches, symbol or note list, or quality. |
+| `Melody(double startBeat, string notation, int velocity = -1)` | Compact notation `pitch[:length[:velocity]]`, rests `r`/`-`/`_`, chords with `+`, <code>&#124;</code> ignored. |
+| `Arpeggio(double beat, double stepBeats, int[] pitches, int count, double noteLength = -1, int velocity = -1)` | Cycling arpeggio. |
+| `Hit(double beat, GeneralMidiDrum drum, int velocity = -1)` | One drum hit. |
+| `Drums(string pattern, int key or string drum or GeneralMidiDrum, double startBeat = 0, double stepBeats = 0.25, int velocity = -1)` | Step pattern: `x` hit, `X` accent, `o` ghost, `.`/`-`/`_` rest. |
+| `DrumPattern(double startBeat, double stepBeats, params (string drum, string pattern)[] lines)` | Several patterns. |
+| `Repeat(int times, double everyBeats, Action<MidiTrackBuilder> body)` · `RepeatBars(int startBar, int barsPerRepeat, int times, Action<MidiTrackBuilder> body)` · `At(double beatOffset, Action<...>)` · `AtBar(int bar, Action<...>)` · `Transposed(int semitones, Action<...>)` | Structure. |
+| `Program(int or GeneralMidiProgram, double beat = 0)` · `Bank(int msb, int lsb = 0, double beat = 0)` | Instrument selection. |
+| `CC(double beat, int controller, int value)` · `Volume` · `Expression` · `Pan` · `Modulation` · `Reverb` · `Chorus` (all `(double beat, int value)`) · `Sustain(double beat, bool down)` · `CCRamp(double startBeat, double endBeat, int controller, int from, int to, int steps = 16)` | Controllers. |
+| `PitchBend(double beat, int value14)` · `PitchBendSemitones(double beat, double semitones, double range = 2)` · `PitchBendRamp(double startBeat, double endBeat, double fromSemitones, double toSemitones, int steps = 16, double range = 2)` · `PitchBendRange(double beat, int semitones)` | Pitch bend and RPN 0. |
+| `Message(double beat, MidiMessage)` · `SysEx(double beat, byte[])` | Raw events. |
+| `Text` · `Lyric` · `Marker` · `CuePoint` (all `(double beat, string)`) · `InstrumentName(string)` | Track meta events. |
+| `Track(...)` · `DrumTrack(...)` · `Build()` · `Bar(int bar, double quarterNotesIntoBar = 0)` | Chaining back to the song. |
+
+## NoteName
+
+Static. `int Parse(string name)` (`"C4"` = 60, `"F#3"`, `"Bb2"`, `"C-1"` = 0, `"G9"` = 127; throws `FormatException`), `bool TryParse(string name, out int note)` (also accepts `"60"`), `string ToName(int note)`, `string PitchClass(int note)`.
+
+## Scale
+
+Static interval arrays (semitones above the root): `Major`, `Minor`, `HarmonicMinor`, `MelodicMinor`, `Dorian`, `Phrygian`, `Lydian`, `Mixolydian`, `Locrian`, `MajorPentatonic`, `MinorPentatonic`, `Blues`, `WholeTone`, `Chromatic`.
+
+| Member | Description |
+| --- | --- |
+| `int Degree(int root, int[] scale, int degree)` · `Degree(string root, ...)` | Zero-based scale degree; wraps into higher octaves, negative degrees go below the root. |
+| `int[] Notes(int root, int[] scale, int octaves = 1)` | All notes over the octaves, plus the top root. |
+| `int Quantize(int note, int root, int[] scale)` | Snap to the nearest scale note (ties go down). |
+| `int[] DiatonicChord(int root, int[] scale, int degree, int notes = 3)` | Diatonic triad (or seventh with `notes: 4`) on a degree. |
+
+## Chord
+
+Static. `int[] Build(int or string root, ChordQuality quality, int inversion = 0)`, `int[] Parse(string symbol, int defaultOctave = 4)` (`"C"`, `"Am"`, `"F#m7"`, `"Bbmaj7"`, `"G7"`, `"Dsus4"`, `"Edim"`, `"C/E"`), `int[] GetIntervals(ChordQuality)`, and shortcuts `Major`, `Minor`, `Diminished`, `Augmented`, `Major7`, `Minor7`, `Dominant7`.
+
+`ChordQuality`: `Major`, `Minor`, `Diminished`, `Augmented`, `Sus2`, `Sus4`, `Power`, `Major7`, `Minor7`, `Dominant7`, `HalfDiminished7`, `Diminished7`, `MinorMajor7`, `Major6`, `Minor6`, `Add9`, `Major9`, `Minor9`, `Dominant9`.
+
+## GeneralMidi
+
+```csharp
+public static class GeneralMidi
+```
+
+General MIDI name tables and drum aliases.
+
+| Member | Description |
+| --- | --- |
+| `const int PercussionChannel = 9` | Zero-based "channel 10". |
+| `const int FirstDrumKey = 27` · `const int LastDrumKey = 87` | Range of named drum keys. |
+| `IReadOnlyList<string> ProgramNames` · `IReadOnlyList<string> FamilyNames` | 128 program names, 16 family names. |
+| `string GetProgramName(int program)` · `GetProgramName(GeneralMidiProgram)` | e.g. 0 → `"Acoustic Grand Piano"`. |
+| `GeneralMidiFamily GetFamily(int program)` · `string GetFamilyName(int program)` | Families of eight programs. |
+| `string GetDrumName(int key)` · `string GetNoteDisplayName(int channel, int note)` | Drum names; drum name on channel 9, note name elsewhere. |
+| `bool TryGetDrumKey(string name, out int key)` · `int GetDrumKey(string name)` | Alias (`"kick"`), GM name, note name or number. |
+| `int FindProgram(string name)` | Exact name, else first program containing the text, else −1. |
+
+`GeneralMidiProgram` (`byte`): the 128 GM Level 1 programs, zero-based, from `AcousticGrandPiano` (0) to `Gunshot` (127). `GeneralMidiDrum` (`byte`): percussion keys from `HighQ` (27) to `OpenSurdo` (87), including `BassDrum1` (36), `AcousticSnare` (38), `ClosedHiHat` (42), `OpenHiHat` (46), `CrashCymbal1` (49). `GeneralMidiFamily`: `Piano`, `ChromaticPercussion`, `Organ`, `Guitar`, `Bass`, `Strings`, `Ensemble`, `Brass`, `Reed`, `Pipe`, `SynthLead`, `SynthPad`, `SynthEffects`, `Ethnic`, `Percussive`, `SoundEffects`.

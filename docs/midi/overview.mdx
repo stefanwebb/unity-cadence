@@ -12,41 +12,41 @@ MIDI is the backbone of Sonority's music. Songs are sequences of MIDI events; sy
 ```mermaid
 flowchart TB
   subgraph Authoring["Get MIDI in"]
-    F[".mid file<br/><small>importer · runtime load</small>"]
+    F[".mid / .rmi / .kar<br/><small>importer · MidiFile.Read</small>"]
     B["MidiBuilder<br/><small>compose in C#</small>"]
-    L["Live input<br/><small>code · gameplay</small>"]
+    L["Live MIDI<br/><small>Send · NoteOn from scripts</small>"]
   end
-  SMF["Standard MIDI File<br/>reader / writer"]
-  SEQ["Sequencer<br/><small>sample-accurate · tempo map · loops · chase · mute/solo/fades</small>"]
-  ROUTE["Channel routing<br/><small>16 channels → N synths</small>"]
+  SMF["MidiFile<br/><small>tracks · events · tempo map</small>"]
+  SEQ["MidiSequence → MidiSequencer<br/><small>sample-accurate · loops · chase · mute/solo/fades · jumps</small>"]
+  ROUTE["MidiRouter<br/><small>16 channels → N synths</small>"]
   subgraph Synths["ISynthesizer"]
-    S1["SoundFont"]
-    S2["DX7 FM"]
-    S3["MT-32 LA"]
-    S4["OPL"]
-    S5["Chip PSG"]
+    S1["OPL FM"]
+    S2["Chip PSG"]
+    S3["SoundFont · DX7 · MT-32"]
+    S4["Sine · your own"]
   end
-  HOST["SynthesizerSource<br/><small>OnAudioFilterRead · 3D · mixer group</small>"]
-  F --> SMF --> SEQ
-  B --> SEQ
-  B -.->|save| SMF
+  HOST["MidiPlaybackEngine<br/><small>hosted by MidiPlayer or SynthesizerSource<br/>OnAudioFilterRead · AudioSource · mixer group</small>"]
+  F --> SMF
+  B --> SMF
+  SMF -.->|"Save / ToBytes"| F
+  SMF --> SEQ
   SEQ --> ROUTE
   L --> ROUTE
-  ROUTE --> S1 & S2 & S3 & S4 & S5
-  S1 & S2 & S3 & S4 & S5 --> HOST
+  ROUTE --> S1 & S2 & S3 & S4
+  S1 & S2 & S3 & S4 --> HOST
 ```
 
 ## The pieces
 
 <Columns cols={2}>
   <Card title="MIDI files" icon="file-music" href="/midi/midi-files">
-    Read type 0 and type 1 Standard MIDI Files, walk tracks and events, query the tempo map, and write `.mid` files back out. Pure C#, usable outside Unity.
+    Read format 0, 1 and 2 Standard MIDI Files (and RIFF `.rmi`), walk tracks and events, query the tempo map, and write `.mid` files back out. Pure C#, usable outside Unity.
   </Card>
   <Card title="Sequencer" icon="audio-lines" href="/midi/sequencer">
-    Schedules events to the exact sample. Loop points from `loopStart`/`loopEnd` markers or CC 111, controller chase when you seek, per-channel mute, solo and fades.
+    Schedules events to the exact sample. Loop points from `loopStart`/`loopEnd` markers or CC 111, controller chase when you seek, per-channel mute, solo and fades, and sample-accurate jumps and song changes for adaptive music.
   </Card>
   <Card title="MidiPlayer" icon="circle-play" href="/midi/midi-player">
-    The drop-in component: assign a MIDI asset and a synthesizer asset, press Play.
+    The drop-in component: assign a MIDI asset and a synthesizer asset, press Play. Events for markers, beats, lyrics, loops and the end of the song.
   </Card>
   <Card title="SynthesizerSource" icon="speaker" href="/midi/synthesizer-source">
     Hosts any synthesizer on the audio thread. Position it in 3D, route it to an AudioMixer group, and send it MIDI from any script.
@@ -61,7 +61,7 @@ flowchart TB
     `.mid` files import as assets with a track overview and an Inspector preview player.
   </Card>
   <Card title="MIDI reference" icon="code" href="/api-reference/core/midi">
-    `MidiMessage`, controllers, note helpers, SysEx utilities and file types.
+    `MidiMessage`, files, the tempo map, the sequencer, the playback engine, the builder and music-theory helpers.
   </Card>
 </Columns>
 
@@ -82,9 +82,71 @@ flowchart TB
   </Accordion>
 </AccordionGroup>
 
+## Conventions
+
+Read these once; every MIDI API in Sonority follows them.
+
+| Thing | In C# | In the Inspector / on screen |
+| --- | --- | --- |
+| Channels | **Zero-based**, 0–15. Channel `9` is the General MIDI drum channel (`GeneralMidi.PercussionChannel`). | One-based, 1–16 ("channel 10" is the drums). `ChannelSynthOverride` fields are one-based because they are Inspector fields. |
+| Programs | Zero-based, 0–127 (`GeneralMidiProgram.Flute` is 73). | Program names come from `GeneralMidi.GetProgramName`. |
+| Bars and beats | **Zero-based**: the first beat of a song is bar 0, beat 0. `SeekBar(4)` goes to the fifth bar. | `MusicalPosition.ToString()` prints the one-based form musicians expect: bar 0, beat 0, tick 0 is `"1.1.000"`. |
+| `MidiBuilder` positions | Beats = **quarter notes** (a `double`), counted from 0, whatever the time signature. `song.Bar(n)` converts a zero-based bar to beats. | |
+| Channel volume | A linear multiplier 0–1 applied **on top of** the song's own CC 7 (1 = as written). | The `MidiPlayer` channel strip shows the same 0–1 slider. |
+| Ticks | Positions inside a song, at the file's PPQN (pulses per quarter note). `MidiBuilder` uses 480. | |
+
 ## Playing a song from code
 
-{/* TODO(phase2) */}
+Add a [`MidiPlayer`](/midi/midi-player) to a GameObject (it adds an `AudioSource` for you), give it a synthesizer asset such as **Create > Sonority > Synthesizers > OPL FM (AdLib)**, and drive it from a script:
+
+```csharp LevelMusic.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+public class LevelMusic : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;      // a MidiPlayer with a synthesizer assigned
+    [SerializeField] private MidiFileAsset explore;  // imported .mid files
+    [SerializeField] private MidiFileAsset combat;
+
+    private void OnEnable()
+    {
+        player.MarkerReached += OnMarker;
+        player.Finished += OnFinished;
+        player.Play(explore);
+    }
+
+    private void OnDisable()
+    {
+        player.MarkerReached -= OnMarker;
+        player.Finished -= OnFinished;
+    }
+
+    public void EnterCombat()
+    {
+        // Switch songs seamlessly on the next bar line, sample-accurately.
+        player.QueueSong(combat, TransitionTiming.NextBar);
+    }
+
+    public void OpenMenu() => player.FadeChannel(0, 0.3f, 0.5); // duck the melody (channel 1)
+
+    private void OnMarker(string markerName) => Debug.Log($"Marker '{markerName}' at {player.MusicalPosition}");
+    private void OnFinished() => Debug.Log("Song over");
+}
+```
+
+Everything on `MidiPlayer` is called from the main thread. The player forwards each call to its thread-safe [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine), which applies it at the start of the next audio buffer. Song events travel the other way: the audio thread queues them and the player raises them in `Update`, so it's safe to touch GameObjects in your handlers.
+
+## Threading at a glance
+
+| Type | Call it from | Notes |
+| --- | --- | --- |
+| `MidiFile`, `MidiBuilder`, `MidiSequence` construction | Main (or any worker) thread | They allocate. A finished `MidiSequence` is immutable and safe to share across threads and players. |
+| `MidiPlayer`, `SynthesizerSource` | Main thread | Thin wrappers over the engine. Their events are raised in `Update`. |
+| `MidiPlaybackEngine` | Any thread except for `Render` | Commands are queued lock-free and run at the start of the next block. `Render` runs on the audio thread. |
+| `MidiSequencer`, `ISynthesizer` | Audio thread only | Or inside `ISequencerListener` callbacks and `MidiPlaybackEngine.Invoke`, which run there. |
+| `MidiRouter` configuration | Any thread | Copy-on-write tables; the audio thread never waits. |
 
 <Callout icon="lightbulb">
   MIDI events that carry meaning for gameplay, such as markers, cue points and lyrics, can be received as [music notification events](/events/music-events) when Zero-Alloc Events is installed.
