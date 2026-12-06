@@ -1,15 +1,224 @@
 ---
 title: "Beat-synced gameplay"
-description: "Pulse lights, spawn hazards and judge rhythm input from the beat clock."
+description: "Pulse lights and UI on the beat, telegraph and spawn hazards on the bar, schedule sounds on the downbeat and judge rhythm input, all from the Music Clock."
 icon: "timer"
 ---
 
-Rhythm makes worlds feel alive. This recipe uses beat clock events to drive visuals and gameplay in time with the music.
+Rhythm makes a world feel alive: torches that flicker on the beat, platforms that move on the bar, enemies that attack on the downbeat, and, if you're brave, a timing mechanic that rewards the player for moving with the music. This recipe builds all four on the [Music Clock](/adaptive-music/beat-clock), so they work with any music Sonority plays: interactive MIDI, layered MIDI or stems.
 
-## On this page
+<Info>
+  **You'll use:** [Music Clock](/adaptive-music/beat-clock), [MusicPosition](/adaptive-music/beat-clock#musicposition), `AudioSource.PlayScheduled`, optionally the [`MusicBeat`/`MusicBar` events](/events/music-events#music-notifications). **Time:** 20 minutes.
+</Info>
 
-- Subscribing to beats and bars
-- Compensating for output latency
-- Judging player input
+## Set up the clock
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Have music playing">
+    Any music player works. The quickest is `Assets/Sonority Demos/Music/Prefabs/Music System.prefab` with its director's **Play On Start** ticked: the layered *Wide Fields* overworld at 120 BPM.
+  </Step>
+  <Step title="Find the clock">
+    The Music System prefab already has a **Music Clock**. Elsewhere, **Add Component > Sonority > Music > Music Clock** and leave **Source** empty to follow the Music Director.
+  </Step>
+  <Step title="Reference it">
+    The scripts below take the clock as a serialized field. Drag the Music Clock into it.
+  </Step>
+</Steps>
+
+## 1. Pulse on the beat
+
+For continuous visuals, read `BeatPulse` every frame: it's 1 exactly on the beat and decays linearly to 0 by the next one. Shape it with a power curve for a snappier flash.
+
+```csharp BeatPulseScale.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class BeatPulseScale : MonoBehaviour
+{
+    [SerializeField] private MusicClock clock;
+    [SerializeField] private float amount = 0.15f;
+    [SerializeField] private float sharpness = 3f;
+    [SerializeField] private bool accentDownbeat = true;
+
+    private Vector3 _baseScale;
+
+    private void Awake() => _baseScale = transform.localScale;
+
+    private void Update()
+    {
+        var pulse = Mathf.Pow(clock.BeatPulse, sharpness);   // 1 on the beat, snapping back quickly
+        if (accentDownbeat && clock.Beat == 0) pulse *= 2f;
+        transform.localScale = _baseScale * (1f + amount * pulse);
+    }
+}
+```
+
+Use it on UI elements, collectibles, the crosshair, a speaker cone. Because `BeatPulse` is 0 when no music plays, everything comes to rest when the music stops.
+
+## 2. Hazards on the bar
+
+Players can only react to rhythm they can anticipate, so **telegraph** first: warn on the last beat of the bar, strike on the downbeat.
+
+```csharp BarHazard.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Music;
+using UnityEngine;
+
+public sealed class BarHazard : MonoBehaviour
+{
+    [SerializeField] private MusicClock clock;
+    [SerializeField] private int everyBars = 2;
+    [SerializeField] private GameObject warning;   // a glowing floor decal, for example
+    [SerializeField] private GameObject strike;    // the flame burst
+
+    private void OnEnable() => clock.BeatReached += OnBeat;
+    private void OnDisable() => clock.BeatReached -= OnBeat;
+
+    private void OnBeat(MusicPosition p)
+    {
+        var lastBeatBeforeStrike = (p.Bar + 1) % everyBars == 0 && p.Beat == p.BeatsPerBar - 1;
+        var strikeBar = p.Bar % everyBars == 0 && p.Beat == 0;
+
+        warning.SetActive(lastBeatBeforeStrike);
+        if (strikeBar) Strike();
+    }
+
+    private void Strike()
+    {
+        warning.SetActive(false);
+        strike.SetActive(false);
+        strike.SetActive(true);   // restart the burst's particle system
+    }
+}
+```
+
+When the strike has a wind-up animation, start it early so the *impact* lands on the bar:
+
+```csharp
+// The hit frame is 0.4 s into the animation: start it 0.4 s before the downbeat.
+var wait = clock.TimeToNextBar() - 0.4f;
+if (wait > 0f) Invoke(nameof(StartSwing), wait);
+```
+
+## 3. Sounds exactly on the beat
+
+Gameplay sounds triggered from `Update` land wherever the frame happens to be. For a sound that must be *musically* in time (a drum hit when a platform lands, a chime when a switch flips), schedule it on the DSP clock instead:
+
+```csharp OnBeatSound.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+[RequireComponent(typeof(AudioSource))]
+public sealed class OnBeatSound : MonoBehaviour
+{
+    [SerializeField] private MusicClock clock;
+    private AudioSource _source;
+
+    private void Awake() => _source = GetComponent<AudioSource>();
+
+    /// <summary>Plays on the music's next beat (or bar), sample-accurately.</summary>
+    public void PlayOnBeat(bool onBar = false)
+    {
+        var dspTime = onBar ? clock.QuantizeToNextBar() : clock.QuantizeToNextBeat();
+        _source.PlayScheduled(dspTime);
+    }
+}
+```
+
+`QuantizeToNextBeat()` returns the `AudioSettings.dspTime` of the next beat (or now, when nothing plays), and `PlayScheduled` starts the clip on that exact sample. For musical phrases rather than one-shots, use a [stinger](/adaptive-music/stingers), which does the same and can duck the music.
+
+## 4. Judging rhythm input
+
+A timing mechanic ("attack on the beat for a critical hit") needs to know how far the player's press was from the nearest beat, as the player *heard* it.
+
+```csharp RhythmJudge.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Music;
+using UnityEngine;
+
+public enum Judgement { Miss, Good, Perfect }
+
+public sealed class RhythmJudge : MonoBehaviour
+{
+    [SerializeField] private MusicClock clock;
+    [SerializeField] private float perfectWindow = 0.05f;  // ±50 ms
+    [SerializeField] private float goodWindow = 0.12f;     // ±120 ms
+    [Tooltip("Player calibration, in seconds. Positive if the player hears the beat late (e.g. wireless headphones).")]
+    [SerializeField] private float calibration = 0f;
+
+    /// <summary>Call from your input handler at the moment of the press.</summary>
+    public Judgement Judge(out float offsetSeconds)
+    {
+        offsetSeconds = 0f;
+        // Ask the source directly: the clock's Position is updated late in the frame.
+        if (clock.Source == null || !clock.Source.TryGetMusicPosition(out var p) || !p.IsPlaying) return Judgement.Miss;
+
+        // What the player hears lags what the synth renders by the output latency (plus calibration).
+        var heardBeats = p.TotalBeats - (OutputLatencySeconds() + calibration) / p.SecondsPerBeat;
+
+        // Signed distance to the nearest beat, in seconds (negative = early).
+        var nearest = Mathf.Round((float)heardBeats);
+        offsetSeconds = (float)((heardBeats - nearest) * p.SecondsPerBeat);
+
+        var error = Mathf.Abs(offsetSeconds);
+        return error <= perfectWindow ? Judgement.Perfect : error <= goodWindow ? Judgement.Good : Judgement.Miss;
+    }
+
+    private static double OutputLatencySeconds()
+    {
+        AudioSettings.GetDSPBufferSize(out var bufferLength, out var numBuffers);
+        var rate = AudioSettings.outputSampleRate;
+        return rate > 0 ? (double)bufferLength * numBuffers / rate : 0;
+    }
+}
+```
+
+<AccordionGroup>
+  <Accordion title="Why TotalBeats?" icon="hash">
+    `TotalBeats` keeps counting across bar lines, so "nearest beat" is just rounding, and a press slightly *before* a downbeat is correctly judged against that downbeat rather than the previous beat.
+  </Accordion>
+  <Accordion title="Why subtract the output latency?" icon="headphones">
+    The clock reports where the synthesizer is *rendering*; the audio then waits in Unity's output buffers before reaching the speakers. `GetDSPBufferSize` gives an estimate of that queue. Devices add more (Bluetooth can add 150 ms or more), which is what the **Calibration** field is for: let players tap along to a metronome in your options menu and store their average offset. See [Output latency](/adaptive-music/beat-clock#output-latency).
+  </Accordion>
+  <Accordion title="How accurate is it?" icon="crosshair">
+    With stem music the position is exact. With MIDI it's within about one audio block (5–20 ms), comfortably inside a 50 ms "perfect" window. Input itself is sampled once per frame, so at 60 FPS a press can be up to 17 ms old by the time you see it; the Input System's event timestamps can recover that if you need it.
+  </Accordion>
+  <Accordion title="Tempo changes" icon="gauge">
+    `SecondsPerBeat` comes from the current tempo, including a layered state's Tempo Scale, so windows stay correct in seconds as the music speeds up or slows down.
+  </Accordion>
+</AccordionGroup>
+
+## Without a clock reference: the event bus
+
+Gameplay that shouldn't know where the music lives can listen to the bus instead. Add a [Music Event Bridge](/events/music-events#setting-up-the-music-bridge) to the Music Director (the Music System prefab doesn't include one), and subscribe:
+
+```csharp BeatSpawner.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class BeatSpawner : MonoBehaviour
+{
+    [SerializeField] private GameObject prefab;
+    [SerializeField] private Transform[] points;
+
+    private void OnEnable() => EventBus.SubscribeTo<MusicBar>(OnBar);
+    private void OnDisable() => EventBus.UnsubscribeFrom<MusicBar>(OnBar);
+
+    private void OnBar(ref MusicBar e)
+    {
+        if (e.Bar % 4 != 0) return;   // bars are zero-based: every fourth bar, starting with the first
+        var p = points[Random.Range(0, points.Length)];
+        Instantiate(prefab, p.position, p.rotation);
+    }
+}
+```
+
+`MusicBeat` carries `Bar`, `Beat`, `Bpm` and the full `Position` the same way.
+
+## Design tips
+
+- **Telegraph everything.** A hazard on the beat is only fair if players can see the beat coming. Lights that pulse on every beat teach the tempo before it matters.
+- **Use bars, not beats, for big events.** A beat at 120 BPM is half a second; a bar is two. Spawns and attacks on bar lines feel deliberate rather than frantic.
+- **Leave room for latency.** Judge generously (±120 ms is a comfortable "good") and offer calibration.
+- **Keep it consistent across music.** Because the clock follows the Music Director's active player, the same scripts keep working when the music changes from the field to a battle at another tempo, or to a stem-based boss theme.
+- **Don't count events for anything critical.** At very low frame rates a beat can pass between two frames. Compare `TotalBeats` with the last value you handled when every count matters (see the [warning on the clock page](/adaptive-music/beat-clock#accuracy)).

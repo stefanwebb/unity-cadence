@@ -77,7 +77,7 @@ Each filter is one line in the Inspector: **member**, **operator**, **value**.
 Other member types (`Vector3`, custom structs, arrays…) aren't listed. Filters are compiled once, when the binding subscribes, into typed readers, so evaluating them doesn't allocate (see [Limitations](#limitations-compared-to-the-typed-version) for the one exception).
 
 <Warning>
-  If a filter can't be compiled (the member was renamed, or the value doesn't parse as the member's type), Sonority logs a warning like `[Sonority] Filter on 'EnemyKilled.Combo': 'lots' is not a number; filter ignored.` and **drops that filter**: the binding then plays **without** that condition. Watch the Console after renaming event fields.
+  If a filter can't be compiled (the member was renamed or removed, its type isn't supported, or the value doesn't parse as the member's type), the **whole binding is disabled**: Sonority logs one error such as `[Sonority] Event sound binding 'EnemyKilled' → 'Combo Sting' is DISABLED because its filter on member 'Combo' is invalid: Filter on 'EnemyKilled.Combo': 'lots' is not a number. Fix the filter (or remove it) to enable the binding.` and doesn't subscribe it, so the sound never plays unfiltered. Watch the Console after renaming event fields. A filter row whose member is left empty is simply ignored. In code, `EventSoundBinding.Subscribe` returns `null` for a disabled binding, just as it does for an unknown event type.
 </Warning>
 
 <Info>

@@ -5,7 +5,7 @@ description: "A complete General MIDI bank generated entirely in code: 128 instr
 icon: "sparkles"
 ---
 
-Sonority GM is a complete General MIDI bank generated entirely by code. Every instrument and drum sample is **synthesized, not recorded**, so the bank is original, MIT-licensed and free to ship in any game. It's what a [SoundFont Sampler](/synthesizers/soundfont/guide) plays when you leave its **Sound Font** field empty, which means any General MIDI file in your project plays the moment you press Play.
+Sonority GM is a complete General MIDI bank generated entirely by code. Every instrument and drum sample is **synthesized, not recorded**, so the bank is original, MIT-licensed and free to ship in any game. It's what a [SoundFont Sampler](/synthesizers/soundfont/guide) plays when you leave its **Sound Font** field empty, and what a `MidiPlayer` or `SynthesizerSource` plays when it has no synthesizer asset at all, which means any General MIDI file in your project plays the moment you press Play.
 
 <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.75rem", margin: "1.5rem 0"}}>
   <div style={{border: "1px solid rgba(109,58,232,0.25)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(109,58,232,0.06)"}}>
@@ -141,7 +141,7 @@ You rarely touch the bank directly: create a **SoundFont Sampler** asset, leave 
     Generation takes about a second of CPU. If the first synth is created during gameplay, that frame stalls. Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during a loading screen to generate it on a worker thread; see [Memory and loading](/synthesizers/soundfont/guide#memory-and-loading).
   </Accordion>
   <Accordion title="Use it as a safety net" icon="shield">
-    Assign your own bank and tick **Procedural Gm Fallback**: any program your bank lacks is played by Sonority GM. [Wave soundbanks](/synthesizers/soundfont/wave-soundbanks) do this by default, so you can replace just the instruments you care about.
+    Assign your own bank and tick **Procedural Gm Fallback**: any program your bank lacks is played by Sonority GM, and so is any drum key your kit leaves empty. [Wave soundbanks](/synthesizers/soundfont/wave-soundbanks) do this by default, so you can replace just the instruments you care about.
   </Accordion>
   <Accordion title="Inspect it from code" icon="code">
     `ProceduralGeneralMidiBank.Shared` is an ordinary `SoundFontFile`. Treat it as read-only: it's shared by every synth.

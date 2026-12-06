@@ -112,7 +112,7 @@ If you didn't tick **Procedural Gm Fallback**, you can drop the first `await`.
     The bank probably isn't laid out as General MIDI (programs on bank 0 in GM order). Check the preset list in the Inspector. If a song asks for a preset the bank lacks, the sampler tries bank 0, then the same program in any bank, then falls back further; with **Procedural Gm Fallback** ticked, Sonority GM fills the gap first.
   </Accordion>
   <Accordion title="The drums play the wrong kit, or no drums at all" icon="drum">
-    Drums come from bank 128 on MIDI channel 10, and the song's Program Change on that channel picks the kit. If the bank has no kit with that number, the sampler uses kit 0, then the first kit it can find. If the bank has no kits at all, tick **Procedural Gm Fallback**.
+    Drums come from bank 128 on MIDI channel 10, and the song's Program Change on that channel picks the kit. If the bank has no kit with that number, the sampler uses kit 0, then the first kit it can find. If the bank has no kits at all, tick **Procedural Gm Fallback**. With a fallback set, drums are also filled in **per key**: a key the chosen kit has no sample for plays from the fallback bank's kit, so a partial kit still gives you every GM drum sound.
   </Accordion>
   <Accordion title="An error says the bank couldn't be parsed" icon="circle-x">
     The sampler logs the parse error and plays Sonority GM instead, so the game still has music. Fix or re-save the bank in a SoundFont editor; the asset keeps its references, so nothing needs reassigning.

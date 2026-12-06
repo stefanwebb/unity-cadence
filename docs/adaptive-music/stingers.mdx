@@ -1,16 +1,148 @@
 ---
 title: "Stingers"
-description: "Short musical phrases played on top of the score, quantized to the next beat or bar and in key."
+description: "Short musical phrases played over the score, scheduled on the DSP clock to land on the music's next beat, bar or decision point, with optional ducking of the music bus."
 icon: "zap"
 ---
 
-A stinger is a short musical punctuation: a fanfare when you find a key, a sting when an enemy spots you. Sonority plays stingers quantized to the beat so they land musically.
+A stinger is musical punctuation: a fanfare when you find a key, a shimmer when you discover a secret, a brass stab when an enemy spots you. It plays *on top of* whatever music is running, and the trick that makes it sound composed rather than pasted on is timing. Sonority schedules every stinger on Unity's DSP clock so it starts exactly on the music's next beat or bar, and can dip the score underneath while it plays.
 
-## On this page
+<Columns cols={3}>
+  <Card title="Any music" icon="music">
+    Works with interactive MIDI, layered MIDI and stems alike: it only needs the music's clock.
+  </Card>
+  <Card title="Quantized" icon="timer">
+    Immediately, or on the next beat, bar, decision point or end of the cue.
+  </Card>
+  <Card title="MIDI or audio" icon="file-audio">
+    An `AudioClip`, or a MIDI file rendered once through any synthesizer so it matches the score.
+  </Card>
+</Columns>
 
-- Stinger assets
-- Quantization: immediate, beat, bar
-- Ducking the score under a stinger
-- Triggering from events
+## Stinger assets
 
-{/* TODO(phase2) */}
+**Create > Sonority > Music > Stinger** makes a `MusicStinger`:
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Clip** | none | The audio. Takes precedence over the MIDI file. |
+| **Midi** | none | A MIDI stinger, rendered to an `AudioClip` once, on first use or when prewarmed. |
+| **Synthesizer** | none | The synthesizer that renders the MIDI stinger. Use the same synth as the score so it blends in; empty uses the built-in General MIDI synth. |
+| **Quantize** | Next Beat | When it plays relative to the music: **Immediate**, **Next Beat**, **Next Bar**, **Next Decision Point** or **End Of Cue**. |
+| **Volume** | 1 | 0–1. |
+| **Duck Db** | −8 | How far to duck the music bus while the stinger plays (−40 to 0; 0 = no ducking). |
+| **Duck Attack** · **Duck Release** | 0.05 s · 0.6 s | How fast the music dips before the stinger and recovers after it. |
+| **Midi Tail** | 1.5 s | Seconds of release and reverb rendered after a MIDI stinger's last note. |
+
+MIDI stingers are rendered offline at the output sample rate into a stereo clip and cached for the session, so they can be scheduled sample-accurately like any recording. Rendering takes a moment; call `Prewarm()` during loading, or list the stinger under the Stinger Player's **Prewarm**, to avoid a hitch the first time it plays.
+
+### The demo stingers
+
+The demo project ships four, written in the overworld's D major key family at 120 BPM and rendered through the same *GM Synth* asset as the music (`Assets/Sonority Demos/Music/Stingers`):
+
+| Stinger | Length | Quantize | Duck | Sound |
+| --- | --- | --- | --- | --- |
+| **ItemGet** | ~2.5 s | Next Beat | −10 dB | A glockenspiel flourish blooming into a held D major chord with brass. |
+| **SecretFound** | ~3 s | Next Bar | −8 dB | A shimmering celesta and harp ascent settling on a luminous major-ninth chord. |
+| **Danger** | ~1.5 s | Immediate | −6 dB | A low brass cluster stab over a timpani roll and cymbal swell. |
+| **VictoryFanfare** | ~5.5 s | Next Bar | −18 dB | Two bars of trumpets, horns and timpani ending on a held chord. |
+
+<Callout icon="lightbulb">
+  Danger is **Immediate** on purpose: when a monster jumps out, waiting up to a bar for the downbeat would feel broken. Rewards can afford to wait for the beat or the bar and sound far more musical for it. See [the transition problem](/adaptive-music/from-imuse-to-ocarina#the-transition-problem).
+</Callout>
+
+## Playing stingers
+
+The easiest way is through the [Music Director](/adaptive-music/overview#the-music-director), which creates a Stinger Player for you, aligns it to the active music player and ducks the music bus:
+
+```csharp TreasureChest.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class TreasureChest : MonoBehaviour
+{
+    [SerializeField] private MusicStinger itemGet;
+
+    public void Open()
+    {
+        // Lands on the music's next beat; returns the DSP time it starts (or -1 if it has no audio).
+        double startsAt = MusicDirector.Instance.PlayStinger(itemGet);
+
+        // Or by asset name, from the director's Stingers list:
+        // MusicDirector.Instance.PlayStinger("ItemGet");
+    }
+}
+```
+
+From anywhere else, raise a request on the event bus (a [Music Event Bridge](/events/music-events#adaptive-music-events) next to the director handles it), or map a game event to a stinger in a **Music Event Map** without code:
+
+```csharp
+EventBus.Raise(new PlayStingerRequest { StingerName = "SecretFound" });
+```
+
+### What happens when you call it
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant G as Game
+  participant SP as StingerPlayer
+  participant C as Music clock (active player)
+  participant A as AudioSource (DSP clock)
+  participant B as Music bus
+  G->>SP: Play(VictoryFanfare)
+  SP->>C: GetDspTimeOf(NextBar)
+  C-->>SP: dspTime of the next bar line
+  SP->>A: PlayScheduled(next bar)
+  Note over SP,B: Duck Attack before the start
+  SP->>B: Duck(−18 dB, attack, hold ≈ stinger length, release)
+  Note over A: the fanfare starts on the downbeat
+  Note over B: the music recovers over Duck Release as it ends
+```
+
+1. The Stinger Player asks its clock for the DSP time of the next boundary of the stinger's **Quantize** timing.
+2. If that's less than 30 ms away, it uses the music's next beat instead, and never schedules anything sooner than 30 ms from now. **Immediate** stingers, and any stinger while no music is playing, start 30 ms from now.
+3. It schedules the clip with `AudioSource.PlayScheduled` at that time.
+4. Shortly before the start, it ducks the duck bus by **Duck Db**, holds for about the stinger's length, and releases over **Duck Release**.
+
+### Timing accuracy
+
+The DSP time comes from the music player's clock:
+
+- **Stems** report exact boundary times from their DSP-scheduled beat grid, so the stinger is sample-aligned with the music.
+- **MIDI** players render on the audio thread; the clock estimates the boundary from the engine's last rendered block plus the DSP clock, so the stinger lands within about one audio block (a few milliseconds) of the beat.
+
+See [Beat clock](/adaptive-music/beat-clock#accuracy) for details. **Next Decision Point** uses the interactive or layered player's decision points (or the stems' decision bars) and falls back to the next bar where there are none.
+
+## The Stinger Player
+
+**Add Component > Sonority > Music > Stinger Player**. The Music Director adds one to its own GameObject if you don't assign one.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Clock Source** | none | The music to align to: a music player, a `MusicDirector` or a `MidiPlayer`. Empty = `MusicDirector.Instance`. |
+| **Duck Bus** | none | The bus ducked while stingers play (usually Music). The director fills it with its music bus if empty. |
+| **Output Bus** | none | The bus the stingers play on (its volume and mute apply). Music or SFX, depending on how players should hear them in your volume settings. |
+| **Output Group** | none | Optional `AudioMixerGroup` for the stinger sources; empty = the output bus's group. |
+| **Voices** | 3 | Stingers sounding at once (1–8). When all are busy, the oldest is cut. |
+| **Prewarm** | empty | MIDI stingers rendered in `Awake`. |
+
+| Member | Description |
+| --- | --- |
+| `double Play(MusicStinger stinger)` | Schedule at the stinger's own quantization. Returns the DSP start time, or −1 if it has no audio. |
+| `double Play(MusicStinger stinger, MusicTiming quantize)` | Schedule with an explicit quantization. |
+| `void StopAll()` | Stop every stinger and release the duck. |
+| `IMusicClockSource Clock` · `SoundBus DuckBus` · `SoundBus OutputBus` | Live settings. |
+| `event Action<MusicStinger, double> StingerScheduled` | A stinger was scheduled (stinger, DSP start time). |
+
+Without a director, point a Stinger Player's **Clock Source** at any music player (or a plain `MidiPlayer`) and call `Play` on it directly.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    End a fight on a victory fanfare that lands on the bar.
+  </Card>
+  <Card title="Buses and ducking" icon="sliders-vertical" href="/sound-effects/buses-and-ducking#ducking">
+    How bus ducking works, and how to duck music for dialogue.
+  </Card>
+</Columns>

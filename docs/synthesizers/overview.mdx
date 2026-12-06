@@ -139,9 +139,9 @@ Every synth is configured by a `SynthesizerAsset`, a ScriptableObject you create
   </Step>
 </Steps>
 
-<Warning>
-  A `MidiPlayer` or `SynthesizerSource` with **no** synthesizer asset plays through a simple sine-wave test synth. Assign one of the assets above to hear real instruments.
-</Warning>
+<Info>
+  A `MidiPlayer` or `SynthesizerSource` with **no** synthesizer asset plays through the built-in General MIDI SoundFont synth: the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank. So a General MIDI song sounds right with no setup; assign one of the assets above for a particular era or sound. The bank is generated once per session (about a second of CPU, and the first player waits for it) unless you call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` early, for example during a loading screen.
+</Info>
 
 Swapping synths at runtime is one line, and the song keeps its position:
 

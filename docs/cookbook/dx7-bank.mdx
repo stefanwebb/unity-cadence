@@ -27,8 +27,8 @@ If you own DX7 patch banks (from a cartridge you bought, a librarian you program
   <Step title="Add the bank" icon="hard-drive-download">
     Drag *MyCartridge* into the asset's **Voice Banks (.syx)** list. Add more cartridges if you have them: the second answers programs 32–63, the third 64–95.
   </Step>
-  <Step title="Switch to bank mode" icon="toggle-left">
-    Untick **General MIDI Mapping**. With it on, program numbers are treated as General MIDI and always select built-in patches; off, Program Change picks voices from your banks.
+  <Step title="Choose what channel 10 does" icon="toggle-left">
+    With a bank assigned, Program Change picks voices from your banks by number whether **General MIDI Mapping** is on or off. Leave it **on** to keep the FM drum kit on channel 10 (good for General MIDI files with drums); untick it if channel 10 should play one of your voices like any other channel.
   </Step>
 </Steps>
 
@@ -88,7 +88,7 @@ There are two ways to tell each channel which voice to play. Use whichever match
 
 ## 4. Play a song
 
-Set the `MidiPlayer`'s **Song** to your `.mid` file and its **Synthesizer** to *My DX7*, then press Play. If the song uses channel 10 for drums, remember that in bank mode channel 10 is an ordinary channel. For drums, either assign a percussive voice from your bank, or route channel 10 to another synth with [channel routing](/midi/channel-routing): a SoundFont Sampler with Sonority GM gives you a General MIDI kit under your FM voices.
+Set the `MidiPlayer`'s **Song** to your `.mid` file and its **Synthesizer** to *My DX7*, then press Play. If the song uses channel 10 for drums, leave **General MIDI Mapping** on and channel 10 plays the built-in FM drum kit under your voices. With the mapping off, channel 10 is an ordinary channel: either assign a percussive voice from your bank, or route channel 10 to another synth with [channel routing](/midi/channel-routing): a SoundFont Sampler with Sonority GM gives you a General MIDI kit under your FM voices.
 
 ## 5. Play live notes
 
@@ -101,7 +101,7 @@ using UnityEngine;
 
 public sealed class CartridgeKeys : MonoBehaviour
 {
-    [SerializeField] private SynthesizerSource source; // Synthesizer = My DX7 (GM mapping off)
+    [SerializeField] private SynthesizerSource source; // Synthesizer = My DX7 (with MyCartridge in Voice Banks)
     [SerializeField, Range(0, 127)] private int program = 11; // voice 12 of the first bank
 
     public void PlayFanfare() => StartCoroutine(Fanfare());
@@ -124,7 +124,7 @@ public sealed class CartridgeKeys : MonoBehaviour
 
 <AccordionGroup>
   <Accordion title="I hear the built-in sounds, not my bank" icon="shuffle">
-    **General MIDI Mapping** is still on. Untick it on the DX7 FM asset (and call `Rebuild()` on a player that's already running, or re-enter Play Mode).
+    Banks only take effect when a synth is created: call `Rebuild()` on a player that's already running, or re-enter Play Mode. Also check that the bank actually loaded: a `.syx` without DX7 voice data contributes nothing (the Inspector shows *contains no DX7 voice data*), and with no usable banks the synth uses the built-in ones. If you build the synth in code, `DX7Synthesizer.UserBanksLoaded` should be true once it's playing.
   </Accordion>
   <Accordion title="'contains no DX7 voice data'" icon="file-x">
     The file isn't a DX7 voice dump. It might be a performance dump, a dump for a different Yamaha model (the DX7II and TX802 use extended formats), or a different manufacturer's data. Sonority reads DX7 32-voice bulk dumps, single-voice dumps and headerless 4096-byte voice memory.

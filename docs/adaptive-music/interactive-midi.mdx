@@ -1,17 +1,559 @@
 ---
 title: "Interactive MIDI"
-description: "iMUSE-style interactive music: markers, hooks, conditional jumps at musically sensible points, part control and seamless transitions between pieces."
+description: "iMUSE-style interactive music: cues, decision points, hooks, conditional jumps, composed bridges, part control and a command queue, all running sample-accurately on the audio thread."
 icon: "git-branch"
 ---
 
-Interactive MIDI lets a score respond to the game the way the great point-and-click adventures did: the music keeps playing, and at the next musically sensible moment it jumps, branches or transitions into a new piece.
+Interactive MIDI lets a score respond to the game the way the great point-and-click adventures did. The music keeps playing; the game only says what it *wants*. At the next musically sensible moment, chosen by the composer, the music jumps, branches, re-orchestrates itself or flows through a composed bridge into a new piece.
 
-## On this page
+Sonority's version is built from four ideas, each of which you can use on its own:
 
-- Authoring markers and hooks in a MIDI file
-- Conditional jumps and the hook/condition model
-- Enabling, muting and transposing parts
-- Transitions between pieces and transition points
-- Driving it from game state and events
+<Columns cols={2}>
+  <Card title="Cues and transitions" icon="arrow-right-left">
+    Each piece is a **cue** (a MIDI file). A **transitions table** says, for every pair of cues, *when* to switch (next beat, bar, decision point or end), *through* which composed bridge, and *where* to enter.
+  </Card>
+  <Card title="Decision points" icon="flag">
+    Markers in the MIDI file that say "the music may change here". Transitions wait for them, so changes always land on a phrase boundary the composer picked.
+  </Card>
+  <Card title="Hooks" icon="anchor">
+    Game-controlled variables. A marker can carry a condition such as `hook:suspicious`; when playback reaches it and the hook is armed, the marker's actions run, at that exact sample.
+  </Card>
+  <Card title="Parts and commands" icon="sliders-horizontal">
+    Enable, fade, transpose or re-voice any channel ("part") on the fly, and queue commands like "when marker `m6` plays, go back to the harbour".
+  </Card>
+</Columns>
 
-{/* TODO(phase2) */}
+<Info>
+  New to the idea? [From iMUSE to Ocarina](/adaptive-music/from-imuse-to-ocarina) tells the story of how interactive scores came to be. This page is the hands-on guide; the [API reference](/api-reference/core/music#interactivemusicengine) has every member.
+</Info>
+
+## The worked example: Saltwind Town
+
+Sonority ships an original interactive suite, *Saltwind Town*, in `Assets/Sonority Demos/Music/Town`. It's a small harbour town with four locations, each with its own variation of the town's music. Walk from the harbour into the market and the accordion tune hands over to a bustling clarinet, through a one-bar bridge, without ever stopping or landing mid-phrase. This page uses it throughout.
+
+| Cue | Key | Feel | Lead (channel 2) | Hooks |
+| --- | --- | --- | --- | --- |
+| **Harbour** | F major | Swaying 4/4, guitar strums, shaker | Accordion | `fog` (melody recedes), `lift` (last phrase up a tone) |
+| **Market** | B♭ major | Bustling marimba, clapping, tambourine | Clarinet | `suspicious` (jumps to a sneaky minor variation) |
+| **Tavern** | D minor | Strummed steel guitar, bodhrán | Fiddle | `bard` (the recorder part on channel 5 joins) |
+| **Lighthouse** | A minor | Warm pad, harp, cello | Celesta | `beam` (a glockenspiel beam motif on channel 4) |
+
+All four share **one tempo (100 BPM), one meter (4/4), one length (8 bars) and a family of related keys**, and each has a **decision point every two bars**. Eight one-bar **bridges** connect neighbouring locations: each starts on the departure's tonic and pivots to the destination's dominant with a lead-in run, so the arrival lands like a cadence. The full channel maps and hook placements are on [The included compositions](/adaptive-music/compositions#saltwind-town).
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    Harbour --> Market: Harbour_To_Market
+    Market --> Harbour: Market_To_Harbour
+    Market --> Tavern: Market_To_Tavern
+    Tavern --> Market: Tavern_To_Market
+    Harbour --> Lighthouse: Harbour_To_Lighthouse
+    Lighthouse --> Harbour: Lighthouse_To_Harbour
+    Tavern --> Lighthouse: Tavern_To_Lighthouse
+    Lighthouse --> Tavern: Lighthouse_To_Tavern
+    Harbour --> Tavern: default rule (no bridge)
+    Market --> Lighthouse: default rule (no bridge)
+    note right of Market
+        Every transition waits for the
+        next decision point (every 2 bars)
+    end note
+```
+
+Every arrow above is one row of the song's transitions table: **Next Decision Point** timing, the named bridge, entry at the destination's start. Pairs without a composed bridge (Harbour and Tavern, Market and Lighthouse) fall back to the table's default row: next decision point, straight cut.
+
+### Try it in two minutes
+
+<Steps>
+  <Step title="Drop in the prefab">
+    Drag `Assets/Sonority Demos/Music/Prefabs/Town Interactive Music.prefab` into a scene. It's a `MidiPlayer` (playing through the General MIDI *GM Synth* asset) with an `InteractiveMusicPlayer` that plays the **Town Suite** song asset.
+  </Step>
+  <Step title="Open the Music Debugger">
+    Choose **Window > Sonority > Music Debugger** and enter Play Mode. The harbour theme starts.
+  </Step>
+  <Step title="Walk around town">
+    Click **Market** under *Cues / segments*. The debugger shows the pending transition and when it will happen (for example *Pending → Market (at 3.1.000)*): the music waits for the next decision point, plays the `Harbour_To_Market` bridge, then the market theme starts on its downbeat.
+  </Step>
+  <Step title="Pull the hooks">
+    Click **Arm** next to `suspicious`. At the next phrase the market slides into its sneaky variation. **Clear** it and the bustle returns, again on a phrase boundary.
+  </Step>
+</Steps>
+
+## Setting up a player
+
+An interactive score is an **Interactive Song** asset played by an **Interactive Music Player** component.
+
+<Steps>
+  <Step title="Import your MIDI files">
+    One `.mid` per cue: the location themes and any bridges. Write markers into them in your DAW (see [Marker syntax](#marker-syntax)), or add them later in the song asset.
+  </Step>
+  <Step title="Create the song">
+    **Create > Sonority > Music > Interactive Song**. Add a cue per file, name each one (`Harbour`, `Market`, `Harbour_To_Market`...) and tick **Is Bridge** on the bridges.
+  </Step>
+  <Step title="Name parts and document hooks">
+    Under **Parts**, give channels musical names (`melody` = channel 2, `drums` = channel 9) so marker scripts and code can say `volume:melody=0.3` instead of `volume:2=0.3`. List your **Hooks** with a description of when the game should set them; the debugger and inspector show them to designers.
+  </Step>
+  <Step title="Fill in the transitions table">
+    Add a row per (from, to) pair that needs special treatment, and set the **Default Transition** for everything else. See [Transitions](#transitions).
+  </Step>
+  <Step title="Add the player">
+    On a GameObject, **Add Component > Sonority > Music > Interactive Music Player** (it adds a `MidiPlayer`), assign the song and pick a synthesizer on the `MidiPlayer`. Leave the `MidiPlayer`'s own **Song** empty: the interactive player chooses the cues, and turns the `MidiPlayer`'s **Play On Awake** off.
+  </Step>
+</Steps>
+
+The Interactive Song inspector compiles the song as you edit it and shows everything a composer needs to check: a **Marker syntax** cheat sheet, compile warnings (unknown tokens, missing jump targets, missing bridges), a **cue overview** listing every decision point, hook and action with its bar and beat, the hooks the markers use, and a colour-coded **transitions matrix** (green cells are explicit rules, grey cells use the default; hover for details).
+
+### Interactive Music Player fields
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Song** | none | The `InteractiveSong` to play. Changing it at runtime recompiles the cues (playback stops). |
+| **Play On Start** | on | Start the song's **Initial Cue** in `Start`. |
+| **Log Warnings** | on | Log marker-script problems when the song is compiled. They're also listed in the inspector and in `Warnings`. |
+| **On Cue Changed** | | `UnityEvent<string>`: the playing cue changed (new cue name; bridges count). |
+| **On Hook Fired** | | `UnityEvent<string>`: a hooked marker fired (hook name). |
+| **On Notify** | | `UnityEvent<string>`: a `notify:` action ran (its text). |
+| **On Marker** | | `UnityEvent<string>`: any marker was reached (marker text). |
+
+### Cue settings
+
+| Setting | Description |
+| --- | --- |
+| **Name** | Unique within the song. Used by transitions, `cue:`/`goto:` actions, `RequestCue` and the debugger. |
+| **Song** | The `MidiFileAsset`. |
+| **Loop** | Loop the cue, using its `loopStart`/`loopEnd` markers if it has them, else the whole file. Off for intros, outros and stingers-in-the-score. |
+| **Is Bridge** | A short connecting piece. Bridges never loop: they play once and continue into the transition's destination. |
+| **Next Cue** | For a non-looping cue: what follows when it ends (for example `Intro` → `Harbour`). |
+| **Entry Marker** | Label of the marker where the cue starts by default; empty = the beginning. Lets one file hold a pickup bar or several entry points. |
+| **Markers** | Extra markers added by the asset, at a zero-based **Bar** and **Beat**, with a marker **Script**. They're merged into the sequence as real Marker events, so they fire just as sample-accurately as markers in the file. |
+
+## Driving it from the game
+
+The game never says *switch now*. It says what it wants, and the music decides when.
+
+```csharp TownMusicZone.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+// Put one on a trigger collider per location: "Harbour", "Market", "Tavern", "Lighthouse".
+public sealed class TownMusicZone : MonoBehaviour
+{
+    [SerializeField] private InteractiveMusicPlayer music;
+    [SerializeField] private string cue = "Market";
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Player")) music.RequestCue(cue);
+    }
+}
+```
+
+`RequestCue` looks up the (current, requested) row of the transitions table and schedules the change. The rules are forgiving, so you can call it every time the player crosses a threshold:
+
+- Asking for the cue that's **already pending** does nothing.
+- Asking for the cue that's **playing** cancels a pending transition (the player changed their mind at the door).
+- Asking for a **different** cue replaces the pending one. If a bridge is already playing, the bridge finishes and continues into the new destination instead.
+- If nothing is playing, the cue simply starts.
+
+| Method | What it does |
+| --- | --- |
+| `Play()` · `Play(string cue, string entryMarker = null)` | Start the initial cue, or a named cue, right now (from its entry, or from a marker label). |
+| `RequestCue(string cue)` | Ask for a cue through the transitions table. Returns false if the cue doesn't exist. |
+| `RequestCue(string cue, MusicTiming timing, PositionMapping mapping = Start, string entryMarker = null)` | Ask with an explicit timing, ignoring the table (no bridge). |
+| `CancelTransition()` | Drop the pending transition. A bridge that already started still finishes into its destination. |
+| `SetHook(string hook, int value)` · `GetHook(string hook)` | Arm (non-zero) or disarm (0) a hook. See [Hooks](#hooks). |
+| `SetPartEnabled` · `SetPartVolume` · `SetPartTranspose` · `SetPartProgram` | Part control by channel number or by part name. See [Part control](#part-control). |
+| `Trigger(string commandId)` | Queue one of the song's named commands. See [Commands](#the-command-queue). |
+| `Stop()` | Stop the music (notes release naturally). |
+
+`CurrentCue` (the playing cue, a bridge's name while one plays), `PendingCue`, `IsInBridge` and `Warnings` tell you where things stand; `Engine` exposes the underlying [`InteractiveMusicEngine`](#under-the-hood-the-engine) for everything else.
+
+<Callout icon="lightbulb">
+  Prefer not to reference the player at all? Put a [Music Director](/adaptive-music/overview#the-music-director) in the scene and raise `PlayCueRequest` or `SetMusicHookRequest` on the [event bus](/events/music-events#adaptive-music-events). A designer can even wire game events to cues with a **Music Event Map** and no code.
+</Callout>
+
+## Transitions
+
+A transition rule answers three questions: **when** does the music leave, **how** does it get there, and **where** does it come in.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **From** / **To** | `*` | Cue names, or `*` for any cue. |
+| **Timing** | Next Decision Point | When the change happens. See the table below. |
+| **Decision Group** | empty | With Next Decision Point: only decision points of this group (`decision:GROUP`). Empty = any decision point. |
+| **Bridge** | empty | A bridge cue played between source and destination. |
+| **Entry Marker** | empty | Marker label where the destination starts; empty = its own entry. |
+| **Mapping** | Start | Where the destination starts relative to the source position. See [Position mapping](#position-mapping). |
+| **Crossfade Seconds** | 0 | Used by [stem music](/adaptive-music/stem-music) only; MIDI cues switch sample-accurately. |
+
+**The most specific rule wins**: an exact `Harbour → Market` row beats `* → Market`, which beats `Harbour → *`, which beats `* → *`. Among equally specific rows the first one wins, and if nothing matches, the **Default Transition** applies.
+
+### Timings
+
+| Timing | The change lands on | Longest wait in Saltwind Town (100 BPM, 4/4) |
+| --- | --- | --- |
+| **Immediate** | The start of the next audio block (or exactly at the marker, when triggered by one). | about one audio block |
+| **Next Beat** | The next beat of the current meter. | 0.6 s |
+| **Next Bar** | The next bar line. | 2.4 s |
+| **Next Decision Point** | The next marker with the `decision` token (of the rule's group, if it has one). After the last one in a looping cue, the first one inside the loop region. Falls back to the next bar if the cue has none. | 4.8 s (one every two bars) |
+| **End Of Cue** | The loop end if the cue loops over a region shorter than the file, otherwise the end of the file. | 19.2 s (the whole 8-bar loop) |
+
+<Callout icon="lightbulb">
+  When a transition is triggered *from inside the music* (a `goto:` on a decision marker, or a command that runs on a bar line) and the current moment already satisfies the timing, the change happens right there instead of waiting for the next boundary. That's how `"end decision goto:Market"` leaves exactly at the `end` marker.
+</Callout>
+
+Changes are **sample-accurate**. A pending transition is a scheduled jump in the [sequencer](/midi/sequencer#adaptive-music-hooks), so the last note of the old cue and the first note of the new one fall in the same audio sample stream with no gap, no matter what the frame rate is doing. If a hook jump moves playback while a transition is pending, the transition is rescheduled from the new position.
+
+### Bridges
+
+A bridge is a short cue, usually one or two bars, composed for a particular pair. Here's what happens when the player walks from the harbour into the market three seconds into the harbour theme:
+
+```mermaid
+gantt
+    title RequestCue("Market") at 3.0 s, 100 BPM (one bar = 2.4 s)
+    dateFormat X
+    axisFormat %s s
+    section Game
+    Player enters the market     :milestone, m1, 3, 3
+    section Music
+    Harbour (bars 1-2)            :done, h, 0, 4.8
+    Harbour_To_Market bridge      :active, b, 4.8, 7.2
+    Market from its downbeat      :crit, m, 7.2, 12
+```
+
+<Steps>
+  <Step title="3.0 s: the request">
+    The game calls `RequestCue("Market")`. The engine resolves the `Harbour → Market` row (Next Decision Point, bridge `Harbour_To_Market`), finds the next decision point (`h2`, the downbeat of bar 3 at 4.8 s) and schedules the bridge there. `TransitionScheduled` fires.
+  </Step>
+  <Step title="4.8 s: the bridge">
+    At the decision point the sequencer swaps to the bridge without a gap, and schedules the market theme for the bridge's end. `BridgeStarted` and `CueChanged("Harbour", "Harbour_To_Market")` fire. While the bridge plays, `IsInBridge` is true and re-requests re-target it.
+  </Step>
+  <Step title="7.2 s: the arrival">
+    The bridge ends and the market starts from its entry. `CueChanged("Harbour_To_Market", "Market")` fires.
+  </Step>
+</Steps>
+
+Bridges always start from their own entry, and the destination starts from its entry (or the rule's **Entry Marker**) when the bridge ends. Position mapping applies only to transitions without a bridge.
+
+### Entry markers
+
+A cue can start somewhere other than its first tick, which lets one file hold a pickup, an intro, or several "doors":
+
+- The cue's **Entry Marker** sets its default start.
+- A transition rule's **Entry Marker** overrides it for that pair: arriving at the lighthouse from the tavern could enter at `l4`, arriving from the harbour at `l0`.
+- `Play("Lighthouse", "l4")` starts there directly.
+
+An entry marker is just a label; it needs no other tokens.
+
+### Position mapping
+
+When two cues are variations of one structure (same length, same phrases), you can keep the musical position across the switch instead of starting over:
+
+| Mapping | The destination starts at |
+| --- | --- |
+| **Start** | Its entry point (the default). |
+| **Keep Position** | The same position in quarter notes since the start of the song, wrapped into the destination's loop region. Bar 5 beat 3 of `Day` continues at bar 5 beat 3 of `Night`. |
+| **Same Bar** | The same bar number (wrapped to the destination's length) and the same offset within the bar. Handy when the meters differ. |
+
+### Non-looping cues
+
+Turn **Loop** off and set **Next Cue** to chain cues: `Intro` (non-looping, Next Cue `Harbour`) plays once and the harbour theme continues seamlessly. A non-looping cue with no Next Cue simply ends.
+
+## Marker syntax
+
+Decision points, hooks and actions live in ordinary MIDI **Marker** meta events (FF 06; **Cue Point** FF 07 works too), so any DAW can author them: drop a marker at the right bar and type its script as the marker name. You can also add markers in the Interactive Song asset without touching the file.
+
+A marker is a list of whitespace-separated **tokens**:
+
+```text
+m2 decision hook:suspicious keep jump:s2
+│  │        │               │    └ action: jump to the marker labelled "s2"
+│  │        │               └ leave the hook armed after firing
+│  │        └ condition: only if the hook "suspicious" is armed
+│  └ this is a decision point
+└ label (the first bare word)
+```
+
+### Tokens
+
+| Token | Kind | Meaning |
+| --- | --- | --- |
+| `NAME` or `label:NAME` | label | The marker's label: the first bare word. Jump targets, entry markers and command conditions refer to it. Labels are one word; use `_` instead of spaces. |
+| `decision` · `decision:GROUP` | decision point | Transitions with **Next Decision Point** timing may happen here. With a group, rules that ask for that group (and rules that ask for none) stop here. `dp` is short for `decision`. |
+| `hook:ID` | condition | The actions run only if hook `ID` is armed (any non-zero value). |
+| `hook:ID=N` | condition | The actions run only if hook `ID` equals `N`. `hook:ID=0` means "while the hook is disarmed". |
+| `keep` | condition modifier | Leave the hook armed after it fired. Without it the hook is **consumed**: reset to 0 so it fires once. |
+| `jump:LABEL` | action | Jump to the marker labelled `LABEL` in the same cue, sample-accurately. |
+| `cue:NAME` | action | Switch to cue `NAME` right here, ignoring the transitions table. |
+| `goto:NAME` | action | Request cue `NAME` through the transitions table (its timing, bridge and entry apply). |
+| `enable:PARTS` · `disable:PARTS` | action | Turn parts on or off. Disabling releases the part's sounding notes and suppresses new ones. |
+| `volume:PARTS=V` · `volume:PARTS=V/D` | action | Fade the parts' volume multiplier to `V` (0–1, or `0%`–`100%`) over `D`. `D` is in beats by default; suffix `s` for seconds or `bar`/`bars` for bars (`b` for beats is allowed). No `/D` = instant. Example: `volume:strings=0.8/2bar`. |
+| `transpose:PARTS=±N` | action | Transpose the parts by `N` semitones relative to the written notes (−48 to 48). Here `all` leaves out the drum channel. |
+| `transpose:song=N` | action | Transpose the whole song (drums excluded). |
+| `program:PARTS=N` | action | Change the parts' instrument to GM program `N` (0–127); `-1` restores the song's own program. |
+| `sethook:ID=N` | action | Set another hook (for chains: "after the solo, arm `encore`"). |
+| `tempo:X` | action | Set the tempo multiplier (`X` > 0; 1 = as written). |
+| `notify:TEXT` | action | Send `TEXT` to the game as a notification (`Notified`, `OnNotify`, the debugger log). With no text, the label is sent. |
+| `stop` | action | Stop the music. |
+
+**PARTS** is `all`, zero-based channel numbers (`3`), lists (`3,4`), ranges (`0-5`), part names defined in the song (`melody`, `drums`), or any mix of them: `volume:melody,4=0.5`.
+
+### Parsing rules
+
+- Keys are case-insensitive (`Decision`, `HOOK:fog`); values keep their case, and labels and cue names are compared case-insensitively.
+- Without a `hook:` token, the actions run **every time** playback reaches the marker.
+- Several actions run left to right. A marker can be a label, a decision point, a condition and a handful of actions at once.
+- Markers named `loopStart` and `loopEnd` (any case, with or without spaces, `_` or `-`) set the loop region and are otherwise ignored.
+- A marker with only a bare word is just a label, so existing files with markers like `Verse` or `Chorus` keep working.
+- Parsing never throws. Unknown keywords, a second bare word, bad values, `keep` without a hook, unknown parts and missing jump targets become **warnings**, shown in the song inspector, logged by the player and listed in `InteractiveMusicPlayer.Warnings`. The rest of the marker still works.
+
+### Examples from the suite
+
+| Marker | Where | What it does |
+| --- | --- | --- |
+| `h2 decision` | Harbour, bar 3 | A plain decision point. |
+| `h0 decision hook:fog keep volume:2=0.3/2` | Harbour, bars 1 and 5 | While `fog` is armed, fade the accordion (channel 2) to 30 % over two beats. |
+| `h0clear hook:fog=0 keep volume:2=1/2` | Same tick | While `fog` is disarmed, bring it back. The pair makes the hook behave like a switch. |
+| `h6 decision hook:lift keep transpose:all=2` | Harbour, bar 7 | While `lift` is armed, the last phrase is lifted a whole tone (drums untouched). |
+| `h8 transpose:all=0` | Harbour, the end | Unconditionally undo the lift before the loop starts again. |
+| `m2 decision hook:suspicious keep jump:s2` | Market, bar 3 | While `suspicious` is armed, jump to the same phrase of the sneaky variation (bars 9–16 of the file). |
+| `s2 decision hook:suspicious=0 keep jump:m2` | Market, bar 11 | Once it's disarmed, jump back to the bustling version at the same phrase. |
+| `t0 decision hook:bard keep enable:5` | Tavern, every 2 bars | While the bard is on screen, the recorder part plays from this phrase on. |
+| `l0dark hook:beam=0 keep disable:4` | Lighthouse, every 2 bars | While the beacon is dark, the glockenspiel beam motif stays silent. |
+
+## Hooks
+
+Hooks are the game's side of the conversation: named integer variables, stored in the player's `MusicHookTable`. Arming a hook doesn't *do* anything by itself. It changes which markers fire as playback reaches them.
+
+```csharp
+music.SetHook("suspicious", 1);   // armed: the next "hook:suspicious" marker fires
+music.SetHook("suspicious", 0);   // disarmed: "hook:suspicious=0" markers fire instead
+int v = music.GetHook("fog");
+```
+
+There are two styles, and the suite uses both:
+
+<Tabs>
+  <Tab title="One-shot (consumed)">
+    `x hook:combat jump:battle_intro` — the hook fires once at the next matching marker and is reset to 0. Use it for events: "the guard noticed you", "play the bell-ringing variation once". If the game sets it again before the marker comes round, the second request is absorbed: it's still just "armed".
+  </Tab>
+  <Tab title="Switch (keep)">
+    A pair of markers at the same tick, `hook:fog keep ...` and `hook:fog=0 keep ...`, turns a hook into a state: every phrase boundary checks it and applies the matching arrangement. Use it for conditions that last: weather, a character on screen, stealth.
+  </Tab>
+</Tabs>
+
+Hooks are thread-safe and allocation-free: `SetHook` writes an integer the audio thread reads at the marker's exact sample frame. Names are case-insensitive. A table holds up to 256 hooks. `HookFired` (with the value the hook had) and **On Hook Fired** tell you when one fired.
+
+<Note>
+  The decision-point token and the hook condition are independent. `m2 decision hook:suspicious keep jump:s2` is a decision point every time it's reached; the hook only decides whether the jump runs. That's why a pending transition can still use it.
+</Note>
+
+## Part control
+
+Every MIDI channel is a **part** you can control live, by number or by the names defined in the song:
+
+```csharp
+music.SetPartEnabled("bard", true);       // the recorder joins from its next note
+music.SetPartVolume("melody", 0.3f, 2f);  // fade the lead to 30 % over 2 seconds
+music.SetPartTranspose(0, -12);           // bass down an octave
+music.SetPartProgram("melody", 14);       // re-voice the lead as tubular bells
+music.SetPartProgram("melody", -1);       // back to the song's own instrument
+```
+
+| Control | Behaviour |
+| --- | --- |
+| **Enable / disable** | A disabled part releases its sounding notes and suppresses new notes until enabled; enabled parts resume from their next note. |
+| **Volume** | A 0–1 multiplier on top of the song's own channel volume, faded linearly. From code the fade is in seconds; marker scripts and `Engine.SetPartVolume` also accept beats and bars. |
+| **Transpose** | Shifts new notes by up to ±48 semitones relative to the written pitch. Sounding notes keep their pitch and are released correctly, so there are no stuck notes. |
+| **Program** | Overrides the part's instrument with a GM program. The override survives jumps, loops and cue changes (it's re-applied after every transition) until you set `-1`. |
+
+Part settings belong to the player, not to a cue, so they carry across transitions: if the bard is enabled in the tavern, they stay enabled when you walk to the market.
+
+## The command queue
+
+iMUSE let scripts queue commands that waited for the music. Sonority's command queue does the same: *when X happens in the music, do Y*. Commands run sample-accurately on the audio thread and are removed after running, unless they repeat.
+
+| Condition | Runs when |
+| --- | --- |
+| **Marker** | A marker with this label (or full text) plays; empty = any marker. |
+| **Decision Point** | The next decision point (optionally of one group) passes. |
+| **Next Beat** · **Next Bar** | The next beat or bar line. |
+| **Cue End** | The current cue loops or ends. |
+| **Now** | At the start of the next audio block. |
+
+Named commands live in the song asset, with their actions written in marker syntax. The Town Suite has five:
+
+| Id | When | Actions | Use |
+| --- | --- | --- | --- |
+| `QuietMelody` | Next Bar | `volume:melody=0.3/2` | Make room for dialogue on the next bar line. |
+| `FullMelody` | Next Bar | `volume:melody=1/2` | And bring the tune back. |
+| `MarketBellTone` | Decision Point | `program:melody=14` | Re-voice the lead as bells at the next phrase. |
+| `RestoreInstruments` | Next Beat | `program:melody=-1` | Undo it on the next beat. |
+| `HomeAfterPhrase` | Marker `m6` | `goto:Harbour` | Head home when the market's last phrase starts. |
+
+```csharp
+music.Trigger("QuietMelody");   // queue a named command from the song
+
+// Or build one in code: when the market's "m6" marker plays, request the harbour.
+music.Enqueue(MusicCommand.OnMarker("m6", MusicAction.RequestCue("Harbour")));
+
+// Marker syntax works too (hooks are not allowed in commands). Pass the song's part resolver so names like "melody" work.
+var cmd = MusicCommand.Parse("duck", MusicCommandCondition.NextBar, null,
+    "volume:melody=0.2/1bar", music.Song.ResolvePart, out string errors);
+music.Enqueue(cmd);
+```
+
+The queue holds up to 32 commands. `Engine.CancelCommand(id)` removes commands by id and `Engine.ClearCommands()` empties it. Set **Repeat** on a command to keep it queued after it runs (a "whenever" rule rather than a "next time" one).
+
+## Events
+
+| Event | Raised when |
+| --- | --- |
+| `CueChanged` (`Action<string, string>`) · **On Cue Changed** | The playing cue changed: (previous, current). Bridges are cues too; `null` means stopped. |
+| `TransitionScheduled` (`Action<string>`) | A transition was scheduled (destination). |
+| `BridgeStarted` (`Action<string, string>`) | A bridge started (bridge, destination). |
+| `HookFired` (`Action<string, int>`) · **On Hook Fired** | A hooked marker fired (hook, the value it had). |
+| `DecisionPointReached` (`Action<string>`) | Playback passed a decision point (marker text). |
+| `Notified` (`Action<string>`) · **On Notify** | A `notify:` action ran. |
+| `CommandExecuted` (`Action<string>`) | A queued command ran (its id). |
+| `MusicMarker` (`Action<string>`) · **On Marker** | Any marker was reached (text). |
+| `EngineEvent` (`Action<InteractiveMusicEvent>`) | Every engine notification, raw, with ticks and sequencer frames. |
+
+All of them are raised on the main thread in the player's `Update`, at most one frame plus one audio block after the moment they describe. `notify:` is the composer's way to talk to gameplay:
+
+```csharp BellRinger.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class BellRinger : MonoBehaviour
+{
+    [SerializeField] private InteractiveMusicPlayer music;
+    [SerializeField] private Animator bell;
+
+    private void OnEnable() => music.Notified += OnNotify;
+    private void OnDisable() => music.Notified -= OnNotify;
+
+    // A marker "bell notify:ring" in the score swings the bell exactly when the phrase lands.
+    private void OnNotify(string text)
+    {
+        if (text == "ring") bell.SetTrigger("Swing");
+    }
+}
+```
+
+## Under the hood: the engine
+
+`InteractiveMusicPlayer` is a thin component over the engine-free [`InteractiveMusicEngine`](/api-reference/core/music#interactivemusicengine) in `StefanWebb.Sound.Music`. The engine attaches to a [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine) as its sequencer's listener, so it sees every marker at its exact sample frame and filters every channel message for part control:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant G as Game (main thread)
+  participant E as InteractiveMusicEngine
+  participant S as Sequencer (audio thread)
+  G->>E: RequestCue("Market")
+  E->>S: queue command (lock-free)
+  Note over S: next audio block
+  S->>E: drain: resolve rule, find next decision point
+  E->>S: QueueSequence(bridge, AtTick = decision point)
+  Note over S: ...renders up to the decision point...
+  S->>E: OnTransition(SequenceChanged): bridge started
+  E->>S: QueueSequence(Market, SongEnd)
+  S->>E: OnMetaEvent("m0 decision ...") at its exact frame
+  E-->>G: Events queue: CueChanged, HookFired... (read in Update)
+```
+
+The public methods are thread-safe and queue commands that run at the start of the next audio block; anything tied to the music (markers, hooks, decision points, commands) then happens at the exact sample. Nothing on the audio thread allocates.
+
+You can use the engine directly, for example to compose cues in code with [`MidiBuilder`](/midi/midi-builder):
+
+```csharp CodeComposedCues.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Music;
+using UnityEngine;
+
+[RequireComponent(typeof(MidiPlayer))]
+public sealed class CodeComposedCues : MonoBehaviour
+{
+    private InteractiveMusicEngine _music;
+    private MidiPlayer _player;
+
+    private void Awake()
+    {
+        _player = GetComponent<MidiPlayer>();
+        _player.PlayOnAwake = false;
+        _music = new InteractiveMusicEngine();
+
+        _music.AddCue(new InteractiveCue("Calm", Theme("Calm", 90, "Am"), _music.Hooks));
+        _music.AddCue(new InteractiveCue("Tense", Theme("Tense", 90, "Dm"), _music.Hooks));
+        _music.Transitions.Add("Calm", "Tense", MusicTiming.NextBar);
+        _music.Transitions.Add("Tense", "Calm", MusicTiming.NextDecisionPoint);
+        _music.RebuildTransitions();
+    }
+
+    private void OnEnable() => _player.EngineCreated += _music.Attach;   // re-attach after rebuilds
+    private void OnDisable() { _player.EngineCreated -= _music.Attach; _music.Detach(); }
+
+    private void Start()
+    {
+        _music.Attach(_player.Engine);
+        _music.Play("Calm");
+    }
+
+    public void SetTense(bool tense) => _music.RequestCue(tense ? "Tense" : "Calm");
+
+    private static MidiSequence Theme(string title, double bpm, string chord)
+    {
+        var b = new MidiBuilder().Title(title).Tempo(bpm).TimeSignature(4, 4);
+        for (var bar = 0; bar < 8; bar += 2) b.Marker(b.Bar(bar), "p" + bar + " decision");
+        b.LengthBars(8);
+        var pad = b.Track("Pad", 0, GeneralMidiProgram.PadWarm);
+        for (var bar = 0; bar < 8; bar++) pad.Chord(b.Bar(bar), 4, chord);
+        return b.BuildSequence();
+    }
+}
+```
+
+<Warning>
+  The engine becomes its sequencer's `Listener`. One `MidiPlayer` can serve one interactive engine; don't attach two engines (or an engine and your own listener) to the same player. `MidiPlayer.Rebuild` keeps the listener, but recreating the engine (changing the synthesizer asset) fires `EngineCreated`: re-attach there, as above.
+</Warning>
+
+## Tips for composers
+
+<AccordionGroup>
+  <Accordion title="Decision points every two to four bars" icon="flag">
+    Frequent enough that the game never waits long, rare enough that every one is a real phrase boundary. Saltwind Town uses every two bars at 100 BPM: a maximum wait of 4.8 s, which feels instant when walking between rooms.
+  </Accordion>
+  <Accordion title="Share tempo, meter and phrase length" icon="ruler">
+    Cues that transition into each other should agree on tempo and bar structure. Then any decision point is a valid exit and **Keep Position** mapping works for variations.
+  </Accordion>
+  <Accordion title="Write bridges that pivot" icon="git-merge">
+    A one-bar bridge from the departure's tonic to the destination's dominant makes the arrival sound inevitable. Put a fill or run in the last beat so the downbeat of the destination lands as a resolution.
+  </Accordion>
+  <Accordion title="Keep variations in one file" icon="file-music">
+    The market's sneaky variation lives in bars 9–16 of the same file, outside its loop region, and `jump:` markers move between the two at matching phrases. One file, one set of programs, perfectly aligned phrases.
+  </Accordion>
+  <Accordion title="Reset what you change" icon="rotate-ccw">
+    If a hook transposes or fades a part, put an unconditional marker at the loop end (like the harbour's `h8 transpose:all=0`) or a `hook:ID=0` partner, so the music always returns to its written form.
+  </Accordion>
+  <Accordion title="Test with the Music Debugger" icon="bug">
+    **Window > Sonority > Music Debugger** shows the cue, the pending transition and when it will happen, hooks (with Arm and Clear buttons), queued commands, all 16 parts with level meters, and a log of recent markers and changes. Request cues and arm hooks while playing to hear every combination.
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Layered MIDI" icon="blend" href="/adaptive-music/layered-midi">
+    Fade groups of channels with game state, Ocarina-style. Combine it with transitions for intensity within each location.
+  </Card>
+  <Card title="The included compositions" icon="music" href="/adaptive-music/compositions">
+    Keys, tempos, channel maps, decision points and hooks of every demo piece.
+  </Card>
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events#adaptive-music-events">
+    Drive the music from the event bus and react to cue changes, beats and markers.
+  </Card>
+  <Card title="Stingers" icon="zap" href="/adaptive-music/stingers">
+    Punctuate events with short phrases quantized to the beat.
+  </Card>
+</Columns>

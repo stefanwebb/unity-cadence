@@ -36,7 +36,7 @@ flowchart LR
 | Source | How |
 | --- | --- |
 | **SoundEmitters on the same GameObject** | Every sound they started that's still playing gets the occlusion gain and cutoff each frame (when **Apply To Emitters** is on). |
-| **An AudioSource on the same GameObject** | The component adds an `AudioLowPassFilter` (or reuses one) and scales the source's volume (when **Apply To Local Audio Source** is on). If a [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus) component is present, it leaves the volume to the routing component, which multiplies the occlusion gain in. |
+| **An AudioSource on the same GameObject** | The component adds an `AudioLowPassFilter` (or reuses one) and scales the source's volume (when **Apply To Local Audio Source** is on). If a [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus) component is present, it leaves the volume to the routing component, which multiplies the occlusion gain in. This works for a `MidiPlayer` or `SynthesizerSource` too: they scale their output by the AudioSource's volume in both Spatialize modes. |
 | **Any handle you pass to `Track`** | Sounds you played from code. Finished handles are dropped automatically. |
 
 ```csharp
@@ -101,9 +101,9 @@ The low-pass on pooled voices uses an `AudioLowPassFilter` that every Sound Mana
   </Accordion>
 </AccordionGroup>
 
-<Warning>
-  The component captures an AudioSource's volume when it's enabled and rewrites it every frame. If your own script also changes that AudioSource's volume, put a [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus) component next to it and set the routing component's **Volume** instead.
-</Warning>
+<Note>
+  Without a Sound Bus Routing, the component sets the AudioSource's volume to **`SourceBaseVolume` × `CurrentGain`**. `SourceBaseVolume` (the un-occluded volume) is captured when the component is enabled, and restored when it's disabled. If another script changes the AudioSource's volume while occlusion is applied, the component notices and adopts the new value as the base instead of overwriting it, so your fade or slider keeps working. You can also set `SourceBaseVolume` directly. With a [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus) on the GameObject, the routing owns the volume (set its **Volume**) and multiplies the occlusion gain in; this component then only drives the low-pass filter.
+</Note>
 
 ## Performance
 
@@ -121,6 +121,7 @@ The cost is `Ray Count ÷ Update Interval` raycasts per second per component: 60
 | `Occlusion` | Smoothed occlusion, 0 to 1. |
 | `CurrentGain` | Current linear gain from occlusion. |
 | `CurrentCutoff` | Current low-pass cutoff in Hz. |
+| `SourceBaseVolume` | Get/set the local AudioSource's un-occluded volume (used when no Sound Bus Routing controls it). The volume applied is `SourceBaseVolume × CurrentGain`. |
 | `Track(SoundHandle)` / `Untrack(SoundHandle)` | Add or remove a sound to occlude. |
 
 For full manual control, apply your own values to any handle: `handle.SetOcclusion(gain, lowPassHz)` (a cutoff of 22000 Hz or more turns the filter off).

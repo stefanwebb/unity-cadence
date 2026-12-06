@@ -162,9 +162,11 @@ flowchart LR
 
 An index that doesn't exist falls back to instrument N if that exists, otherwise instrument 0. Bank select LSB (CC 32) is ignored.
 
-<Warning>
-  Deleting or reordering melodic instruments in the Inspector does **not** update the program map: map entries keep pointing at the same indices, so after a delete some GM programs may play a different instrument than before. Check the **Program Map** tab after restructuring the instrument list. (The drum key map, by contrast, is updated when you delete or move drum sounds.)
-</Warning>
+<Note>
+  The program map stores instrument **indices**, and the Inspector keeps it in sync when you restructure the list: **Duplicate**, **Delete** and **▲ ▼** remap every entry so each GM program keeps playing the same instrument. Programs that pointed at a deleted instrument move to the instrument that took its place. The drum key map's **Sound** and **Layer** indices are kept in sync the same way when you edit the drum sound list (a deleted layer becomes "none").
+
+  If you empty the instrument list entirely, the synth plays the built-in Sonority Chip instruments but still uses **this asset's** program map and drum kit, so the **Program Map** tab stays editable (its entries then index the built-in instruments). Use **Reset to Built-in Set** to restore everything at once.
+</Note>
 
 <Accordion title="The built-in GM program map" icon="map">
 

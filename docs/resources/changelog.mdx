@@ -7,44 +7,51 @@ icon: "history"
 <Update label="v0.1.0" description="December 2026 · Initial release" tags={["Sound effects", "Event bus", "MIDI", "Synthesizers", "Adaptive music", "Tools"]}>
 ## Sonority 0.1.0
 
-The first public release of Sonority Sound System for Unity 6000.0 and later.
+The first public release of Sonority Sound System for Unity 6000.0 and later: one MIT-licensed package, `com.stefanwebb.sound`, with an engine-free core that also runs outside Unity.
 
 **Sound effects**
 
-- `SoundEvent` assets with random, sequential and shuffle clip selection, pitch and volume randomization, cooldowns, instance limits, priorities and 2D/3D settings.
-- A pooled voice manager with priority-based voice stealing.
-- A `SoundBus` hierarchy (Master, Music, SFX, UI, Voice, Ambience) with ducking and persisted volumes.
-- Sound emitters, ambient zones with random one-shots, footsteps by surface and raycast occlusion.
+- `SoundEvent` assets with random, sequential and shuffle clip selection, pitch and volume randomization, cooldowns, instance limits, priorities, delays, fades and 2D/3D settings.
+- A pooled voice manager (`SoundManager`) with priority-based voice stealing. Allocation is decided before anything stops, so a sound at its **Max Instances** limit fades out an old instance (or hands it its voice when the pool is full) and a rejected request never silences another sound.
+- A `SoundBus` hierarchy (Master, Music, SFX, UI, Voice, Ambience) with mute, solo, ducking rules, fades and persisted volumes, plus `SoundBusRouting` for other AudioSources.
+- Sound emitters, ambient zones with random one-shots, footsteps by surface, collision sounds and raycast occlusion (`AudioOcclusion`, which adopts outside volume changes through `SourceBaseVolume`).
+- A procedural **SFX generator** (sfxr-style) that bakes `SfxrClipAsset`s, and a live **Voice Monitor** window.
 
 **Event bus integration** (with Zero-Alloc Events 1.0.0 or later)
 
-- Request events such as `PlaySoundRequest`.
-- `SoundOnEvent<TEvent>` for typed event sounds, and a designer component that picks any `IEvent` type from a dropdown.
-- Music and MIDI notification events for markers, beats and bars.
+- Request events: `PlaySoundRequest`, `StopSoundRequest`, `SetBusVolumeRequest`, `MuteBusRequest` and `DuckBusRequest` (zero times mean the defaults, like zero volume and pitch mean 1), plus MIDI requests including `AtTick` song changes and jumps.
+- `SoundOnEvent<TEvent>` for typed event sounds, and `SoundEventTrigger` / `EventSoundMap` for designers, with field filters. A binding whose filter can't be compiled is disabled with one error instead of playing unfiltered.
+- MIDI notifications (markers, cue points, lyrics, beats, bars, song started, looped, changed and finished) through `MidiPlayerEventBridge`, whose request handling can be toggled at runtime.
+- Adaptive-music requests and notifications through `MusicEventBridge`, and `MusicEventMap` for mapping any game event to a music change with no code.
 
 **MIDI**
 
-- Standard MIDI File reader and writer.
-- A sample-accurate sequencer with loop points (`loopStart`/`loopEnd` markers and CC 111), controller chase on seek, and per-channel mute, solo and fades.
-- `MidiPlayer` and `SynthesizerSource` components, multi-synth channel routing, a fluent `MidiBuilder`, and a `.mid` importer with preview.
+- Standard MIDI File reader and writer (formats 0, 1 and 2, RIFF `.rmi` and karaoke `.kar`), a fluent `MidiBuilder` for composing in code, and a `.mid` importer with an Inspector preview (adjustable **Max Length**).
+- A sample-accurate sequencer with tempo maps, loop points (`loopStart`/`loopEnd` markers and CC 111), controller chase on seek, jump and loop (including resetting controllers the song only sets later), per-channel mute, solo and fades, scheduled jumps and seamless song changes at the next beat, bar, marker, song end or an exact tick.
+- `MidiPlayer` and `SynthesizerSource` components with multi-synth channel routing, an optional **Bus** for each, output gain that honours the AudioSource's volume in both 2D and 3D modes, and `IsProducingSound` for accurate bus activity. With no synthesizer asset they play the built-in General MIDI SoundFont synth.
+- `.syx` files import as `SysExAsset`s for DX7 banks, MT-32 setups and other device data.
 
 **Synthesizers**
 
-- SoundFont 2 sampler with the procedurally generated **Sonority GM** bank and wave soundbanks built from AudioClips.
-- DX7-compatible six-operator FM synth with 32 algorithms, DX7 `.syx` bank loading, the original **Sonority FM 1** bank and a patch editor.
-- MT-32-style LA synth with partials and structures, a Roland-style SysEx address map, LCD display messages, reverb modes and partial limits.
-- OPL2/OPL3-style FM synth with SBI, IBK and OP2 loading and an original General MIDI bank.
-- Chiptune PSG synth with pulse, triangle, noise and wavetable channels and tracker-style macros.
+- **SoundFont 2 sampler** with the procedurally generated **Sonority GM** bank (128 instruments, 8 drum kits, no recorded samples), `.sf2` and DLS import, layered banks with per-program and per-drum-key fallback, and wave soundbanks built from AudioClips.
+- **DX7-compatible FM** with six operators and 32 algorithms, DX7 `.syx` bank loading (user banks and received bulk dumps take over program selection), two original 32-voice banks, **Sonority FM 1** and **Sonority FM 2**, an FM drum kit and the **DX7 Patch Editor** window.
+- **MT-32-style LA synth** with partials and the thirteen structures, 128 original presets and PCM waves, a Roland-style SysEx address map, LCD display messages (mirrored in your UI with `MT32Display` or the **MT-32 Display Readout** component), reverb modes, partial reserves, optional GM program translation and the **MT-32 Timbre Editor** window.
+- **OPL2/OPL3-style FM** with SBI, IBK, OP2 and WOPL banks, the original **Sonority FM-AdLib GM** bank, `.sbi` export and editable copies of imported banks.
+- **Chiptune PSG** with pulse, triangle, noise and wavetable channels, tracker-style macros, the **Sonority Chip** instrument set and a GM program map that stays in sync with Inspector edits.
+- `SynthesizerBase` for writing your own synth, with `OnModeChange` and `HandleUniversalSysEx` hooks.
 
 **Adaptive music**
 
-- Interactive MIDI in the style of iMUSE: markers, hooks, conditional jumps, part control and seamless transitions.
-- Layered MIDI with channels fading in and out on game state.
-- AudioClip stem music with vertical layering and horizontal re-sequencing on the DSP clock.
-- Stingers and a beat clock.
+- **Interactive MIDI** in the style of iMUSE (`InteractiveMusicPlayer`, `InteractiveSong`): cues, decision points, hooks and marker scripts, a transition table with bridges and entry markers, part control (enable, volume, transpose, program) and a command queue.
+- **Layered MIDI** in the style of late-90s console scores (`LayeredMusicPlayer`, `MusicStateProfile`): layers of channels, stacked states with priorities, additive overlays and fades, and parameters mapped to layers through curves.
+- **Stem music** (`StemMusicPlayer`, `StemMusicSet`): time-aligned AudioClip stems with the same states and parameters, and segments re-sequenced on the DSP clock with lead-ins, tails, bridges and crossfades.
+- **Stingers** (`MusicStinger`, `StingerPlayer`) quantized to the beat or bar, with music ducking; MIDI stingers are rendered to audio once.
+- The **music clock** (`MusicClock`) with beat, bar and marker events, and the **`MusicDirector`** front door that routes game calls to the active player and all music through one bus.
+- Original demo compositions: the *Saltwind Town* interactive suite, the *Wide Fields* overworld and *Steel on the Plains* battle themes (also as rendered stems), the *Below the Old Well* dungeon theme and four stingers. See [The compositions](/adaptive-music/compositions).
 
 **Tools**
 
-- Procedural SFX generator window, FM patch editor and voice monitor.
-- Demo scenes in `Assets/Sonority Demos`.
+- Inspectors for every asset, including a cue overview, transitions matrix and states-by-layers grid for music assets.
+- Windows under **Window > Sonority**: SFX Generator, Voice Monitor, DX7 Patch Editor, MT-32 Timbre Editor and **Music Debugger**.
+- Demo content in `Assets/Sonority Demos`.
 </Update>

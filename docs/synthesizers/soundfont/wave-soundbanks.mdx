@@ -197,17 +197,22 @@ Under **Fallback & Playback**:
 | **Instruments** | list | empty | Melodic instruments (edited in the sections above). |
 | **Drum Kit** | list | empty | Drum sounds. |
 | **Kit Program** | `int` (0–127) | `0` | The kit's program number on bank 128 (shown in the Drum Kit section). |
-| **Fallback Sound Font** | `SoundFontAsset` | none | Bank used for programs this soundbank doesn't define. |
-| **Procedural Gm Fallback** | `bool` | `true` | With no fallback SoundFont set, use Sonority GM for missing programs. |
+| **Fallback Sound Font** | `SoundFontAsset` | none | Bank used for programs this soundbank doesn't define, and for drum keys its kit leaves empty. |
+| **Procedural Gm Fallback** | `bool` | `true` | With no fallback SoundFont set, use Sonority GM for missing programs and drum keys. |
 | **Polyphony** | `int` (8–256) | `128` | Maximum simultaneous voices. |
 | **Interpolation** | `SampleInterpolation` | `Hermite` | Resampling quality. |
 | **Reverb Level** | `float` (0–2) | `0.6` | Reverb bus level. |
 | **Reverb Room Size** | `float` (0–1) | `0.65` | Reverb tail length. |
+| **Reverb Damping** | `float` (0–1) | `0.45` | High-frequency damping of the reverb tail, as on the SoundFont Sampler. |
 | **Chorus Level** | `float` (0–3) | `1.2` | Chorus bus level. |
 | **Master Volume** | `float` (0–2) | `1` | Overall output gain. |
 
 <Warning>
-  Fallback works per **program**, not per key. If your instrument's zones leave a gap, keys in the gap are silent; they aren't filled from the fallback bank. The same goes for the drum kit: once your kit is selected, keys it doesn't define are silent. Also note that if a song selects a kit number your bank doesn't have (say the Analog kit, program 25) and Sonority GM is the fallback, the sampler plays Sonority GM's kit 25 rather than your kit. Match **Kit Program** to what your songs use.
+  For **melodic** instruments, fallback works per **program**, not per key: if your instrument's zones leave a gap, keys in the gap are silent; they aren't filled from the fallback bank.
+
+  The **drum kit** is different: it falls back **per key**. A percussion key your kit has no sound for plays the fallback bank's kit instead (its kit with the same program, else its standard kit). So a kit with just a kick, a snare and a hat over Sonority GM replaces those three sounds and keeps every other GM drum.
+
+  If a song selects a kit number your bank doesn't have (say the Analog kit, program 25) and Sonority GM is the fallback, the sampler plays Sonority GM's kit 25 rather than your kit. Match **Kit Program** to what your songs use.
 </Warning>
 
 ## Building and memory
@@ -283,7 +288,7 @@ public static class ExportWaveSoundBank
 
 <AccordionGroup>
   <Accordion title="What the soundbank doesn't expose" icon="info">
-    Wave soundbanks cover the common case: sample zones with a volume envelope. Per-zone filters, filter envelopes, LFOs and custom modulators aren't available here; build a SoundFont in an editor (or with `SoundFontBuilder` in code) when you need them. There's also no **Reverb Damping** field: wave soundbanks use the sampler's default of 0.45.
+    Wave soundbanks cover the common case: sample zones with a volume envelope. Per-zone filters, filter envelopes, LFOs and custom modulators aren't available here; build a SoundFont in an editor (or with `SoundFontBuilder` in code) when you need them. Reverb level, room size and damping are per bank, like on the SoundFont Sampler.
   </Accordion>
   <Accordion title="Warnings you might see" icon="triangle-alert">
     | Warning | Fix |

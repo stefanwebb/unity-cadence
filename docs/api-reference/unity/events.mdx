@@ -1,7 +1,7 @@
 ---
 title: "Event bus integration API"
 sidebarTitle: "Events"
-description: "Reference for StefanWebb.Sound.Events: request and notification events, SoundOnEvent<TEvent>, SoundEventTrigger, EventSoundMap, the request listener, the MIDI player bridge and the event member readers."
+description: "Reference for StefanWebb.Sound.Events: sound, MIDI and music requests and notifications, SoundOnEvent<TEvent>, SoundEventTrigger, EventSoundMap, the MIDI and music bridges, MusicEventMap and the event member readers."
 icon: "radio-tower"
 ---
 
@@ -34,6 +34,11 @@ using StefanWebb.Sound.Events;  // this page
 | [`MidiPlayerEventBridge`](#midiplayereventbridge) | MonoBehaviour | Connects a `MidiPlayer` to the bus. |
 | [MIDI notifications](#midi-notifications) | structs, `IEvent` | `MidiSongStarted`, `MidiMarkerReached`, `MidiCuePointReached`, `MidiLyricReached`, `MidiBeat`, `MidiBarStarted`, `MidiSongLooped`, `MidiSongChanged`, `MidiSongFinished`. |
 | [MIDI requests](#midi-requests) | structs, `IEvent` | `PlayMidiRequest`, `StopMidiRequest`, `PauseMidiRequest`, `FadeMidiChannelRequest`, `MuteMidiChannelRequest`, `JumpMidiRequest`. |
+| **Adaptive music** | | |
+| [`MusicEventBridge`](#musiceventbridge) | MonoBehaviour | Connects a `MusicDirector` to the bus. |
+| [`MusicEventMap`](#musiceventmap) · [`EventMusicBinding`](#eventmusicbinding) · [`MusicEventAction`](#musiceventaction) | MonoBehaviour · serializable class · enum | No-code "game event → music change" rules. |
+| [Music requests](#music-requests) | structs, `IEvent` | `SetMusicStateRequest` (+ `MusicStateMode`), `SetMusicParameterRequest`, `SetMusicHookRequest`, `PlayCueRequest`, `PlayStingerRequest`, `TriggerMusicCommandRequest`, `PlayMusicRequest`. |
+| [Music notifications](#music-notifications) | structs, `IEvent` | `MusicStateChanged`, `MusicCueChanged`, `MusicBeat`, `MusicBar`, `MusicMarker`, `MusicStingerPlayed`. |
 | **Member access** | | |
 | [`EventFilter<TEvent>`](#eventfilter) | abstract class | A compiled `EventFieldFilter`. |
 | [`EventMemberReader<TEvent, TValue>`](#eventmemberreader) | abstract class | Reads a member of an event struct by `ref`. |
@@ -127,11 +132,12 @@ Ducks a bus temporarily, or ends an indefinite duck. Calls `SoundBus.Duck` / `So
 <ResponseField name="Bus" type="SoundBus">The bus, or null to use `BusName`.</ResponseField>
 <ResponseField name="BusName" type="string">Asset name of a loaded bus.</ResponseField>
 <ResponseField name="AmountDb" type="float">Attenuation in dB (negative).</ResponseField>
-<ResponseField name="Attack" type="float">Seconds to reach the full duck.</ResponseField>
-<ResponseField name="Hold" type="float">Seconds to stay ducked; `float.PositiveInfinity` = until a request with `Release`.</ResponseField>
-<ResponseField name="ReleaseTime" type="float">Seconds to recover.</ResponseField>
+<ResponseField name="Attack" type="float">Seconds to reach the full duck. 0 = `DefaultAttack` (0.1 s).</ResponseField>
+<ResponseField name="Hold" type="float">Seconds to stay ducked; `float.PositiveInfinity` = until a request with `Release`. 0 = `DefaultHold` (1 s).</ResponseField>
+<ResponseField name="ReleaseTime" type="float">Seconds to recover. 0 = `DefaultReleaseTime` (0.5 s).</ResponseField>
 <ResponseField name="Release" type="bool">If true, ends an active duck instead of starting one.</ResponseField>
-<ResponseField name="static For(SoundBus bus, float amountDb, float hold = 1, float attack = 0.1f, float releaseTime = 0.5f)" type="DuckBusRequest">Creates a duck request.</ResponseField>
+<ResponseField name="const float DefaultAttack · DefaultHold · DefaultReleaseTime" type="float">0.1, 1 and 0.5 seconds: used for any timing field left at 0, so `new DuckBusRequest { Bus = music, AmountDb = -9 }` ducks with sensible times.</ResponseField>
+<ResponseField name="static For(SoundBus bus, float amountDb, float hold = DefaultHold, float attack = DefaultAttack, float releaseTime = DefaultReleaseTime)" type="DuckBusRequest">Creates a duck request.</ResponseField>
 <ResponseField name="static ReleaseFor(SoundBus bus)" type="DuckBusRequest">Creates a request that ends a duck.</ResponseField>
 
 ### SoundStarted
@@ -241,8 +247,8 @@ public sealed class EventSoundBinding
 <ResponseField name="position" type="SoundPositionMode" default="EventPosition">Where the sound plays.</ResponseField>
 <ResponseField name="volume" type="float" default="1">Volume multiplier, 0–2.</ResponseField>
 <ResponseField name="pitch" type="float" default="1">Pitch multiplier, 0.1–3.</ResponseField>
-<ResponseField name="filters" type="List<EventFieldFilter>">All must match for the sound to play. Filters that fail to compile are dropped with a warning.</ResponseField>
-<ResponseField name="Subscribe(Transform owner, UnityEngine.Object context = null)" type="IDisposable">Subscribes this binding (a typed handler created with `MakeGenericType`, so raising never boxes). `owner` is used by the transform-based modes (null: 2D). `context` is the object warnings point at. Returns null, with a warning, if the event type is invalid. Dispose the result to unsubscribe.</ResponseField>
+<ResponseField name="filters" type="List<EventFieldFilter>">All must match for the sound to play. A filter with an empty member is ignored. A filter that is **invalid** (unknown member, unsupported type, unparsable value) **disables the whole binding**: one error naming the event type and member is logged and the sound never plays unfiltered.</ResponseField>
+<ResponseField name="Subscribe(Transform owner, UnityEngine.Object context = null)" type="IDisposable">Subscribes this binding (a typed handler created with `MakeGenericType`, so raising never boxes). `owner` is used by the transform-based modes (null: 2D). `context` is the object warnings point at. Returns null, with a warning, if the event type is invalid, and null (after logging the error once) if a filter can't be compiled. Dispose the result to unsubscribe.</ResponseField>
 
 ### EventSoundMap
 
@@ -304,10 +310,11 @@ Raises [MIDI notifications](#midi-notifications) for its `MidiPlayer`'s sequence
 | **Raise Markers** | `bool` | true | Raise `MidiMarkerReached`, `MidiCuePointReached`, `MidiLyricReached`. |
 | **Raise Beats** | `bool` | true | Raise `MidiBeat` and `MidiBarStarted`. |
 | **Raise Playback Events** | `bool` | true | Raise `MidiSongStarted`, `MidiSongLooped`, `MidiSongChanged`, `MidiSongFinished`. |
-| **Handle Requests** | `bool` | true | Subscribe to the six MIDI requests (read in `OnEnable`). |
+| **Handle Requests** | `bool` | true | Handle the six MIDI requests addressed to this player. Checked per request, so toggling it at runtime takes effect immediately. |
 
 <ResponseField name="PlayerId" type="string">The id this bridge answers to. Setting it overrides the serialized id.</ResponseField>
 <ResponseField name="Player" type="MidiPlayer">The bridged player.</ResponseField>
+<ResponseField name="HandleRequests" type="bool">Whether requests addressed to this player are handled. Read/write; takes effect immediately, also at runtime.</ResponseField>
 
 ### MIDI notifications
 
@@ -331,14 +338,178 @@ All are `struct : IEvent` with a `PlayerId` (`string`; null or empty addresses e
 
 | Request | Fields | Handled as |
 | --- | --- | --- |
-| `PlayMidiRequest` | `Song` (`MidiFileAsset`, null = current song), `Timing` (`TransitionTiming`, default `Immediate`) | `Song` null → `Play()`. Non-`Immediate` timing while playing → `QueueSong(Song, Timing)`. Otherwise `Play(Song)`. |
+| `PlayMidiRequest` | `Song` (`MidiFileAsset`, null = current song), `Timing` (`TransitionTiming`, default `Immediate`), `Tick` (`long`, for `AtTick`: a tick of the song currently playing) | `Song` null → `Play()`. Non-`Immediate` timing while playing → `QueueSong(Song, Timing, 0, null, atTick)` (`atTick` = `Tick` for `AtTick`, else −1). Otherwise `Play(Song)`. |
 | `StopMidiRequest` | `Immediate` (`bool`: cut release tails too) | `Stop(Immediate)` |
 | `PauseMidiRequest` | `Paused` (`bool`) | `Pause()` / `Resume()` |
 | `FadeMidiChannelRequest` | `Channel` (`int`), `TargetVolume` (`float` 0–1), `Seconds` (`float`, 0 = immediate) | `FadeChannel(Channel, TargetVolume, Seconds)` |
 | `MuteMidiChannelRequest` | `Channel` (`int`), `Muted` (`bool`) | `SetChannelMute(Channel, Muted)` |
-| `JumpMidiRequest` | `Marker` (`string`, case-insensitive), `Timing` (`TransitionTiming`) | `Immediate` → `Engine.JumpTo(tick)`; otherwise `Engine.ScheduleJump(Timing, tick)`. Unknown markers are ignored. |
+| `JumpMidiRequest` | `Marker` (`string`, case-insensitive), `Timing` (`TransitionTiming`), `Tick` (`long`, for `AtTick`: when to jump) | `Immediate` → `Engine.JumpTo(markerTick)`; otherwise `Engine.ScheduleJump(Timing, markerTick, null, atTick)`. Unknown markers are ignored. |
 
-`TransitionTiming.AtTick` can't be expressed by a request (there's no tick field), so such requests are dropped by the engine.
+With `TransitionTiming.AtTick`, set `Tick` to a song position ≥ 0; a negative `Tick` is rejected with a warning and the request is ignored. `Tick` is ignored for other timings.
+
+---
+
+## Adaptive music
+
+Requests that drive a [`MusicDirector`](/api-reference/unity/music#musicdirector) and notifications it reports, connected to the bus by [`MusicEventBridge`](#musiceventbridge), plus the designer component [`MusicEventMap`](#musiceventmap). Guide: [Adaptive music events](/events/music-events#adaptive-music-events).
+
+```csharp
+EventBus.Raise(new SetMusicStateRequest { State = "Battle", Mode = MusicStateMode.Activate });
+EventBus.Raise(new SetMusicParameterRequest { Parameter = "danger", Value = 0.8f });
+EventBus.Raise(new PlayStingerRequest { StingerName = "ItemGet" });
+var sub = EventBus.SubscribeTo((ref MusicBar e) => Debug.Log($"Bar {e.Bar + 1}"));
+```
+
+### MusicEventBridge
+
+```csharp
+[AddComponentMenu("Sonority/Events/Music Event Bridge")]
+[RequireComponent(typeof(MusicDirector))]
+[DisallowMultipleComponent]
+public sealed class MusicEventBridge : MonoBehaviour
+```
+
+Connects the `MusicDirector` on the same GameObject to the bus: forwards the [music requests](#music-requests) to it and raises the [music notifications](#music-notifications) from it. Requests carry no player id; every bridge in the scene handles them, each for its own director.
+
+| Inspector field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Handle Requests** | `bool` | true | Subscribe to the seven music requests. |
+| **Raise Notifications** | `bool` | true | Raise `MusicStateChanged`, `MusicCueChanged`, `MusicMarker` and `MusicStingerPlayed` (from the director's C# events). |
+| **Raise Beats** | `bool` | true | Raise `MusicBeat` and `MusicBar`. Needs a `MusicClock` on the GameObject; one is added if missing and pointed at the director. |
+
+All three are read in `OnEnable`; to change them at runtime, disable and re-enable the component.
+
+<ResponseField name="Director" type="MusicDirector">The bridged director.</ResponseField>
+
+### MusicEventMap
+
+```csharp
+[AddComponentMenu("Sonority/Events/Music Event Map")]
+public sealed class MusicEventMap : MonoBehaviour
+```
+
+Designer component mapping game events to music changes: a list of [`EventMusicBinding`](#eventmusicbinding)s such as "when `EnemySpotted` is raised → activate state Battle" or "when `ItemCollected` with `Rare == true` → play stinger ItemGet". Acts on `Director`, or `MusicDirector.Instance` when that's empty (resolved each time an event arrives). Subscribes while enabled.
+
+<ResponseField name="Bindings" type="List<EventMusicBinding>">The rules. Re-enable the component after editing them at runtime.</ResponseField>
+<ResponseField name="Director" type="MusicDirector">The controlled director (null = `MusicDirector.Instance`). Read/write.</ResponseField>
+
+### EventMusicBinding
+
+```csharp
+[Serializable]
+public sealed class EventMusicBinding
+```
+
+"When game event X is raised (and its fields match), change the music."
+
+<ResponseField name="eventType" type="EventTypeReference">The game event type, picked from a dropdown of every `IEvent` struct.</ResponseField>
+<ResponseField name="filters" type="List<EventFieldFilter>">All must match. A filter that fails to compile is dropped with a warning (the binding then runs without it).</ResponseField>
+<ResponseField name="action" type="MusicEventAction" default="ActivateState">What to do.</ResponseField>
+<ResponseField name="target" type="string">State, parameter, hook, cue, command or stinger name.</ResponseField>
+<ResponseField name="value" type="float" default="1">Parameter or hook value (hooks round to int); fade seconds for `StopMusic`.</ResponseField>
+<ResponseField name="valueMember" type="string">For `SetParameterFromEvent`: a public `float`, `int` or `double` field or property of the event.</ResponseField>
+<ResponseField name="stinger" type="MusicStinger">For `PlayStinger`; when empty, the library stinger named `target` plays.</ResponseField>
+<ResponseField name="Subscribe(Func<MusicDirector> director, UnityEngine.Object context = null)" type="IDisposable">Subscribes the binding with a typed, non-boxing handler; `director` is called per event. Returns null, with a warning, if the event type is invalid. Dispose the result to unsubscribe.</ResponseField>
+
+### MusicEventAction
+
+```csharp
+public enum MusicEventAction
+```
+
+| Value | Calls on the director |
+| --- | --- |
+| `SetState` | `SetState(target)` |
+| `ActivateState` | `SetStateActive(target, true)` |
+| `DeactivateState` | `SetStateActive(target, false)` |
+| `SetParameter` | `SetParameter(target, value)` |
+| `SetParameterFromEvent` | `SetParameter(target, event.valueMember)` |
+| `SetHook` | `SetHook(target, round(value))` |
+| `RequestCue` | `RequestCue(target)` |
+| `PlayStinger` | `PlayStinger(stinger)`, or `PlayStinger(target)` by name |
+| `TriggerCommand` | `Trigger(target)` |
+| `StopMusic` | `Stop(value)` (fade seconds) |
+
+### Music requests
+
+All are `struct : IEvent`. A `MusicEventBridge` forwards them to its director. A request whose name field (`State`, `Parameter`, `Hook`, `Cue`, `CommandId`, or both stinger fields) is empty is ignored.
+
+#### SetMusicStateRequest
+
+<ResponseField name="State" type="string">State name (for an interactive player, a cue name).</ResponseField>
+<ResponseField name="Mode" type="MusicStateMode" default="SetBase">`SetBase` → `SetState`; `Activate` / `Deactivate` → `SetStateActive(State, true/false)` (overlay states).</ResponseField>
+
+#### MusicStateMode
+
+`public enum MusicStateMode { SetBase, Activate, Deactivate }`: how a `SetMusicStateRequest` applies its state.
+
+#### SetMusicParameterRequest
+
+<ResponseField name="Parameter" type="string">Parameter name, e.g. `"danger"`.</ResponseField>
+<ResponseField name="Value" type="float">Value (interactive players round it and set the hook of that name).</ResponseField>
+
+#### SetMusicHookRequest
+
+<ResponseField name="Hook" type="string">Hook name.</ResponseField>
+<ResponseField name="Value" type="int">Non-zero arms the hook; 0 disarms it.</ResponseField>
+
+#### PlayCueRequest
+
+<ResponseField name="Cue" type="string">Cue, segment or song name, requested through the active player's transition rules (`MusicDirector.RequestCue`).</ResponseField>
+
+#### PlayStingerRequest
+
+<ResponseField name="Stinger" type="MusicStinger">The stinger asset, or null to use `StingerName`.</ResponseField>
+<ResponseField name="StingerName" type="string">Name of a stinger in the director's library (case-insensitive).</ResponseField>
+
+#### TriggerMusicCommandRequest
+
+<ResponseField name="CommandId" type="string">A named command of the interactive song (`MusicDirector.Trigger`).</ResponseField>
+
+#### PlayMusicRequest
+
+<ResponseField name="Stop" type="bool">True to stop (`MusicDirector.Stop(FadeSeconds)`).</ResponseField>
+<ResponseField name="FadeSeconds" type="float">Fade-out for stopping.</ResponseField>
+<ResponseField name="Player" type="string">When starting: switch to the director's player with this name (`SwitchTo`); empty = `Play()` the active player.</ResponseField>
+
+### Music notifications
+
+Raised by a `MusicEventBridge` on the main thread. Bars and beats are zero-based.
+
+#### MusicStateChanged
+
+<ResponseField name="Previous" type="string">Previous state (may be null).</ResponseField>
+<ResponseField name="Current" type="string">New state (may be null).</ResponseField>
+
+#### MusicCueChanged
+
+<ResponseField name="Previous" type="string">Previous cue, segment or song (may be null).</ResponseField>
+<ResponseField name="Current" type="string">New one (null when the music stopped).</ResponseField>
+
+#### MusicBeat
+
+<ResponseField name="Bar" type="int">Zero-based bar.</ResponseField>
+<ResponseField name="Beat" type="int">Zero-based beat within the bar.</ResponseField>
+<ResponseField name="Bpm" type="float">Tempo.</ResponseField>
+<ResponseField name="Position" type="MusicPosition">The full position (beat fraction, meter, total beats).</ResponseField>
+
+#### MusicBar
+
+<ResponseField name="Bar" type="int">Zero-based bar (raised just before that bar's `MusicBeat`).</ResponseField>
+<ResponseField name="Position" type="MusicPosition">The full position.</ResponseField>
+
+#### MusicMarker
+
+<ResponseField name="Name" type="string">MIDI marker text, or the segment name when a stem segment starts.</ResponseField>
+
+#### MusicStingerPlayed
+
+<ResponseField name="Stinger" type="MusicStinger">The stinger.</ResponseField>
+<ResponseField name="DspTime" type="double">The `AudioSettings.dspTime` at which it starts (it's scheduled, so this may be in the future).</ResponseField>
+
+<Note>
+  Beats and bars come from a `MusicClock`, which samples the music position once per frame (in `Update`), so they're frame-accurate. For sample-accurate audio, schedule on the DSP clock with `MusicClock.QuantizeToNextBeat()` and friends. See [Beat clock](/adaptive-music/beat-clock).
+</Note>
 
 ---
 
@@ -355,7 +526,8 @@ public abstract class EventFilter<TEvent> where TEvent : struct
 A compiled [`EventFieldFilter`](#eventfieldfilter) for one event type. Evaluating it doesn't allocate (unless the member can only be read by boxing).
 
 <ResponseField name="Match(ref TEvent e)" type="bool">True if the event passes the filter.</ResponseField>
-<ResponseField name="static Compile(EventFieldFilter filter, UnityEngine.Object context = null)" type="EventFilter<TEvent>">Compiles a filter. Returns null, and logs a warning pointing at `context`, if the member doesn't exist, its type isn't supported (int, long, short, byte, uint, float, double, bool, enum, string, `UnityEngine.Object`), or the value can't be parsed (invariant culture).</ResponseField>
+<ResponseField name="static Compile(EventFieldFilter filter, UnityEngine.Object context = null)" type="EventFilter<TEvent>">Compiles a filter. Returns null, and logs a warning pointing at `context`, if the member doesn't exist, its type isn't supported (int, long, short, byte, uint, float, double, bool, enum, string, `UnityEngine.Object`), or the value can't be parsed (invariant culture). Also null, without a warning, for an empty filter (no member). Callers that must not run unfiltered when a filter is broken should use `TryCompile`.</ResponseField>
+<ResponseField name="static TryCompile(EventFieldFilter filter, out EventFilter<TEvent> compiled, out string error)" type="bool">Compiles without logging. True with `compiled` set, or true with `compiled` null for an empty filter (matches everything). False, with a readable `error` naming the event type and member, if the filter is invalid. `EventSoundBinding` uses it to disable a binding whose filter is broken.</ResponseField>
 
 ### EventMemberReader
 

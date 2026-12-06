@@ -1,17 +1,231 @@
 ---
 title: "Stem music"
-description: "Adaptive music from AudioClip stems: vertical layering and horizontal re-sequencing scheduled on the DSP clock."
+description: "Adaptive music from recorded AudioClip stems: segments with tempo metadata, vertical layering by state and parameter, horizontal re-sequencing with bridges, lead-ins, tails and crossfades, all scheduled sample-accurately on Unity's DSP clock."
 icon: "audio-lines"
 ---
 
-Not every score is MIDI. Stem music brings the same adaptive techniques to recorded audio: stack stems and mix them by intensity, and move between sections on bar lines, all scheduled sample-accurately on Unity's DSP clock.
+Not every score is MIDI. Stem music brings the same adaptive techniques to recorded audio: a live orchestra, a band, a mastered synth score. Split each section of the music into time-aligned **stems**, tell Sonority the tempo and length, and it will stack the stems by state and intensity and move between sections on beats, bars or decision points, with every start and cut scheduled to the exact sample on Unity's audio clock.
 
-## On this page
+<Columns cols={2}>
+  <Card title="Vertical: stems as layers" icon="layers">
+    Each stem belongs to a layer (`base`, `melody`, `danger`...). The same [Music State Profile](/adaptive-music/layered-midi#states) that drives layered MIDI fades them by state and parameter.
+  </Card>
+  <Card title="Horizontal: segments" icon="arrow-right-left">
+    Intro, loops, bridges and outros are **segments** with tempo and length metadata. A transitions table moves between them at musical boundaries, through bridges, with hard cuts or crossfades.
+  </Card>
+</Columns>
 
-- Music pieces, sections and stems
-- Vertical layering by intensity
-- Horizontal re-sequencing and transition rules
-- DSP-clock scheduling with PlayScheduled
-- Memory and streaming settings for stems
+## Segments and stems
 
-{/* TODO(phase2) */}
+A **Stem Music Set** asset (**Create > Sonority > Music > Stem Music Set**) describes the music:
+
+```mermaid
+flowchart LR
+    SET["Stem Music Set"] --> S1["Segment: Overworld<br/>120 BPM · 4/4 · 16 bars"]
+    SET --> S2["Segment: ToBattle<br/>1 bar · then Battle"]
+    SET --> S3["Segment: Battle<br/>120 BPM · 4/4 · 8 bars"]
+    SET --> T["Transitions table"]
+    S1 --> A1["base.wav"]
+    S1 --> A2["melody.wav"]
+    S1 --> A3["riding.wav"]
+    S1 --> A4["danger.wav"]
+    S1 --> A5["night.wav"]
+```
+
+| Segment setting | Default | Description |
+| --- | --- | --- |
+| **Name** | `Loop` | What transitions, states and `RequestSegment` refer to (case-insensitive). |
+| **Stems** | | One entry per layer: a **Layer** name and its **Clip**. Layers without a stem are silent in this segment. |
+| **BPM** · **Beats Per Bar** · **Beat Unit** | 120 · 4 · 4 | Tempo and meter. A segment has one constant tempo. |
+| **Length Bars** | 8 | The *musical* length: where the loop point or the next segment falls. The audio may be longer by its tail. |
+| **Lead In Seconds** | 0 | Audio *before* the first downbeat (a pickup or anacrusis). |
+| **Tail Seconds** | 0 | Audio *after* the musical end (reverb, ring-out) that plays over whatever follows. |
+| **Loop** | on | Loop when the musical end is reached. |
+| **Next** | empty | For a non-looping segment: the segment that follows (empty = silence). |
+| **Decision Bars** | empty | Zero-based bars where **Next Decision Point** transitions may start. |
+| **Decision Every Bars** | 4 | When the list is empty: a decision point every N bars (0 = every bar). |
+
+The set also has an **Initial Segment** (the first one if empty), the **Transitions** rows and a **Default Transition** (Next Bar unless you change it).
+
+### Preparing stems
+
+Every stem of a segment must start at the **same musical moment** and have the **same length**: render them from your DAW with identical start and end points, one per layer, including the lead-in at the front and the tail at the end.
+
+```text
+| lead-in |  musical length (Length Bars at BPM)              |  tail  |
+|  0.5 s  |  bar 1  |  bar 2  |  ...                | bar 16  | 2.5 s  |
+          ^ first downbeat (musical start)          musical end ^
+```
+
+The Stem Music Set inspector shows each segment's tempo, meter, length in seconds and what follows it, lists every stem with its duration and sample rate, warns when a stem is **shorter than lead-in + musical length** or when the stems of one segment **differ in length**, and draws the **transitions matrix**.
+
+<Callout icon="lightbulb">
+  Bridges and short stingers-in-the-score are good candidates for **Decompress On Load**; long loops can use **Compressed In Memory** to save memory. Every stem plays on its own `AudioSource`, so a segment with five stems means five clips decoding at once: keep that in mind with **Streaming**, which opens a stream per clip.
+</Callout>
+
+## The worked example: Overworld Stems
+
+The demo project renders the overworld and battle themes from [layered MIDI](/adaptive-music/layered-midi#the-worked-example-wide-fields) into stems (with the Sonority GM SoundFont, at 22,050 Hz, each with a 2.5 s tail), so you can compare the two approaches side by side with the **same Music State Profile**. The set is `Assets/Sonority Demos/Music/Stems/Overworld Stems.asset`:
+
+| Segment | Length | Stems (layers) | Decision points | Loops / next |
+| --- | --- | --- | --- | --- |
+| **Overworld** | 16 bars (32 s) | base, melody, riding, danger, night | every 4 bars | loops |
+| **ToBattle** | 1 bar | base (a timpani-and-brass build) | | then **Battle** |
+| **Battle** | 8 bars (16 s) | base (including the brass melody), riding, danger | every 2 bars | loops |
+| **ToOverworld** | 2 bars | base (the battle resolving to D major) | | then **Overworld** |
+
+| From → To | Timing | Bridge | Crossfade |
+| --- | --- | --- | --- |
+| Overworld → Battle | Next Bar | ToBattle | hard cut |
+| Battle → Overworld | Next Decision Point | ToOverworld | hard cut |
+| anything else (default) | Next Bar | | 0.5 s |
+
+The profile's **Battle** state names the song `battle`, so activating it requests the **Battle** segment through this table: at the next bar line the one-bar build plays, then the battle loop. Deactivating it returns to the default song `overworld`: at the battle's next decision point, through the two-bar resolution. Drag `Prefabs/Overworld Stem Music.prefab` into a scene and open the **Music Debugger** to try it.
+
+## The Stem Music Player
+
+**Add Component > Sonority > Music > Stem Music Player**. Unlike the MIDI players it needs no `MidiPlayer`: it creates its own pooled `AudioSource`s (on a hidden *Stem Voices* child, 2D, priority 0), one per sounding stem.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Music** | none | The `StemMusicSet`. |
+| **Profile** | none | A `MusicStateProfile` whose layer names match the stems' layers. Optional: without one, every stem plays at full volume and only horizontal re-sequencing applies. |
+| **Play On Start** | on | Start playing in `Start`: the segment the profile asks for (a state's **Song**, else the profile's **Default Song**) if the set has one by that name, otherwise the set's **Initial Segment**. |
+| **Volume** | 1 | Output volume. |
+| **Bus** | none | A [`SoundBus`](/sound-effects/buses-and-ducking) whose volume, mute, solo and ducking apply (usually Music). The [Music Director](/adaptive-music/overview#the-music-director) assigns its music bus here. |
+| **Output Group** | none | An `AudioMixerGroup` for the stem sources; empty = the bus's group. |
+| **Schedule Lead** | 0.1 s | Headroom between a request and the earliest scheduled audio (0.02–0.5 s). Raise it if starts glitch on slow devices or with large DSP buffers. |
+| **On Segment Changed** | | `UnityEvent<string>`: the audible segment changed (new name). |
+
+```csharp
+var stems = GetComponent<StemMusicPlayer>();
+stems.Play();                                  // initial segment, initial state
+stems.SetState("Riding");                      // the riding stem fades in
+stems.SetParameter("danger", 0.8f);            // the danger stem follows its curve
+double t = stems.RequestSegment("Battle");     // DSP time the battle music starts
+stems.RequestSegment("Overworld", MusicTiming.NextBar, crossfadeSeconds: 1f);
+stems.Stop(fadeSeconds: 2f);
+```
+
+| Member | Description |
+| --- | --- |
+| `Play()` · `Play(string segment)` | Start the segment chosen as for **Play On Start**, or a named one, as soon as possible (stopping anything playing with a hard cut). |
+| `double RequestSegment(string segment)` | Transition through the table. Returns the DSP time the destination's music starts, or −1 (unknown segment, or it's already playing). |
+| `double RequestSegment(string segment, MusicTiming timing, float crossfadeSeconds = 0, PositionMapping mapping = Start)` | Explicit timing and crossfade, no bridge. |
+| `Stop(float fadeSeconds = 0.5f)` | Fade everything out. |
+| `SetState` · `SetStateActive` · `SetParameter` · `GetParameter` · `GetLayerVolume` | Vertical layering, exactly as for [layered MIDI](/adaptive-music/layered-midi#states). |
+| `Scheduler` · `StateMachine` | The engine-free [`SegmentScheduler`](/api-reference/core/music#segmentscheduler) and [`MusicStateMachine`](/api-reference/core/music#musicstatemachine) underneath. |
+| `Rebuild()` | Recreate both after editing the assets at runtime (stops playback). |
+| `CueChanged` · `StateChanged` · `MusicMarker` | Segment changed (previous, current); top state changed; a segment started (its name is reported as a marker, so a [Music Clock](/adaptive-music/beat-clock) or the event bus sees it). |
+
+## Scheduling on the DSP clock
+
+`Update` is too coarse to start music: a frame is 7 to 33 ms, and an audible seam is a fraction of a millisecond. So nothing in the stem player starts "now". The engine-free `SegmentScheduler` works in **DSP time** (`AudioSettings.dspTime`) and turns every decision into instructions for a future moment, which the player executes with `AudioSource.PlayScheduled` and `AudioSource.SetScheduledEndTime`:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant G as Game
+  participant P as StemMusicPlayer (Update)
+  participant S as SegmentScheduler
+  participant A as AudioSources (DSP clock)
+  G->>P: RequestSegment("Battle")
+  P->>S: Request(Battle, now)
+  S->>S: rule Overworld→Battle: next bar ≥ now + lead → t
+  S-->>P: Stop(Overworld instance, t) · Play(ToBattle, t) · Play(Battle, t + 1 bar)
+  P->>A: SetScheduledEndTime(t) on each Overworld stem
+  P->>A: PlayScheduled(t) on the ToBattle stem
+  P->>A: PlayScheduled(t + 2 s) on each Battle stem
+  Note over A: at exactly t, one source stops and another starts in the same sample
+```
+
+- **Loops and follow-ups** are scheduled ahead of time: a quarter of a second (or three times the Schedule Lead, whichever is longer) before a segment's musical end, its next pass or its **Next** segment is scheduled to start at exactly that end.
+- **Starts and hard cuts are sample-accurate.** `PlayScheduled` and `SetScheduledEndTime` are executed by Unity's audio mixer at the requested DSP sample, regardless of frame rate.
+- **Volumes** (layer fades, crossfades, bus changes) are applied every frame, which is smooth for fades lasting tens of milliseconds or more.
+- Nothing is ever scheduled sooner than **Schedule Lead** from now, so the audio system always has time to honour it.
+
+### Lead-ins and tails
+
+<Tabs>
+  <Tab title="Lead-in (pickup)">
+    A segment whose melody starts with a pickup before the downbeat has **Lead In Seconds** > 0. The scheduler starts its clips that much *before* the musical start, so the downbeat still lands on the grid. If there's no time for the whole pickup (the segment was requested "now"), playback starts at the earliest possible moment with the clip offset into the pickup, still aligned. Entering a segment mid-way (with Keep Position mapping) skips the pickup and starts exactly on time.
+  </Tab>
+  <Tab title="Tail (ring-out)">
+    The audio after the musical end, like a final chord's reverb, is the **tail**. When a segment loops, or hands over to the next segment exactly at its end (End Of Cue timing, Next Decision Point when no decision bar is left in the pass, a non-looping segment's **Next**), the next segment starts on the beat and the old clip keeps ringing underneath until its tail is over. No reverb is ever chopped off at a loop point.
+  </Tab>
+</Tabs>
+
+### Transitions
+
+Stem transitions use the same rules as [interactive MIDI](/adaptive-music/interactive-midi#transitions) (`From`, `To`, `Timing`, `Bridge`, `Mapping`, most specific match first), plus **Crossfade Seconds**:
+
+| Timing | The change lands on |
+| --- | --- |
+| **Immediate** | Now + Schedule Lead. |
+| **Next Beat** · **Next Bar** | The next beat or bar line of the playing segment's grid. |
+| **Next Decision Point** | The next **Decision Bar** (or every N bars); if none is left in this pass, the segment's end. |
+| **End Of Cue** | The end of the current pass of the segment. |
+
+```mermaid
+gantt
+    title The same request three ways (one bar = 2 s)
+    dateFormat X
+    axisFormat %s s
+    section Hard cut
+    Overworld              :done, a1, 0, 4
+    Battle                 :crit, a2, 4, 10
+    section Crossfade 0.5 s
+    Overworld (fading)     :done, b1, 0, 4.5
+    Battle (fading in)     :crit, b2, 4, 10
+    section Bridge
+    Overworld              :done, c1, 0, 4
+    ToBattle               :active, c2, 4, 6
+    Battle                 :crit, c3, 6, 10
+```
+
+- **Hard cut** (crossfade 0): the outgoing stems end and the destination starts in the same sample.
+- **Crossfade**: from the boundary, the outgoing stems fade out and the destination fades in over the crossfade length.
+- **Bridge**: the bridge segment starts at the boundary and the destination is scheduled for the bridge's musical end, with the bridge's tail ringing into it. Position mapping doesn't apply after a bridge.
+- **Position mapping**: **Keep Position** starts the destination at the same offset (wrapped to its length); **Same Bar** at the same bar number and offset within the bar.
+
+Requests behave like interactive MIDI: asking again for the pending segment returns the same start time, asking for the playing segment while a transition is pending cancels it (the current segment carries on seamlessly, even if its stop was already scheduled), and asking for a different one replaces the pending transition.
+
+### States can switch segments
+
+A state's **Song** field names a segment for stem players. When the state stack asks for a different segment, the player requests it through the set's **transitions table** (the state's own Song Timing and Song Mapping are used by layered MIDI only). That's how the demo's Battle state moves from the field to the battle and back.
+
+## Musical time for gameplay and stingers
+
+The stem player is an [`IMusicClockSource`](/adaptive-music/beat-clock): its position (bar, beat, fraction, BPM, meter) comes from the segment's beat grid anchored at its DSP start time, so it's exact, and `GetDspTimeOf(MusicTiming.NextBar)` returns the DSP time of the next bar line, which is exactly what a [stinger](/adaptive-music/stingers) needs to land on the bar. The bar number restarts with each pass of a segment, while `TotalBeats` keeps counting across loops and segment changes.
+
+## Without a component
+
+`SegmentScheduler` and `BeatGrid` are engine-free. Drive any audio backend by calling `Update(now)` every frame and executing the `SegmentEvent`s it produces:
+
+```csharp
+var scheduler = new SegmentScheduler(new[]
+{
+    new MusicSegment("Calm", 96, 4, 8),
+    new MusicSegment("Tense", 96, 4, 8) { DecisionEveryBars = 2 },
+});
+scheduler.Start("Calm", now: AudioSettings.dspTime);
+scheduler.Request("Tense", AudioSettings.dspTime);
+
+scheduler.Update(AudioSettings.dspTime);
+while (scheduler.TryDequeue(out SegmentEvent e))
+{
+    // e.Type: Play (at e.Time, from e.ClipOffset seconds into the audio, fading in over e.FadeSeconds),
+    // Stop (at e.Time, cut or fade) or Cancel (stop now). e.Instance identifies the scheduled play.
+}
+```
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Layered MIDI" icon="blend" href="/adaptive-music/layered-midi">
+    States, priorities, fades and parameter curves in depth: the profile is shared.
+  </Card>
+  <Card title="Beat clock" icon="timer" href="/adaptive-music/beat-clock">
+    Sync gameplay to the stems' beats and bars.
+  </Card>
+</Columns>

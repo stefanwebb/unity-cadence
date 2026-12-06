@@ -153,7 +153,7 @@ flowchart LR
     The channel router sends each message to the synthesizer(s) assigned to its channel. Because `ISynthesizer.Render` **adds** into the output spans instead of overwriting them, several synths can mix into one buffer with no extra copies.
   </Step>
   <Step title="Into Unity's mixer">
-    The rendered stereo is interleaved into Unity's `data` buffer. From there it's ordinary Unity audio: the `AudioSource` applies its 3D positioning, then the signal flows to the AudioMixer group you chose, through its effects, and out to the listener.
+    The rendered stereo is scaled by the output gain (the component's **Volume** × its optional **Bus** × the `AudioSource`'s volume) and written into Unity's `data` buffer, multiplied by the source's own signal when **Spatialize** is on. From there it's ordinary Unity audio: with **Spatialize** the `AudioSource` applies its 3D positioning, then the signal flows to the AudioMixer group you chose, through its effects, and out to the listener.
   </Step>
 </Steps>
 
@@ -257,8 +257,8 @@ Writing a synth from scratch means handling a lot of MIDI detail that has nothin
     - Note On with velocity 0 becomes Note Off.
     - The sustain pedal (CC 64): Note Offs that arrive while it's down are deferred until it's released, and re-striking a sustained note ends the old one first.
     - RPN 0, 1 and 2 (pitch-bend range, fine and coarse tuning) with data entry, increment and decrement.
-    - CC 120 (all sound off), CC 121 (reset all controllers), CC 123 (all notes off) and the mode messages.
-    - GM System On, GS Reset and XG System On SysEx resets, and universal Master Volume SysEx.
+    - CC 120 (all sound off), CC 121 (reset all controllers), CC 123 (all notes off) and the mode messages (CC 126 Mono On and CC 127 Poly On are reported through `OnModeChange`).
+    - GM System On, GS Reset and XG System On SysEx resets, and universal Master Volume SysEx (in `HandleUniversalSysEx`, which a synth can override to ignore them).
     - Per-channel state for all 16 channels in `MidiChannelState`: program, bank, the 128 controller values, pitch bend, channel pressure, held and sustained notes. Channel 10 (index 9) is marked as percussion.
     - `MasterVolume`, applied after your voices are rendered.
   </Accordion>
@@ -271,7 +271,7 @@ Writing a synth from scratch means handling a lot of MIDI detail that has nothin
     | `OnNoteOff(channel, note, velocity)` | Release a voice. Sustain is already accounted for. |
     | `RenderVoices(left, right)` | Mix all voices into the (already cleared) buffers. |
     | `OnAllSoundOff(channel)` | Cut every voice on a channel immediately. |
-    | `OnControlChange`, `OnProgramChange`, `OnPitchChanged`, `OnChannelPressure`, `OnPolyPressure`, `OnNrpn`, `OnSysEx`, `OnAllNotesOff` | Optional overrides. |
+    | `OnControlChange`, `OnProgramChange`, `OnPitchChanged`, `OnChannelPressure`, `OnPolyPressure`, `OnNrpn`, `OnSysEx`, `OnAllNotesOff`, `OnModeChange`, `HandleUniversalSysEx` | Optional overrides. See [Optional hooks](/synthesizers/custom-synthesizers#optional-hooks). |
 
     Helpers such as `EffectivePitch(channel, note)` combine the note with the channel's pitch bend, tuning and the synth's master tune, and `MidiChannelState.Gain` and `GetPanGains` turn volume, expression and pan into gains.
   </Accordion>

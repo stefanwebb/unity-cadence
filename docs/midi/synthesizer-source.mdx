@@ -14,7 +14,7 @@ icon: "speaker"
     Select a GameObject and choose **Add Component > Sonority > Synthesizer Source**. Unity adds an `AudioSource` alongside it.
   </Step>
   <Step title="Pick a synthesizer">
-    Assign a synthesizer asset (**Assets > Create > Sonority > Synthesizers > ...**), for example **OPL FM (AdLib)** or **Chiptune PSG**. Leave it empty for the built-in sine synth.
+    Assign a synthesizer asset (**Assets > Create > Sonority > Synthesizers > ...**), for example **OPL FM (AdLib)** or **Chiptune PSG**. Leave it empty for the built-in General MIDI SoundFont synth (the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank).
   </Step>
   <Step title="Try it in Play mode">
     Enter Play mode and look at the Inspector. A panel shows the synth's name, sample rate, active voices and output peak (for example `OPL FM @ 48000 Hz   voices 3   peak 0.41`), a **Test channel** slider (1–16), a **Program** slider with a **Set** button and the General MIDI name of the program, **Play C major chord** / **Release chord**, and **All notes off**. No code needed to hear your patch.
@@ -25,9 +25,10 @@ icon: "speaker"
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| **Synthesizer** | `SynthesizerAsset` | none (sine) | The synthesizer to host. If the asset fails to create a synth, the component logs why and falls back to the sine synth. |
-| **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's volume, 3D rolloff, spatial blend and panning apply. See [below](#2d-or-3d-the-spatialize-switch). |
+| **Synthesizer** | `SynthesizerAsset` | none (Sonority GM) | The synthesizer to host. Empty = the built-in General MIDI SoundFont synth. If the asset fails to create a synth, the component logs why and uses that GM synth instead. The GM bank is generated once per session (about a second; the first use waits unless `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` ran earlier). |
+| **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's 3D rolloff, spatial blend and panning apply. The AudioSource's volume applies either way. See [below](#2d-or-3d-the-spatialize-switch). |
 | **Volume** | `float` 0–2 | 1 | Output gain applied to the synth. |
+| **Bus** | `SoundBus` | none | Optional [bus](/sound-effects/buses-and-ducking): its effective volume (parents, mute, solo, ducking) is applied to the output, and the bus counts as active while the source is producing sound. Use this *or* a `SoundBusRouting`, not both. |
 | **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synth every time it's created (for example a patch setup). |
 
 ## How it drives the AudioSource
@@ -49,7 +50,7 @@ flowchart LR
   API -- lock-free --> Q --> SYN --> MIX
   CAR -- "1.0 × volume × 3D gain/pan" --> MIX
   MIX -- "on: multiply" --> OUT
-  MIX -- "off: overwrite" --> OUT
+  MIX -- "off: overwrite × AudioSource volume" --> OUT
 ```
 
 Don't assign your own clip to that AudioSource; the component replaces it. When the component is disabled it stops the source and destroys the carrier clip.
@@ -58,7 +59,7 @@ Don't assign your own clip to that AudioSource; the component replaces it. When 
 
 <Columns cols={2}>
   <Card title="Spatialize off (default)" icon="headphones">
-    The synth's stereo output **overwrites** the buffer. You hear the synth exactly as rendered, with its own MIDI panning, at full level. The AudioSource's volume, spatial blend, rolloff and panning are ignored. Best for music, UI and anything 2D.
+    The synth's stereo output **overwrites** the buffer, scaled by the AudioSource's **Volume** (and silenced by its **Mute**). You hear the synth as rendered, with its own MIDI panning. The AudioSource's spatial blend, rolloff and panning are ignored. Best for music, UI and anything 2D.
   </Card>
   <Card title="Spatialize on" icon="locate-fixed">
     The synth's output is **multiplied** by the AudioSource's signal, a constant 1.0 that Unity has already scaled by the source's volume and 3D attenuation and panned. So the synth inherits volume, 3D rolloff, spatial blend and stereo pan (Doppler has no effect: a constant has no pitch to shift). Best for a jukebox in the corner of a room or an instrument a character plays.
@@ -86,13 +87,26 @@ public class SpatialSynth : MonoBehaviour
 }
 ```
 
+In both modes the output gain is the same product, smoothed per audio block:
+
+```text
+output = synth × Volume × Bus effective volume (if a Bus is set) × AudioSource.volume (0 while muted)
+```
+
+**Spatialize** only decides whether Unity's 3D rolloff, spatial blend and panning are applied on top. That's also why a `SoundBusRouting` or an `AudioOcclusion` on the same GameObject works for synth sources: both drive `AudioSource.volume`.
+
 <Note>
   With a mono output device the synth's left and right channels are averaged. Output channels beyond the first two (surround setups) are silenced when **Spatialize** is off, and receive Unity's panned carrier times the synth when it's on. Samples that come out of a synth as NaN or infinity are replaced with silence before they reach Unity.
 </Note>
 
 ## Routing to mixer groups and effects
 
-Set the AudioSource's **Output** to an AudioMixer group, exactly as for any other sound. That works with **Spatialize** on or off, and it's how you put synths on a Music bus, add mixer effects, or duck them under dialogue (see [Buses and ducking](/sound-effects/buses-and-ducking)).
+There are two ways onto a bus, and they combine with mixer groups:
+
+- **Bus field.** Assign a `SoundBus` to the component's **Bus**. Its effective volume (parent buses, mute, solo, ducking) scales the synth, and the bus counts as active, so its ducking rules fire, only while `IsProducingSound` is true: a song is playing, voices are sounding (release tails included) or the output is still audible. A silent source doesn't keep ducking other buses. The **Bus** field doesn't assign a mixer group.
+- **Mixer group.** Set the AudioSource's **Output** to an AudioMixer group, exactly as for any other sound. That works with **Spatialize** on or off, and it's how you add mixer effects.
+
+A [`SoundBusRouting`](/sound-effects/buses-and-ducking) on the GameObject also works (it sets `AudioSource.volume`, which now applies in both modes, and it uses `IsProducingSound` for bus activity), but use **either** it **or** the Bus field: with both, the bus volume would apply twice, and `SoundBusRouting` logs a warning.
 
 Unity's audio filter components (Audio Low Pass Filter, Audio Echo Filter, Audio Reverb Filter...) process the buffer in component order, so place them **below** the Synthesizer Source in the Inspector to filter its output.
 
@@ -208,6 +222,7 @@ public class SourceSetup : MonoBehaviour
 | Property | Meaning |
 | --- | --- |
 | `IsReady` | True once the synth is created and rendering. |
+| `IsProducingSound` | True while voices are sounding (release tails included) or the output is audible. Decides bus activity; `AudioSource.isPlaying` is always true because the carrier clip loops. |
 | `ActiveVoiceCount` | Voices sounding, as of the last audio block. |
 | `SampleRate` | The rate the synth runs at. |
 | `Activity` · `GetActivity(MidiActivitySnapshot)` | Per-channel notes on, decaying levels, programs, voice count and output peak, for meters and visualizers. Reading never allocates. |

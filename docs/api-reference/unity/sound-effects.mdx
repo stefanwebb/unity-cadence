@@ -40,7 +40,7 @@ A data-driven sound: candidate clips with selection rules, randomized volume and
 | `fadeOut` | `float` | `0.05` | Default fade-out seconds when stopped. |
 | `priority` | `int` | `50` | Importance 0 to 100; higher wins when voices run out. |
 | `maxInstances` | `int` | `0` | Simultaneous instance limit (0 = unlimited). |
-| `stealPolicy` | `VoiceStealPolicy` | `Oldest` | What happens at `maxInstances`. `None` = don't play the new sound. |
+| `stealPolicy` | `VoiceStealPolicy` | `Oldest` | Which instance makes room at `maxInstances`. `None` = don't play the new sound. If a voice is free, the new sound uses it and the victim fades out (steal fade); if the pool is full, the new sound takes over the victim's own voice (a cut), so exactly one sound stops for the one that starts. The decision is made before anything is stopped: if the sound can't play, nothing is stopped. |
 | `cooldown` | `float` | `0` | Minimum seconds between plays. |
 | `spatialMode` | `SoundSpatialMode` | `ThreeD` | 2D or 3D. |
 | `spatialBlend` | `float` | `1` | 3D blend, 0 to 1. |
@@ -125,7 +125,7 @@ A volume control in a hierarchy with mute, solo, ducking and PlayerPrefs persist
 | `void FadeVolume(float target, float seconds)` | Fades the live volume (unscaled time). |
 | `void Duck(float amountDb, float attack = 0.1f, float hold = 1f, float release = 0.5f)` | Manual duck. Retriggering extends the hold; `float.PositiveInfinity` holds until `ReleaseDuck`. |
 | `void ReleaseDuck()` | Ends a manual duck (returns over its release time). |
-| `void MarkActive()` | Marks the bus active this frame, for audio not played by the Sound Manager. |
+| `void MarkActive()` | Marks the bus active this frame, for audio not played by the Sound Manager. `SoundBusRouting`, `StemMusicPlayer`, and `MidiPlayer`/`SynthesizerSource` with a `Bus` (while `IsProducingSound`) call it for you. |
 | `void EnsureLoaded()` | Initializes live values (restoring persisted volume) if not done yet. |
 | `string PersistenceKey` | The effective PlayerPrefs key. |
 | `void SaveVolume()`, `void LoadVolume()` | Write / read PlayerPrefs (doesn't call `PlayerPrefs.Save`). |
@@ -311,7 +311,9 @@ Inspector-only: **Follow**, **Play As UI**, **Stop On Disable**, **Stop Fade Out
 
 `public sealed class SoundBusRouting : MonoBehaviour` · **Component > Sonority > Sound Bus Routing** · execution order 900
 
-Routes AudioSources that aren't played by the Sound Manager through a bus; owns their `volume`.
+Routes AudioSources that aren't played by the Sound Manager through a bus: every frame it sets their `volume` to `Volume` × the bus's effective volume (parents, mute, solo, ducking) × the occlusion gain of an `AudioOcclusion` on the same GameObject, and marks the bus active while they play so its ducking rules fire. It owns the sources' `volume`; set `Volume` instead.
+
+**Synth hosts** (`MidiPlayer`, `SynthesizerSource`) scale their output by `AudioSource.volume` in both Spatialize modes, so the routing applies to them. Their AudioSource always plays a silent carrier clip, so for them the bus counts as active only while `IsProducingSound` (a song playing, voices sounding or an audible tail), not while `AudioSource.isPlaying`. Those components also have their own `Bus` field; use one or the other. If a host has its own Bus and a `SoundBusRouting`, a warning is logged, because the bus volume would apply twice.
 
 | Member | Description |
 | --- | --- |
@@ -365,6 +367,7 @@ Raycast occlusion for a local AudioSource, the GameObject's emitters and tracked
 | `float Occlusion` | Smoothed occlusion 0 (clear) to 1 (blocked). |
 | `float CurrentGain` | Linear gain from occlusion. |
 | `float CurrentCutoff` | Low-pass cutoff in Hz. |
+| `float SourceBaseVolume { get; set; }` | The local AudioSource's un-occluded volume, used when no `SoundBusRouting` controls it: the applied volume is this × `CurrentGain`. Captured when the component is enabled; if other code changes the AudioSource's volume while occlusion applies, that value becomes the new base. Restored when the component is disabled. With a `SoundBusRouting`, the routing owns the volume and multiplies in `CurrentGain`, and this component only drives the low-pass filter. |
 | `void Track(SoundHandle handle)`, `void Untrack(SoundHandle handle)` | Add / remove a sound. |
 
 ## Event integration helpers
@@ -454,7 +457,7 @@ Engine-free pieces the Sound Manager is built from, public so you can reuse and 
 | `ClipSelector` | Picks an index by mode and weights: `ClipSelector(int seed = 0)`, `Mode`, `int Next(ReadOnlySpan<float> weights)` (−1 if none), `LastIndex`, `Reset(int? seed = null)`. |
 | `enum VoiceStealPolicy { Oldest, Quietest, Furthest, None }` | Steal policies. |
 | `struct VoiceCandidate` | Voice snapshot: `Active`, `Priority`, `Volume`, `StartTime`, `Distance`, `Group`, `Protected`. |
-| `static class VoiceStealing` | `FindVoice(voices, newPriority, tieBreak)`, `CountGroup(voices, group)`, `FindInstanceVictim(voices, group, policy)`. |
+| `static class VoiceStealing` | `FindVoice(voices, newPriority, tieBreak)`, `CountGroup(voices, group)`, `FindInstanceVictim(voices, group, policy)`, and `bool TryAllocate(voices, group, atInstanceLimit, instancePolicy, newPriority, stealPolicy, out int voice, out int instanceVictim)`, which decides how to make room **without changing anything** and returns false if the sound can't play (then nothing may be stopped). Not at the instance limit: `voice` is a free voice or the one to steal and `instanceVictim` is −1. At the limit: if a voice is free the new sound uses it and `instanceVictim` is the instance to fade out; if the pool is full, `voice` is the victim's own voice and `instanceVictim` is −1. The caller releases `voice` first if it's active. |
 | `struct DuckingEnvelope` | Attack/hold/release envelope: `float Update(bool triggerActive, float deltaTime, float attack, float hold, float release)`, `Amount`, `IsActive`, `GainDb(float depthDb)`, `Reset()`. |
 | `struct GainRamp` | Linear fade: `Set(value)`, `Start(target, seconds)`, `bool Update(deltaTime)`, `Value`, `Target`, `IsRamping`. |
 | `static class SoundMath` | `MinDb = -80`, `LinearToDb`, `DbToLinear`, `SemitonesToRatio`, `RatioToSemitones`, `Lerp`. |

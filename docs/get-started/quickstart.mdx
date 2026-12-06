@@ -105,10 +105,12 @@ Sonority's OPL synthesizer, an AdLib and Sound Blaster-style FM chip, ships with
 </Steps>
 
 <Callout icon="lightbulb">
-  Swap the synthesizer asset for **Create > Sonority > Synthesizers > Chiptune PSG** and press Play again: the same notes, a different era of game music. A General MIDI SoundFont sampler with its own zero-asset bank is also part of Sonority; see [SoundFont sampler](/synthesizers/soundfont/guide).
+  Swap the synthesizer asset for **Create > Sonority > Synthesizers > Chiptune PSG** and press Play again: the same notes, a different era of game music.
 </Callout>
 
-{/* TODO(phase2): once the SoundFont synth is merged, mention its asset type (likely SoundFontSynthesizerAsset) and the Sonority GM bank here as the higher-fidelity zero-asset option. */}
+<Info>
+  **No synthesizer at all?** Leave **Synthesizer** empty and the player uses the built-in **Sonority GM** bank: a `SoundFontSynthesizer` playing a procedurally generated General MIDI bank, so any `.mid` plays real pianos, strings, drums and leads with zero assets. The bank is generated once per session, which takes about a second of CPU, so the first song blocks briefly. To hide that, call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during a loading screen. For control over polyphony, reverb, chorus or your own `.sf2` bank, create **Create > Sonority > Synthesizers > SoundFont Sampler** (a `SoundFontSynthesizerAsset`); left without a bank, it plays Sonority GM too. See [SoundFont sampler](/synthesizers/soundfont/guide).
+</Info>
 
 ## Part 3: play a synth from code
 
@@ -116,7 +118,7 @@ Synthesizers speak MIDI, so playing one from code means sending it `MidiMessage`
 
 <Steps>
   <Step title="Add a SynthesizerSource" icon="speaker">
-    Create a GameObject, choose **Add Component > Sonority > Synthesizer Source**, and assign a **Chiptune PSG** synthesizer asset (create one under **Create > Sonority > Synthesizers > Chiptune PSG**). With no asset, the source falls back to a plain sine synth, which is handy for testing.
+    Create a GameObject, choose **Add Component > Sonority > Synthesizer Source**, and assign a **Chiptune PSG** synthesizer asset (create one under **Create > Sonority > Synthesizers > Chiptune PSG**). With no asset, the source plays the built-in Sonority GM bank (the General MIDI SoundFont synth), so GM program numbers work out of the box.
   </Step>
   <Step title="Send notes" icon="piano">
     Add this script to the same GameObject:

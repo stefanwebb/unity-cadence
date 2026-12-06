@@ -29,17 +29,22 @@ Sonority gives you several ways to make a score follow the game, from iMUSE-styl
   <Card title="Beat clock" icon="timer" href="/adaptive-music/beat-clock">
     Tracks beats, bars, tempo and time signature for whatever is playing, so gameplay can pulse, spawn and judge input in time.
   </Card>
-  <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
-    Markers, beats, bars, loops and transitions raised as events on the Zero-Alloc Events bus, delivered on the main thread.
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events#adaptive-music-events">
+    State and cue changes, beats, bars, markers and stingers raised as events on the Zero-Alloc Events bus, and requests to drive the music from anywhere.
+  </Card>
+  <Card title="The included compositions" icon="music" href="/adaptive-music/compositions">
+    Original demo pieces written for each technique: a harbour-town suite, a layered overworld and battle, a dungeon and four stingers.
   </Card>
 </Columns>
+
+Each system is a component you can use on its own. The **Music Director** puts them behind one front door, described [below](#the-music-director).
 
 ## One clock, one sequencer
 
 All of the music systems sit on two shared pieces of machinery:
 
 - **The sequencer.** Interactive MIDI and layered MIDI are both driven by Sonority's [sample-accurate sequencer](/midi/sequencer). It already knows about tempo maps, loop points, seeking with controller chase, and per-channel mute, solo and fades, so the adaptive layer only has to decide *what* to do and *when*.
-- **The DSP clock.** Time is measured on the audio thread in samples, not in frames. Transitions, stingers and stem starts are scheduled to an exact sample on the audio clock, so they land on the beat whether the game is running at 30 or 240 frames per second.
+- **The DSP clock.** Time is measured on the audio thread in samples, not in frames. MIDI transitions happen at an exact sample inside the sequencer, and stems and stingers are scheduled on Unity's DSP clock with `PlayScheduled`, so changes land on the beat whether the game is running at 30 or 240 frames per second.
 
 ```mermaid
 flowchart LR
@@ -92,19 +97,141 @@ The biggest decision is whether your score is **sequenced** (MIDI played by one 
     Stay with MIDI and pick a synthesizer: the [MT-32-style LA synth](/synthesizers/la/la-synthesis) for late-80s adventure games, the [OPL synth](/synthesizers/opl/adlib-and-opl) for AdLib-era PC games, the [chiptune PSG](/synthesizers/chip/psg-chiptune) for 8-bit consoles. See [choosing a synth](/synthesizers/choosing-a-synth).
   </Accordion>
   <Accordion title="I want all of the above" icon="layers">
-    Combine them. A common setup is interactive MIDI for location changes, layered MIDI for intensity within each location, stingers for discrete events, and the beat clock for gameplay sync. They share the same sequencer and clock, so they stay in time with each other.
+    Combine them. A layered player's songs are interactive cues, so one piece can have decision points and hooks *and* state-driven layers, and states can switch songs on the bar. Put several players behind a [Music Director](#the-music-director) (say, an interactive town suite, a layered overworld and a stem-based boss fight) and switch between them as the player travels. Stingers and the beat clock follow whichever player is active.
   </Accordion>
 </AccordionGroup>
 
 ## Driving music from game state
 
-Every system is controlled the same way: game code (or a designer-wired event) sets state, and the music system decides when to act on it. You can call the music components directly, or raise request events on the event bus so gameplay code never references the music system at all.
+Every system is controlled the same way: game code (or a designer-wired event) says what it wants, and the music decides when to act on it. There are three levels of indirection to choose from:
 
-{/* TODO(phase2) */}
+<Tabs>
+  <Tab title="Call the player">
+    Reference the music component and call it. Simple and explicit.
+
+    ```csharp
+    townMusic.RequestCue("Market");            // InteractiveMusicPlayer
+    fieldMusic.SetStateActive("Battle", true); // LayeredMusicPlayer or StemMusicPlayer
+    ```
+  </Tab>
+  <Tab title="Call the director">
+    Talk to the one `MusicDirector` in the scene, which forwards to whichever player is active. Gameplay doesn't need to know which kind of music is playing.
+
+    ```csharp
+    MusicDirector.Instance.SetStateActive("Battle", true);
+    MusicDirector.Instance.SetParameter("danger", 0.7f);
+    MusicDirector.Instance.PlayStinger("VictoryFanfare");
+    ```
+  </Tab>
+  <Tab title="Raise an event">
+    Raise a request on the event bus. Gameplay code never references the music system at all, and designers can wire game events to music with a **Music Event Map**.
+
+    ```csharp
+    EventBus.Raise(new SetMusicStateRequest { State = "Battle", Mode = MusicStateMode.Activate });
+    EventBus.Raise(new SetMusicParameterRequest { Parameter = "danger", Value = 0.7f });
+    ```
+
+    See [Music notifications](/events/music-events#adaptive-music-events).
+  </Tab>
+</Tabs>
 
 <Warning>
   Game state is noisy. If a value such as "enemy nearby" flickers on and off, the music will flap between states. Smooth it with fade times, minimum durations or hysteresis before handing it to the music system.
 </Warning>
+
+## The Music Director
+
+The **Music Director** is the music system's front door: one component that the game (and the event bus) talks to. It routes every call to the **active player**, sends all music through the Music [bus](/sound-effects/buses-and-ducking), owns a [Stinger Player](/adaptive-music/stingers#the-stinger-player), and exposes the active player's clock so a [Music Clock](/adaptive-music/beat-clock) or a stinger can follow whatever is playing.
+
+```mermaid
+flowchart LR
+    GAME["Gameplay code"] --> MD
+    EB["Event bus<br/>(Music Event Bridge, Music Event Map)"] --> MD
+    MD["Music Director"] --> ACT{"active player"}
+    ACT --> P1["Interactive Music Player<br/>Town"]
+    ACT -.-> P2["Layered Music Player<br/>Overworld"]
+    ACT -.-> P3["Stem Music Player<br/>Overworld stems"]
+    MD --> SP["Stinger Player"]
+    MD --> BUS["Music bus<br/>(volume, mute, ducking)"]
+    P1 --> BUS
+    P2 --> BUS
+    P3 --> BUS
+    SP -- ducks --> BUS
+```
+
+### Setting it up
+
+<Steps>
+  <Step title="Add the director">
+    **Add Component > Sonority > Music > Music Director** on a persistent GameObject (the demo's `Prefabs/Music System.prefab` is a ready-made one with four players, a Stinger Player, a Music Clock and the four demo stingers).
+  </Step>
+  <Step title="Assign the music bus">
+    Set **Music Bus** to your Music [`SoundBus`](/sound-effects/buses-and-ducking). Every player's output goes through it, so the player's music volume setting, mute and ducking (for example Voice ducking Music) apply to all music, MIDI and stems alike.
+  </Step>
+  <Step title="List the players">
+    Drag the music player components into **Players** and choose the **Active Player** index. Turn **Play On Start** off on the players themselves and let the director start the active one (its own **Play On Start**), or call `Play()` / `SwitchTo()` from code.
+  </Step>
+  <Step title="Add stingers">
+    Put stingers in the **Stingers** list to play them by name with `PlayStinger("ItemGet")`.
+  </Step>
+</Steps>
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Music Bus** | none | The bus for all music. Assigned to every player's output and used as the stingers' duck bus. |
+| **Players** | empty | `InteractiveMusicPlayer`, `LayeredMusicPlayer` and `StemMusicPlayer` components (anything implementing `IMusicPlayer`). |
+| **Active Player** | 0 | Index of the player that's active at start. |
+| **Play On Start** | off | Start the active player in `Start`. |
+| **Stinger Player** | none | Created on the director's GameObject if empty. |
+| **Stingers** | empty | Stingers addressable by asset name. |
+| **Switch Fade** | 1 s | Fade-out of the old player when switching (where the player supports fading). |
+
+`MusicDirector.Instance` is the most recently enabled director. In Play Mode the director's inspector shows the active player and its live status, with a button to open the Music Debugger.
+
+### One API, three kinds of player
+
+The director's methods mean slightly different things to each kind of player, so the same gameplay calls work whichever is active:
+
+| Director call | Interactive MIDI | Layered MIDI | Stems |
+| --- | --- | --- | --- |
+| `SetState(name)` | Requests the cue with that name. | Sets the base state. | Sets the base state. |
+| `SetStateActive(name, on)` | `on`: requests the cue. `off`: ignored. | Activates or deactivates an overlay. | Activates or deactivates an overlay. |
+| `SetParameter(name, value)` | Sets the hook `name` to the rounded value. | Sets the parameter. | Sets the parameter. |
+| `SetHook(name, value)` | Sets the hook. | Sets the hook (for markers in the songs). | Ignored. |
+| `RequestCue(name)` | Requests the cue through the transitions table. | Switches song at the next bar, keeping the position. | Requests the segment through the transitions table. |
+| `Trigger(id)` | Queues the named command. | Ignored (returns false). | Ignored (returns false). |
+| `Stop(fade)` | Stops (notes release; no fade). | Stops (notes release; no fade). | Fades out over `fade` seconds. |
+
+Methods that can fail return `false` (an unknown state or cue, or no active player), so you can log mistakes during development.
+
+### Switching players
+
+```csharp
+MusicDirector.Instance.SwitchTo("Dungeon Layered Music"); // by GameObject name
+MusicDirector.Instance.SwitchTo(2);                       // or by index in Players
+```
+
+`SwitchTo` stops the active player (with the **Switch Fade** where supported), makes the new one active and starts it. `SetActive(player)` changes the active player without starting or stopping anything, and `AddPlayer(player)` registers one at runtime.
+
+### Director events
+
+| Event | Raised when |
+| --- | --- |
+| `StateChanged` (`Action<string, string>`) | The active player's current state changed (for interactive players: the cue). |
+| `CueChanged` (`Action<string, string>`) | The active player's cue, song or segment changed. |
+| `MusicMarker` (`Action<string>`) | The active player reached a marker (a segment started, for stems). |
+| `StingerPlayed` (`Action<MusicStinger, double>`) | A stinger was scheduled, with its DSP start time. |
+| `ActivePlayerChanged` (`Action<IMusicPlayer>`) | Another player became active. |
+
+A [Music Event Bridge](/events/music-events#adaptive-music-events) on the same GameObject turns these into event-bus notifications.
+
+<Note>
+  For MIDI players the director routes output by adding a **Sound Bus Routing** component next to the `MidiPlayer`. Leave the `MidiPlayer`'s own **Bus** field empty on players the director manages, or the bus volume would apply twice (Sonority logs a warning if it does).
+</Note>
+
+## Debugging adaptive music
+
+**Window > Sonority > Music Debugger** works with every player in the scene. In Play Mode it shows each player's cue or segment, state and the pending transition (and when it will happen), the musical position with a beat indicator, every state (click to set the base, toggle to stack an overlay), every cue (click to request it), live layer bars with their targets, parameter sliders, hooks with **Arm** and **Clear** buttons, named commands and the command queue, all 16 MIDI parts with volume, transposition, program and level meters, the director's stingers, and a log of recent markers and changes. It's the fastest way to hear every combination your score allows.
 
 ## Next steps
 

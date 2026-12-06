@@ -30,7 +30,7 @@ Select a MIDI asset to see:
 
 <Steps>
   <Step title="Preview">
-    A **Synthesizer** field and a **▶ Preview** button. Pick any synthesizer asset (empty uses the sine synth); the choice is remembered in your Editor preferences and shared by every MIDI asset's preview. Previewing is described [below](#previewing-a-song).
+    A **Synthesizer** field and a **▶ Preview** button. Pick any synthesizer asset (empty uses the built-in General MIDI SoundFont synth, the [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, like a `MidiPlayer` with no synthesizer); the choice is remembered in your Editor preferences and shared by every MIDI asset's preview. Previewing is described [below](#previewing-a-song).
   </Step>
   <Step title="Song information">
     A summary box with one row per fact:
@@ -73,7 +73,8 @@ Press **▶ Preview** and the song is rendered offline on a worker thread throug
 
 - The preview uses the same engine as runtime playback ([`MidiOfflineRenderer`](/midi/sequencer#rendering-offline)), so what you hear is what the game will play, minus looping: the song plays once, plus up to 2.5 seconds of release tail.
 - It renders at the project's output sample rate (at least 22,050 Hz).
-- Only the first three minutes are rendered; longer songs show *Only the first 3:00.0 is previewed.*
+- Only the first **Max Length (s)** seconds are rendered: 180 (three minutes) by default, adjustable from 5 to 1200 in the field under the Preview button and remembered in your Editor preferences. Longer songs show *Only the first 3:00.0 is previewed.*
+- With no synthesizer chosen, the first preview of a session also generates the Sonority GM bank (about a second, on the worker thread).
 - One preview plays at a time, on a hidden GameObject. It stops when you enter or leave Play mode or scripts recompile.
 - The same preview appears in the [`MidiPlayer`](/midi/midi-player#inspector) Inspector in edit mode, using that player's synthesizer.
 

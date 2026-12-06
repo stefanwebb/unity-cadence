@@ -42,11 +42,11 @@ sequenceDiagram
     Set **Bus** = Voice on every voice-line sound event. Make them **2D** (unless characters speak positionally), **Priority** 100, and **Max Instances** 1 with **When Limit Reached** `Oldest`, so a new line interrupts the previous one instead of talking over it. Leave **Delay** at 0 so subtitles line up.
   </Step>
   <Step title="Put music on the Music bus">
-    Music sound events: set **Bus** = Music. For a [MIDI player](/midi/midi-player) or a plain AudioSource playing music, add **Component > Sonority > Sound Bus Routing** next to it with **Bus** = Music.
+    Music sound events: set **Bus** = Music. For a [MIDI player](/midi/midi-player), set its own **Bus** field to Music. For a plain AudioSource playing music, add **Component > Sonority > Sound Bus Routing** next to it with **Bus** = Music.
 
-    <Warning>
-      For a `MidiPlayer`, also tick its **Spatialize** option and set the AudioSource's **Spatial Blend** to 0. MIDI players generate audio in `OnAudioFilterRead` and only honour the AudioSource volume (which Sound Bus Routing sets) when Spatialize is on.
-    </Warning>
+    <Note>
+      Use the `MidiPlayer`'s **Bus** field *or* a Sound Bus Routing on it, not both, or the Music volume applies twice. Either way works in both **Spatialize** modes. An adaptive-music [Music Director](/adaptive-music/overview) routes all its players through its Music bus for you.
+    </Note>
   </Step>
   <Step title="Test it">
     Enter Play mode, open **Window > Sonority > Voice Monitor** and play a voice line. The Music bus row shows an orange **duck −9.0 dB** bar while the line plays and for a moment after.

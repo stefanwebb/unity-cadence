@@ -1,0 +1,200 @@
+---
+title: "The included compositions"
+sidebarTitle: "Included compositions"
+description: "The original music in Sonority's demo project, written for each adaptive technique: files, keys, tempos, lengths, channel and layer maps, decision points, hooks and bridges."
+icon: "music"
+---
+
+Adaptive music is easiest to learn from music that was *written* to be adaptive. The demo project includes a small original score, composed for Sonority, with one piece per technique: an iMUSE-style town suite, a layered overworld with a battle variation, a dungeon driven by a tension parameter, and four stingers. Everything is in `Assets/Sonority Demos/Music`, plays through the built-in General MIDI synth, and is free to study, take apart and reuse.
+
+<Columns cols={2}>
+  <Card title="Saltwind Town" icon="sailboat" href="#saltwind-town">
+    Four location themes, eight bridges and five hooks. Interactive MIDI.
+  </Card>
+  <Card title="Wide Fields & Steel on the Plains" icon="mountain" href="#wide-fields">
+    An overworld in five layers and a battle variation on the same channels. Layered MIDI and stems.
+  </Card>
+  <Card title="Below the Old Well" icon="castle" href="#below-the-old-well">
+    A dungeon whose tension layer follows a parameter. Layered MIDI.
+  </Card>
+  <Card title="Stingers" icon="zap" href="#stingers">
+    Item get, secret found, danger and a victory fanfare.
+  </Card>
+</Columns>
+
+## At a glance
+
+| Piece | Files | Key | Tempo | Length | Decision points | Used by |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Saltwind Town](#saltwind-town) | `Town/*.mid`, `Town/Bridges/*.mid` | F, B♭, Dm, Am | 100 BPM, 4/4 | 8 bars (19.2 s) each | every 2 bars | Town Suite (`InteractiveSong`) |
+| [Wide Fields](#wide-fields) | `Overworld/Overworld.mid` | D major | 120 BPM, 4/4 | 16 bars (32 s) | every 4 bars | Overworld States, Overworld Stems |
+| [Steel on the Plains](#steel-on-the-plains) | `Overworld/Battle.mid` + 2 transitions | D minor | 120 BPM, 4/4 | 8 bars (16 s) | every 2 bars | Overworld States, Overworld Stems |
+| [Below the Old Well](#below-the-old-well) | `Dungeon/Dungeon.mid` | A minor (Phrygian ♭2) | 76 BPM, 4/4 | 16 bars (about 50.5 s) | every 4 bars | Dungeon States |
+| [Stingers](#stingers) | `Stingers/*.mid` | D major family | 120 BPM | 1.5–5.5 s | | `MusicStinger` assets |
+
+The ready-to-use prefabs in `Prefabs/`:
+
+| Prefab | Contains |
+| --- | --- |
+| **Town Interactive Music** | `MidiPlayer` + `InteractiveMusicPlayer` playing the Town Suite. |
+| **Overworld Layered Music** | `MidiPlayer` + `LayeredMusicPlayer`: Overworld States, songs `overworld` and `battle`. |
+| **Dungeon Layered Music** | `MidiPlayer` + `LayeredMusicPlayer`: Dungeon States, song `dungeon`. |
+| **Overworld Stem Music** | `StemMusicPlayer`: Overworld Stems with the Overworld States profile. |
+| **Music System** | A `MusicDirector` with the four players above (overworld layered, overworld stems, town, dungeon), a `StingerPlayer`, a `MusicClock`, the four stingers and the **Music Bus**. |
+
+The MIDI players use the **GM Synth** asset: a `SoundFontSynthesizerAsset` with no SoundFont assigned, so it plays the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, with reverb and chorus turned up a little.
+
+## Saltwind Town
+
+*An interactive suite in the style of early-90s adventure-game scores.* Four locations share one tempo, one meter, one length and a family of closely related keys, so the music can move between any two of them at any phrase boundary. Guide: [Interactive MIDI](/adaptive-music/interactive-midi).
+
+| Cue | File | Key | Chords (one per bar) | Hooks |
+| --- | --- | --- | --- | --- |
+| **Harbour** | `Town/Harbour.mid` | F major | F · C/E · Dm · B♭ · F/A · B♭ · C7 · F | `fog`, `lift` |
+| **Market** | `Town/Market.mid` | B♭ major | B♭ · Gm · E♭ · F · B♭ · E♭ · Cm7 · F7 | `suspicious` |
+| **Tavern** | `Town/Tavern.mid` | D minor | Dm · C · B♭ · A · Dm · F · Gm · A7 | `bard` |
+| **Lighthouse** | `Town/Lighthouse.mid` | A minor | Am · Fmaj7 · C · G · Am · Fmaj7 · Dm7 · E7 | `beam` |
+
+All four are 100 BPM in 4/4, 8 bars long and loop. The Market file is 16 bars: bars 1–8 are the loop region (`loopStart`/`loopEnd` markers) and bars 9–16 hold the **suspicious variation** (B♭m · G♭maj7/B♭ · E♭m · F7 · B♭m · E♭m · G♭ · F7), reached only through `jump:` markers.
+
+### Channels and parts
+
+| Ch | Part name | Harbour | Market | Tavern | Lighthouse |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `bass` | Acoustic bass | Acoustic bass | Acoustic bass | Cello |
+| 1 | `chords` | Nylon guitar (off-beat strums) | Marimba | Steel guitar (down-up strumming) | Warm pad |
+| 2 | `melody` | **Accordion** | **Clarinet** | **Fiddle** | **Celesta** |
+| 3 | `harp` | Harp arpeggios | Pizzicato strings | | Harp arpeggios |
+| 4 | `beam` | | Bassoon (variation only) | | Glockenspiel beam motif |
+| 5 | `bard` | | | Recorder (the bard) | |
+| 9 | `drums` | Shaker, tambourine, kick | Tambourine, claps, congas | Bodhrán (floor toms), tambourine | |
+
+### Markers
+
+Every cue has a decision point on bars 1, 3, 5 and 7 (zero-based ticks at bars 0, 2, 4, 6). Hooks sit on those same decision points, so each one takes effect at the next phrase:
+
+| Cue | Markers | Effect |
+| --- | --- | --- |
+| Harbour | `h0`/`h4 decision hook:fog keep volume:2=0.3/2` and `h0clear`/`h4clear hook:fog=0 keep volume:2=1/2` (bars 1 and 5) | **Part-volume hook**: fog rolls in and the accordion recedes to 30 % over two beats; when it clears, the tune returns. |
+| Harbour | `h6 decision hook:lift keep transpose:all=2` and `h6b hook:lift=0 keep transpose:all=0` (bar 7); `h8 transpose:all=0` (end) | **Transpose hook**: the last phrase is lifted a whole tone; always reset at the loop. |
+| Market | `mN decision hook:suspicious keep jump:sN` (bars 1, 3, 5, 7) and `sN decision hook:suspicious=0 keep jump:mN` (bars 9, 11, 13, 15); `s8 hook:suspicious keep jump:s0` (bar 17) | **Jump hook**: switch to the sneaky variation at the same phrase, and back. |
+| Tavern | `tN decision hook:bard keep enable:5` and `tNquiet hook:bard=0 keep disable:5` | **Part-enable hook**: the recorder plays while the bard is on screen. |
+| Lighthouse | `lN decision hook:beam keep enable:4` and `lNdark hook:beam=0 keep disable:4` | **Part-enable hook**: the beam motif plays while the beacon is lit. |
+
+### Bridges
+
+Eight one-bar bridges in `Town/Bridges` connect neighbouring locations in both directions: Harbour ↔ Market, Market ↔ Tavern, Harbour ↔ Lighthouse and Tavern ↔ Lighthouse. Each plays two beats on the departure's tonic and two on the destination's dominant (C7 for the harbour, F7 for the market, A7 for the tavern, E7 for the lighthouse), with bass, strings, a lead-in run on the *destination's* lead instrument and a tom fill, so the destination's first downbeat sounds like a resolution.
+
+| Ch | Bridge instrument |
+| --- | --- |
+| 0 | Acoustic bass |
+| 1 | String ensemble |
+| 2 | The destination's lead (accordion, clarinet, fiddle or celesta) |
+| 9 | Low floor tom and tambourine fill |
+
+### The Town Suite asset
+
+`Town/Town Suite.asset` ties it together: twelve cues (four themes, eight bridges), **Initial Cue** Harbour, the seven parts above, the five documented hooks, eight transition rows (**Next Decision Point** through the matching bridge) plus a default row (**Next Decision Point**, no bridge, for Harbour ↔ Tavern and Market ↔ Lighthouse), and five commands:
+
+| Command | When | Actions |
+| --- | --- | --- |
+| `QuietMelody` | Next Bar | `volume:melody=0.3/2` |
+| `FullMelody` | Next Bar | `volume:melody=1/2` |
+| `MarketBellTone` | Decision Point | `program:melody=14` (tubular bells) |
+| `RestoreInstruments` | Next Beat | `program:melody=-1` |
+| `HomeAfterPhrase` | Marker `m6` | `goto:Harbour` |
+
+## Wide Fields
+
+*The overworld theme, written for vertical layering in the spirit of late-90s 3D adventure games.* Every part plays all the time on its own channel; the game fades layers in and out. D major, 120 BPM, 4/4, 16 bars (32 s), looping seamlessly. Guide: [Layered MIDI](/adaptive-music/layered-midi).
+
+**Chords:** D · A/C♯ · Bm · G · D/F♯ · G · Em7 · A7 | Gmaj7 · A · F♯m7 · Bm7 · Em7 · F♯7 · G · A7
+
+**Decision points:** `A` (bar 1), `A2` (bar 5), `B` (bar 9), `B2` (bar 13).
+
+| Layer | Ch | Instrument | Writing |
+| --- | --- | --- | --- |
+| `base` | 0 | Acoustic bass | Root-fifth pattern with cadential walk-ups |
+| `base` | 1 | String ensemble | Sustained pad |
+| `base` | 3 | Harp | Rising and weaving arpeggios |
+| `melody` | 2 | Flute | Two eight-bar phrases (A and B) |
+| `riding` | 4 | Pizzicato strings | A galloping eighth-and-two-sixteenths figure |
+| `riding` | 9 | Drums | March kick, snare and hats, crash every 8 bars |
+| `danger` | 5 | French horns | An ominous neighbour-note motif on the root |
+| `danger` | 6 | Tremolo strings | Swelling sustained chords |
+| `night` | 7 | Celesta | Twinkling off-beat arpeggios |
+| `night` | 8 | Voice oohs | A soft choir |
+
+## Steel on the Plains
+
+*The battle variation.* D minor, 120 BPM, 4/4, 8 bars (16 s), looping, with decision points `b0`, `b2`, `b4`, `b6` every two bars. It deliberately uses **the overworld's channel layout**, so a layered player can switch songs on the bar and keep its mix.
+
+**Chords:** Dm · B♭ · Gm · A · Dm · B♭ · C · A7
+
+| Layer | Ch | Instrument |
+| --- | --- | --- |
+| `base` | 0 | Finger bass (driving eighths) |
+| `base` | 1 | String ensemble (sixteenth-note ostinato) |
+| `base` | 3 | Timpani |
+| `melody` | 2 | Brass section (the battle tune) |
+| `riding` | 4 | Cello (low strings) |
+| `riding` | 9 | Battle drums |
+| `danger` | 5 | French horns |
+| `danger` | 6 | Tremolo strings |
+
+Two transitions are composed for the switch:
+
+| File | Length | Music |
+| --- | --- | --- |
+| `Overworld/Overworld_To_Battle.mid` | 1 bar | A timpani roll and a brass build ending on the dominant. |
+| `Overworld/Battle_To_Overworld.mid` | 2 bars | Horns, flute and strings wind the battle down and resolve D minor to D major. |
+
+### The Overworld States profile
+
+The [Layered MIDI](/adaptive-music/layered-midi#the-worked-example-wide-fields) page walks through it in detail. In short: **Explore**, **Riding**, **EnemyNear** (fades in beats), **Battle** (switches to the `battle` song at the next bar, same bar) and an additive **Night** overlay, plus `danger` (0–1) and `speed` (0–10) parameters.
+
+### Overworld Stems
+
+`Stems/` holds both themes rendered into time-aligned WAV stems (22,050 Hz, stereo, each with a 2.5 s tail), for the [stem player](/adaptive-music/stem-music#the-worked-example-overworld-stems):
+
+| Stem files | Channels rendered |
+| --- | --- |
+| `Overworld_base`, `_melody`, `_riding`, `_danger`, `_night` | The five layers of Wide Fields (0, 1, 3 · 2 · 4, 9 · 5, 6 · 7, 8) |
+| `Battle_base` | 0–3 (bass, ostinato, brass, timpani) |
+| `Battle_riding`, `Battle_danger` | 4, 9 · 5, 6 |
+| `Overworld_To_Battle`, `Battle_To_Overworld` | The full transitions |
+
+## Below the Old Well
+
+*The dungeon theme.* A minor with a Phrygian flat second (B♭), 76 BPM, 4/4, 16 bars, looping, with decision points `d0`, `d4`, `d8`, `d12` every four bars. Distant bell fragments echo over a drone, and a tension layer creeps in as danger rises.
+
+**Chords:** Am · Am · B♭maj7/A · Am · Dm/A · Am · B♭ · E | Am · Am · B♭maj7/A · Am · Fmaj7 · Dm · B♭ · E7
+
+| Layer | Ch | Instrument | Writing |
+| --- | --- | --- | --- |
+| `base` | 0 | Contrabass | Two-bar drone in octaves |
+| `base` | 1 | Bowed pad | Breathing chords |
+| `base` | 3 | Harp | The well's ostinato: root, fifth, flat six, fifth (a Phrygian sigh) |
+| `melody` | 2 | Tubular bells | Sparse, echoing fragments |
+| `tension` | 5 | Tremolo strings | A cluster with a rubbing semitone, swelling every bar |
+| `tension` | 6 | Timpani | A heartbeat |
+| `tension` | 9 | Taiko and toms | Low hits, a cymbal every eighth bar |
+
+The **Dungeon States** profile has two states, **Calm** (base and melody, 3 s fade) and **Alert** (priority 5: melody at half, tension at 0.7, 2-beat fade), and one parameter, `tension` (0–1), mapped twice: onto the tension layer with **Max** (0 below 0.1, full at 0.9) and onto the melody with **Multiply** (thinning the bells to 40 % at full tension).
+
+## Stingers
+
+Four short one-shots in the overworld's key family at 120 BPM, each a `MidiFileAsset` plus a `MusicStinger` asset that renders it through the GM Synth. Guide: [Stingers](/adaptive-music/stingers).
+
+| Stinger | Length | Quantize | Duck | Instruments | Music |
+| --- | --- | --- | --- | --- | --- |
+| **ItemGet** | 5 beats (2.5 s) | Next Beat | −10 dB | Glockenspiel, brass, strings, contrabass, cymbal | A rising flourish that blooms into a held D major chord. |
+| **SecretFound** | 6 beats (3 s) | Next Bar | −8 dB | Celesta, harp, choir | A shimmering, unresolved ascent settling on a luminous D major ninth. |
+| **Danger** | 3 beats (1.5 s) | Immediate | −6 dB | Trombones, tuba, tremolo strings, timpani, cymbals | A low brass cluster stab over a timpani roll and cymbal swell. |
+| **VictoryFanfare** | 11 beats (5.5 s) | Next Bar | −18 dB | Trumpet, horns, trombones, timpani, strings, snare | Two bars of fanfare ending on a held chord. |
+
+## How they were made
+
+The compositions are written in C# with [`MidiBuilder`](/midi/midi-builder) (chord symbols, melody notation and drum step patterns), in `Tools/dotnet/CoreTests/Music/Compositions` of the Sonority repository. A test builds every song, checks that looping songs loop on bar lines and have decision points, writes the `.mid` files into the demo folder, renders the stems through the Sonority GM bank, and renders scripted walkthroughs (for example a two-minute tour of Saltwind Town arming every hook and visiting every location) to verify that transitions land where they should. It's a good template for composing your own adaptive music in code; see [Compose music in code](/cookbook/compose-in-code).
+
+In the demo project, **Window > Sonority > Demos > Rebuild Music Demo Assets** regenerates the song, profile, stem-set, stinger and prefab assets from these files, and **Validate Music Demo Assets** checks them.

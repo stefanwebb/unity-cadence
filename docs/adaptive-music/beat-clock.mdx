@@ -1,16 +1,217 @@
 ---
 title: "Beat clock"
-description: "A musical clock that raises beat, bar and tempo events for gameplay sync."
+description: "The Music Clock: bars, beats, beat fraction and tempo of whatever music is playing, beat and bar events, and DSP times for scheduling sounds and gameplay on the beat."
 icon: "timer"
 ---
 
-The beat clock tracks musical time (beats, bars, tempo and time signature) for whatever is playing, and raises events so gameplay can pulse, spawn or animate in time.
+The **Music Clock** tracks musical time (bar, beat, how far through the beat, tempo and meter) for whatever is playing, MIDI or stems, and turns it into things gameplay can use: events on every beat and bar, a pulse for lights, "seconds until the next downbeat" for enemy attacks, and DSP times for scheduling sounds exactly on the beat.
 
-## On this page
+```mermaid
+flowchart LR
+    IM["Interactive Music Player"] --> SRC
+    LM["Layered Music Player"] --> SRC
+    SM["Stem Music Player"] --> SRC
+    MP["MidiPlayer<br/>(wrapped)"] --> SRC
+    MD["Music Director<br/>(forwards the active player)"] --> SRC
+    SRC(["IMusicClockSource"]) --> MC["Music Clock"]
+    MC --> E1["BeatReached · BarReached · MarkerReached<br/>On Beat · On Bar · On Marker"]
+    MC --> E2["BeatPulse · BeatFraction · Bpm"]
+    MC --> E3["TimeToNextBar() · QuantizeToNextBeat()"]
+    MC --> BR["Music Event Bridge → MusicBeat · MusicBar on the event bus"]
+```
 
-- Reading musical time
-- Beat and bar events on the main thread
-- Latency compensation
-- Using the beat clock without music
+## Adding a clock
 
-{/* TODO(phase2) */}
+**Add Component > Sonority > Music > Music Clock**, and either leave **Source** empty to follow the [Music Director](/adaptive-music/overview#the-music-director) (and therefore whichever player is active), or drag in a specific music player or `MidiPlayer`.
+
+| Field | Description |
+| --- | --- |
+| **Source** | A music player, a `MusicDirector`, a `MidiPlayer` (or a GameObject with one), or any component implementing `IMusicClockSource`. Empty = `MusicDirector.Instance`. |
+| **On Beat** | `UnityEvent<int, int>`: a beat started (zero-based bar, zero-based beat). |
+| **On Bar** | `UnityEvent<int>`: a bar started (zero-based bar). Raised just before the On Beat of its first beat. |
+| **On Marker** | `UnityEvent<string>`: a marker was reached (MIDI marker text, or a segment name for stems). |
+
+The same events are available to scripts as `BeatReached`, `BarReached` (both `Action<MusicPosition>`) and `MarkerReached` (`Action<string>`).
+
+## Reading musical time
+
+```csharp BeatLight.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class BeatLight : MonoBehaviour
+{
+    [SerializeField] private MusicClock clock;
+    [SerializeField] private Light lamp;
+    [SerializeField] private float baseIntensity = 1f;
+
+    private void OnEnable() => clock.BeatReached += OnBeat;
+    private void OnDisable() => clock.BeatReached -= OnBeat;
+
+    // Continuous: 1 on the beat, decaying to 0 just before the next one.
+    private void Update() => lamp.intensity = baseIntensity * (1f + clock.BeatPulse);
+
+    // Discrete: a stronger flash on every downbeat.
+    private void OnBeat(StefanWebb.Sound.Music.MusicPosition p)
+    {
+        if (p.Beat == 0) lamp.intensity = baseIntensity * 3f;
+    }
+}
+```
+
+| Member | Description |
+| --- | --- |
+| `MusicPosition Position` | The position as of this frame (see below). |
+| `bool IsPlaying` | True while the source is playing. |
+| `int Bar` · `int Beat` | Zero-based bar and beat within the bar. |
+| `float BeatFraction` | Progress through the current beat, 0 to just below 1. |
+| `float Bpm` | Tempo in beats per minute, including any tempo scaling. |
+| `float BeatPulse` | 1 on the beat, decaying linearly to 0 (0 when stopped). Made for lights and UI. |
+| `float TimeToNextBeat()` · `float TimeToNextBar()` | Seconds until the next beat or bar line (infinity when nothing plays). |
+| `double QuantizeToNextBeat()` · `double QuantizeToNextBar()` | The `AudioSettings.dspTime` of the next beat or bar (now when nothing plays). Pass it to `AudioSource.PlayScheduled`. |
+| `double GetDspTimeOf(MusicTiming timing)` | The DSP time of the next boundary of any timing, including **Next Decision Point** and **End Of Cue**. |
+| `float SecondsUntil(MusicTiming timing)` | Seconds from now until that boundary. |
+| `IMusicClockSource Source` | The source followed (settable from code). |
+
+### MusicPosition
+
+`MusicPosition` is a small immutable struct (in `StefanWebb.Sound.Music`) that every music player reports:
+
+| Field / property | Description |
+| --- | --- |
+| `Bar` · `Beat` | Zero-based. `ToString()` prints them one-based, like `5:3 (+0.25) @ 120 BPM 4/4`. |
+| `BeatFraction` · `BarFraction` | Progress through the beat and through the bar, 0–1. |
+| `Bpm` · `SecondsPerBeat` | Tempo in the meter's beats. |
+| `BeatsPerBar` · `BeatUnit` | The time signature: 6 and 8 for 6/8. |
+| `TotalBeats` | Beats since the piece started, fractional. Handy for judging rhythm input. |
+| `IsPlaying` | Whether music is playing. |
+| `TimeToNextBeat` · `TimeToNextBar` · `TimeTo(MusicTiming)` | Seconds to the next boundary at the current tempo. |
+| `BeatPulse` | As above. |
+
+<Note>
+  **Beats are the meter's beats.** In 4/4 a beat is a quarter note; in 6/8 it's an eighth note and there are six per bar, and `Bpm` is reported in eighths per minute. For MIDI the position follows the song's tempo map and time-signature changes.
+</Note>
+
+## Syncing gameplay
+
+<Tabs>
+  <Tab title="Attack on the downbeat">
+    ```csharp
+    // Start the wind-up now so the hit lands exactly on the next bar line.
+    var wait = clock.TimeToNextBar() - windUpSeconds;
+    if (wait > 0f) Invoke(nameof(StartAttack), wait);
+    ```
+  </Tab>
+  <Tab title="Sound on the beat">
+    ```csharp
+    // Sample-accurate: the drum hit starts on the music's next beat.
+    hitSource.PlayScheduled(clock.QuantizeToNextBeat());
+    ```
+  </Tab>
+  <Tab title="Every fourth bar">
+    ```csharp
+    clock.BarReached += p =>
+    {
+        if (p.Bar % 4 == 0) SpawnWave();
+    };
+    ```
+  </Tab>
+</Tabs>
+
+For hazards, spawns and anything rhythmic, see the [beat-synced gameplay](/cookbook/beat-synced-gameplay) recipe, which also covers judging player input against the beat.
+
+## Accuracy
+
+Events are raised in the clock's `Update` (it runs late in the frame, after the music players), when the position crosses into a new beat, so they're **frame-accurate**. Positions and DSP times are better than that, but how much better depends on the kind of music:
+
+| Music | Position and DSP times | Why |
+| --- | --- | --- |
+| **Stems** | Exact | The stem player schedules its audio on the DSP clock, so the beat grid is known in DSP time: `QuantizeToNextBar()` is the very sample where the bar starts. |
+| **MIDI** (interactive, layered, plain `MidiPlayer`) | Within about one audio block | The sequencer renders on the audio thread and publishes its position once per block. The clock interpolates between blocks with the DSP clock and the current tempo, and never steps backwards by less than a sixteenth (so jitter can't produce double beats). |
+
+An audio block is typically 256 to 1024 samples, so 5 to 20 ms at 48 kHz, which is well inside what players perceive as "on the beat" for visuals and spawns.
+
+<Warning>
+  The clock raises at most one beat event per frame. If a frame takes longer than a beat (very fast music, or a hitch), the skipped beat is not raised retroactively, and a skipped downbeat skips that bar's `BarReached`. For gameplay that must never miss a count, compare `Position.TotalBeats` with the last value you handled instead of counting events.
+</Warning>
+
+### Output latency
+
+The clock reports the music's position as the synthesizer *renders* it, and audio still has to pass through Unity's output buffers before it reaches the speakers. Scheduling with `QuantizeToNextBeat()` and `PlayScheduled` is immune to this, because both sides use the same DSP clock. For visuals and input judging, where you want to match what the player *hears*, subtract the output latency:
+
+```csharp OutputLatency.cs
+using UnityEngine;
+
+public static class OutputLatency
+{
+    /// <summary>An estimate of the time from rendering to the speakers: the DSP buffer queue.</summary>
+    public static double Seconds
+    {
+        get
+        {
+            AudioSettings.GetDSPBufferSize(out var bufferLength, out var numBuffers);
+            var rate = AudioSettings.outputSampleRate;
+            return rate > 0 ? (double)bufferLength * numBuffers / rate : 0;
+        }
+    }
+}
+```
+
+Devices add their own latency on top (Bluetooth headphones can add 150 ms or more), so rhythm games usually also offer a calibration offset in their settings.
+
+## Beats on the event bus
+
+Add a [Music Event Bridge](/events/music-events#adaptive-music-events) next to the Music Director and every beat and bar is raised as a `MusicBeat` or `MusicBar` event, so any script can follow the music without a reference to it. The bridge adds a Music Clock if there isn't one.
+
+<Info>
+  A `MidiPlayer` has its own `BeatReached` and `BarReached` events and `OnBeat`/`OnBar` UnityEvents, generated by the sequencer at the exact tick of each beat. Use those for plain MIDI playback; use the Music Clock when you want one API for every kind of music, a continuous beat fraction and pulse, or DSP times for scheduling.
+</Info>
+
+## Using the beat clock without music
+
+The clock follows anything that implements `IMusicClockSource`, so a metronome for a rhythm section of gameplay, or music played by your own audio code, works the same way. Here's a metronome built on the engine-free `BeatGrid`:
+
+```csharp Metronome.cs
+using System;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Music;
+using UnityEngine;
+
+public sealed class Metronome : MonoBehaviour, IMusicClockSource
+{
+    [SerializeField] private double bpm = 128;
+    [SerializeField] private int beatsPerBar = 4;
+    private BeatGrid _grid;
+    private bool _running;
+
+    public event Action<string> MusicMarker { add { } remove { } }   // a metronome has no markers
+
+    public void StartTicking()
+    {
+        _grid = new BeatGrid(bpm, beatsPerBar, AudioSettings.dspTime + 0.1);  // first downbeat in 100 ms
+        _running = true;
+    }
+
+    public bool TryGetMusicPosition(out MusicPosition position)
+    {
+        position = _running ? _grid.PositionAt(AudioSettings.dspTime) : default;
+        return _running;
+    }
+
+    public double GetDspTimeOf(MusicTiming timing) =>
+        _running ? _grid.Next(AudioSettings.dspTime, timing) : -1;
+}
+```
+
+Assign the metronome as a Music Clock's **Source** (or set `clock.Source = metronome` from code) and its beat events, pulse and quantization work exactly as they do for music. A [Stinger Player](/adaptive-music/stingers#the-stinger-player) can use it as its clock too.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Beat-synced gameplay" icon="activity" href="/cookbook/beat-synced-gameplay">
+    Pulse lights, spawn hazards on the bar and judge rhythm input.
+  </Card>
+  <Card title="Music notifications" icon="bell-ring" href="/events/music-events#adaptive-music-events">
+    Beats, bars, markers and cue changes on the event bus.
+  </Card>
+</Columns>

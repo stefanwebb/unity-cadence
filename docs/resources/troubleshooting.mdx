@@ -45,10 +45,10 @@ Sound effects play but a `MidiPlayer` or `SynthesizerSource` makes no sound. Syn
 
     `MidiPlayer` and `SynthesizerSource` manage their `AudioSource` for you: when they're enabled they assign it a looping "carrier" clip (named **Sonority Synth Carrier**) and start it. If you stop that source from a script, replace its clip, or disable it, rendering stops. Disable and re-enable the component, or call its `Rebuild()` method, to restart it.
   </Accordion>
-  <Accordion title="No song, muted channels, or a sine where you expected an instrument" icon="file-x">
+  <Accordion title="No song, muted channels, or the wrong instrument" icon="file-x">
     - A `MidiPlayer` with no **Song** (or a song with only meta events) plays nothing. If **Play On Awake** is off, call `Play()`.
     - Check the channel strips in the `MidiPlayer` Inspector in Play mode: a channel that's muted, or another channel that's soloed, plays silence. So does a channel faded to 0 with `FadeChannel` or `SetChannelVolume`.
-    - With **no synthesizer asset**, the component quietly uses a plain **sine** synth. An asset that fails to create its synth also falls back to the sine synth, and logs an error naming the asset. If everything sounds like a test tone, check the **Synthesizer** field and the console.
+    - With **no synthesizer asset**, the component quietly uses the built-in General MIDI SoundFont synth (the [Sonority GM](/synthesizers/soundfont/sonority-gm) bank). An asset that fails to create its synth also falls back to that GM synth, and logs an error naming the asset. If you hear General MIDI instruments where you expected your FM, LA, OPL or chip sound, check the **Synthesizer** field and the console. Only if the GM bank itself can't be built does the component fall back to a plain sine synth (with an error in the console).
     - `SynthesizerSource` drops MIDI sent before the component is enabled (for example from another script's `Awake`). Check `IsReady`, or send your setup from `Start` or the `SynthesizerCreated` event.
     - A `.mid` file that fails to parse logs a warning that it "is not a valid MIDI file", and its asset Inspector shows the error.
   </Accordion>
@@ -61,14 +61,14 @@ Sound effects play but a `MidiPlayer` or `SynthesizerSource` makes no sound. Syn
   <Accordion title="The voice is muted downstream" icon="volume-x">
     The synth's `AudioSource` may be routed to a muted mixer group or bus. Check the component's own **Volume** too.
 
-    How the `AudioSource`'s settings apply depends on **Spatialize**:
+    The output gain is the component's **Volume** × its **Bus**'s effective volume (if set) × the AudioSource's **Volume** (0 while the AudioSource is muted), in both modes. What **Spatialize** changes is the 3D part:
 
-    | Spatialize | AudioSource volume, 3D distance and panning | Mixer group output |
-    | --- | --- | --- |
-    | Off (default) | **Ignored.** The synth's stereo output replaces the source's signal. | Applies |
-    | On | Applied: the synth is multiplied by the source's signal, so a 3D source far from the listener gets quiet. | Applies |
+    | Spatialize | AudioSource volume and mute | 3D distance, spatial blend and panning | Mixer group output |
+    | --- | --- | --- | --- |
+    | Off (default) | Applied | Ignored: the synth's stereo output replaces the source's signal. | Applies |
+    | On | Applied | Applied: the synth is multiplied by the source's signal, so a 3D source far from the listener gets quiet. | Applies |
 
-    With **Spatialize** on, set the source's spatial blend to 2D temporarily to rule out distance.
+    With **Spatialize** on, set the source's spatial blend to 2D temporarily to rule out distance. Also check that a muted, soloed-away or deeply ducked **Bus** isn't silencing it, and that a `SoundBusRouting` or `AudioOcclusion` on the GameObject isn't turning the AudioSource volume down.
   </Accordion>
 </AccordionGroup>
 
@@ -133,13 +133,13 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
 
     | Component | What survives a rebuild |
     | --- | --- |
-    | `MidiPlayer` | The current song, the playback position, whether it was playing or paused, and channel mute, solo and volume. Startup SysEx is re-sent and controllers are chased from the song, so playback carries on. Scheduled jumps and queued songs that hadn't happened yet, and MIDI you sent from code, are lost. |
+    | `MidiPlayer` | The current song, the playback position, whether it was playing or paused, loop, tempo scale, transposition, channel mute, solo and volume, and the sequencer's `Listener`. Startup SysEx is re-sent and controllers are chased from the song, so playback carries on. Scheduled jumps and queued songs that hadn't happened yet, loop regions, settings made directly on `Engine`, and MIDI you sent from code, are lost. |
     | `SynthesizerSource` | Only the asset and Inspector settings. The new synth starts from power-on state: programs, controllers and held notes you sent from code are gone. Startup SysEx is re-sent and the `SynthesizerCreated` event fires, so set up instruments in a handler for that event. |
 
     If you host a synth yourself, listen for the same event and call `Initialize` again with the new rate. See [Lifecycle and audio configuration changes](/midi/synthesizer-source#lifecycle-and-audio-configuration-changes).
   </Accordion>
   <Accordion title="Slow motion doesn't slow the music" icon="timer">
-    `Time.timeScale` affects game time, not the audio thread. Synthesizers and the sequencer run on the DSP clock and keep playing at normal speed. If you want music to follow slow motion, set the `MidiPlayer`'s `TempoScale` (for example to `Time.timeScale`, clamped above zero); for sound effects, use `SoundHandle.SetPitch`.
+    `Time.timeScale` affects game time, not the audio thread. Synthesizers and the sequencer run on the DSP clock and keep playing at normal speed. If you want music to follow slow motion, set the `MidiPlayer`'s `TempoScale` (for example to `Time.timeScale`; it clamps to 0.25–4, so use `player.Engine.TempoScale` for slower, and re-apply it after a rebuild); for sound effects, use `SoundHandle.SetPitch`.
   </Accordion>
   <Accordion title="Notes are an octave off or out of tune" icon="music">
     Check the `MidiPlayer`'s **Transpose** setting (it shifts every channel except the drum channel), the channel's coarse and fine tuning (RPN 1 and 2) and the synth's master tune. A song that sends unusual RPN messages can retune a channel until the next reset.
@@ -206,12 +206,13 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
     - **Bus requests find buses by name**, case-sensitively, and only among buses that are loaded. List buses you control by name in the Sound Manager's **Buses** field so they're loaded from the start.
     - **MIDI requests** need a **MIDI Player Event Bridge** whose **Player Id** matches the request's `PlayerId`. A request with an empty `PlayerId` goes to every bridge; a bridge with an empty **Player Id** uses its GameObject's name.
     - **Beat and bar events** need both the bridge's **Raise Beats** option and the `MidiPlayer`'s **Beat Events** option.
+    - **Music requests** (`SetMusicStateRequest`, `PlayStingerRequest`…) need a **Music Event Bridge** on the `MusicDirector`'s GameObject with **Handle Requests** on.
     - If a request reaches Sonority but nothing plays, the cause is on the sound-effects side; see below.
   </Accordion>
   <Accordion title="A designer binding says (missing), or a filter stopped working" icon="unlink">
     A **Sound Event Trigger** or **Event Sound Map** stores the event type as text, `Namespace.Type, Assembly`. Renaming the struct, changing its namespace or moving it to another assembly breaks that link: the Inspector shows the type name with **(missing)**, and at runtime the console logs `[Sonority] Event type '…' was not found or is not an IEvent struct; binding ignored.` Pick the type again in the dropdown (or search and replace the stored `typeName` in your scene and asset files). Unity's `[MovedFrom]` attribute doesn't apply to these strings.
 
-    Filters name event fields the same way. If a filter's field no longer exists, the filter is dropped with a warning and **the binding plays unfiltered**, so a "headshot only" sound may suddenly play on every kill. Re-pick the field after renaming it. See [How the type is stored](/events/designer-event-sounds#how-the-type-is-stored).
+    Filters name event fields the same way. If a filter's field no longer exists (or its value no longer parses), the **whole binding is disabled**: the console logs one error, `… is DISABLED because its filter on member '…' is invalid …`, and the sound stops playing altogether rather than playing unfiltered. Re-pick the field after renaming it. See [Filters](/events/designer-event-sounds#filters) and [How the type is stored](/events/designer-event-sounds#how-the-type-is-stored).
   </Accordion>
 </AccordionGroup>
 
@@ -222,7 +223,7 @@ When one particular sound doesn't play, open the [voice monitor](/sound-effects/
 | Cause | What's happening | Fix |
 | --- | --- | --- |
 | **Cooldown** | The sound played too recently and the request was rejected (`Play` returns `SoundHandle.None`). | Shorten the **Cooldown**, or accept it: that's what stops machine-gunning. |
-| **Instance limit** | **Max Instances** of this event are already playing. The event's **Steal Policy** picks one of its own instances to fade out (**Oldest**, **Quietest** or **Furthest**); with **None**, the new request is dropped instead. | Raise the limit, or pick a steal policy that suits the sound. |
+| **Instance limit** | **Max Instances** of this event are already playing. The event's **When Limit Reached** policy picks one of its own instances to stop (**Oldest**, **Quietest** or **Furthest**: it fades out, or is cut and its voice reused if the pool is full); with **None**, the new request is dropped instead. | Raise the limit, or pick a steal policy that suits the sound. |
 | **Pool full** | Every voice in the Sound Manager's pool is busy. A new sound steals the lowest-priority voice whose **Priority** is at most its own; if every voice has a higher priority, the new sound is dropped. | Raise the sound's priority, or enlarge **Max Voices** on the Sound Manager. |
 | **Voice stolen** | Your sound was playing, but a newer sound of equal or higher priority took its voice. Stolen voices are cut immediately and their handle becomes invalid. | Raise its priority, or enlarge the pool. |
 | **Missing clip** | The event has no entries, or every entry's clip is empty. The console logs `[Sonority] Sound event '…' has no playable clips.` once. | Check the **Entries** list. |
@@ -234,13 +235,33 @@ Every one of these rejections is silent: the play call just returns `SoundHandle
 
 <AccordionGroup>
   <Accordion title="Music ignores the Music bus" icon="sliders-horizontal">
-    Buses scale the `AudioSource`s that Sonority plays, and sources you tag with **Sound Bus Routing**. A `MidiPlayer` or `SynthesizerSource` with **Spatialize** off writes its output straight into the buffer, so its `AudioSource` volume, and therefore the bus, has no effect. Either turn **Spatialize** on and set the source's **Spatial Blend** to 0 (2D), or drive the player's `Volume` from the bus in your own script. The [ducking recipe](/cookbook/duck-music-for-dialogue) shows both.
+    Buses scale the `AudioSource`s that Sonority plays, sources you tag with **Sound Bus Routing**, and `MidiPlayer`s and `SynthesizerSource`s whose **Bus** field is set. A synth component with neither a **Bus** nor a Sound Bus Routing isn't on any bus. Assign one of the two (not both: the bus volume would apply twice, and Sound Bus Routing warns about it). Both work whatever **Spatialize** is set to. If you use an adaptive-music `MusicDirector`, its **Music Bus** is applied to every player it manages. See the [ducking recipe](/cookbook/duck-music-for-dialogue).
   </Accordion>
   <Accordion title="A volume slider doesn't stick between sessions" icon="save">
     Only buses with **Persist Volume** on save their level. Setting a volume writes to `PlayerPrefs` but doesn't flush to disk; call `SoundBus.SaveAll()` when the options menu closes. Renaming a bus asset changes its default persistence key, so its old saved value is no longer found.
   </Accordion>
   <Accordion title="Sounds keep playing while the game is paused" icon="pause-circle">
     Fades, delays, cooldowns and ducking run on unscaled time, so `Time.timeScale = 0` doesn't pause them. Use the Sound Manager's `PauseAll`, or `AudioListener.pause`, which pauses every non-UI voice. Sounds played with `PlayUI` keep playing so your pause menu still clicks.
+  </Accordion>
+</AccordionGroup>
+
+## Adaptive music
+
+<AccordionGroup>
+  <Accordion title="The music doesn't change when I request a cue or state" icon="git-branch">
+    - **It's waiting for the right moment.** Interactive cues change at the transition table's timing, by default the **next decision point**, which can be several bars away. Open **Window > Sonority > Music Debugger** in Play mode: it shows the pending cue and when it will happen. Use a faster timing (next bar or beat) for urgent changes, or a [stinger](/adaptive-music/stingers) for instant punctuation.
+    - **The name doesn't match.** Cue, state, layer and segment names must match the asset (case doesn't matter). `RequestCue` returns false and `SetState` returns false for unknown names.
+    - **The calls go to a different player.** `MusicDirector` forwards everything to its **active** player only. Check `MusicDirector.Instance.ActivePlayer`, or call `SwitchTo` first.
+    - **Marker-script typos.** An `InteractiveMusicPlayer` logs a warning for every marker script it can't parse when the song is compiled (with **Log Warnings** on); a misspelt keyword makes that token do nothing.
+  </Accordion>
+  <Accordion title="Music plays twice as loud or ignores the Music slider" icon="sliders-horizontal">
+    The `MusicDirector` routes its players through its **Music Bus** (MIDI players through a `SoundBusRouting` it adds). If a player's `MidiPlayer` also has its own **Bus** set, the bus volume applies twice; clear one of them. Without a Music Bus on the director, the players follow no bus at all.
+  </Accordion>
+  <Accordion title="A layer never fades in" icon="layers">
+    Check that the layer's channels are listed in the `LayeredMusicPlayer`'s **Layer Channels** (channels that aren't listed always play at full volume), that the active state gives the layer a volume above 0, and that a parameter curve combined with **Multiply** isn't holding it at 0. The Music Debugger shows each layer's current and target volume.
+  </Accordion>
+  <Accordion title="The first MIDI music or stinger hitches" icon="timer">
+    With no synthesizer asset, MIDI music uses the built-in Sonority GM bank, which is generated the first time it's needed (about a second). Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during loading. MIDI stingers are rendered to audio on first use; list them in the `StingerPlayer`'s **Prewarm** list, or call `MusicStinger.Prewarm()` while loading.
   </Accordion>
 </AccordionGroup>
 

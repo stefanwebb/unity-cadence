@@ -194,7 +194,7 @@ You don't need factory patches to understand the famous FM sounds. Each one is a
 
 Sonority's FM synthesizer recreates the six-operator, 32-algorithm architecture described on this page, including four-rate/four-level envelopes, feedback, keyboard level and rate scaling, velocity sensitivity, detune, the LFO and the pitch envelope. Like every Sonority synth it implements `ISynthesizer` (by deriving from `SynthesizerBase`), runs allocation-free on the audio thread, and is configured in the Inspector through a `SynthesizerAsset`.
 
-- It ships with **Sonority FM 1**, an original bank of patches built from recipes like the ones above, so it makes music with no external files.
+- It ships with two original 32-voice banks, **Sonority FM 1** and **Sonority FM 2** (64 patches, including an FM drum kit), built from recipes like the ones above, so it makes music with no external files and plays General MIDI songs by mapping GM programs onto them. Both are also included as standard `.syx` files. See the [patch list](/synthesizers/fm/patch-list).
 - It reads **DX7-format voice banks** (32-voice bulk dumps and single voices) from `.syx` files you own.
 - It has a visual **patch editor** window that draws the algorithm and lets you audition every change.
 

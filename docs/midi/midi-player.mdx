@@ -14,8 +14,9 @@ icon: "circle-play"
     Drag a `.mid`, `.midi`, `.kar` or `.rmi` file into your project. It imports as a MIDI asset with an audio-clip icon; select it to see its tracks and preview it. See [Importing .mid files](/midi/importer).
   </Step>
   <Step title="Create a synthesizer asset">
-    **Assets > Create > Sonority > Synthesizers**, then pick one, for example **OPL FM (AdLib)** for an early-90s sound card or **Chiptune PSG** for an 8-bit console. Both play General MIDI files out of the box with built-in instrument sets. **Sine (Test)** is a dependency-free test tone.
-    {/* TODO(phase2): mention the SoundFont GM synthesizer asset once it is merged */}
+    **Assets > Create > Sonority > Synthesizers**, then pick one, for example **OPL FM (AdLib)** for an early-90s sound card or **Chiptune PSG** for an 8-bit console. Both play General MIDI files out of the box with built-in instrument sets. **SoundFont Sampler** plays a `.sf2` bank, or, with its bank left empty, the built-in procedurally generated **Sonority GM** bank. **Sine (Test)** is a dependency-free test tone.
+
+    You can also skip this step: with no synthesizer asset the player uses Sonority GM anyway (see the note below).
   </Step>
   <Step title="Add the component">
     Select a GameObject and choose **Add Component > Sonority > MIDI Player**. Unity adds an `AudioSource` too: the player needs one to reach the speakers.
@@ -26,8 +27,21 @@ icon: "circle-play"
 </Steps>
 
 <Note>
-  Leave **Synthesizer** empty and the player falls back to a simple sine synth so you still hear something. If a synthesizer asset fails to create its synth, the player logs why and uses the sine synth too.
+  Leave **Synthesizer** empty and the player uses the built-in **General MIDI SoundFont synth**: a `SoundFontSynthesizer` playing the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, so any General MIDI song plays real instruments with no setup. If a synthesizer asset fails to create its synth, the player logs why and uses the same GM synth. (Only if the GM bank itself can't be created does it fall back to a sine synth.)
+
+  The bank is generated once per session, about a second of CPU, and the first player (or preview) that needs it waits for it. Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` early, for example during a loading screen, to generate it on a worker thread instead.
 </Note>
+
+```csharp WarmUpMusic.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class WarmUpMusic : MonoBehaviour
+{
+    // Start generating the built-in GM bank on a worker thread so the first song starts without a hitch.
+    private void Awake() => _ = SoundFontSynthesizerAsset.PreloadProceduralBankAsync();
+}
+```
 
 ## Inspector
 
@@ -37,13 +51,14 @@ icon: "circle-play"
 | **Play On Awake** | `bool` | on | Start playing whenever the component is enabled. |
 | **Loop** | `bool` | on | Loop the song, using its `loopStart`/`loopEnd` markers or CC 111 when present, otherwise the whole song. See [Loop points](/midi/sequencer#loop-points). |
 | **Loop Count** | `int` (≥ −1) | −1 | How many times to jump back before playing on to the end. −1 loops forever. |
-| **Synthesizer** | `SynthesizerAsset` | none (sine) | The default synthesizer for all channels. |
+| **Synthesizer** | `SynthesizerAsset` | none (Sonority GM) | The default synthesizer for all channels. Empty = the built-in General MIDI SoundFont synth. |
 | **Channel Overrides** | list of `ChannelSynthOverride` | empty | Send ranges of channels to other synthesizers, for example channel 10 to a chip synth. See [Channel routing](/midi/channel-routing). |
 | **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synthesizers every time they're created, before the song starts (for example a setup dump an MT-32-style synth expects). |
-| **Tempo Scale** | `float` 0.25–4 | 1 | Playback speed multiplier. |
-| **Transpose** | `int` −24–24 | 0 | Transposition in semitones. The drum channel (10) is never transposed. |
+| **Tempo Scale** | `float` 0.25–4 | 1 | Playback speed multiplier. The `TempoScale` property clamps to the same range (`MidiPlayer.MinTempoScale`–`MaxTempoScale`). |
+| **Transpose** | `int` −24–24 | 0 | Transposition in semitones. The drum channel (10) is never transposed. The `Transpose` property clamps to ±`MidiPlayer.MaxTranspose`. |
 | **Volume** | `float` 0–2 | 1 | Output gain applied after the synthesizer. |
-| **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's volume, 3D rolloff, spatial blend and panning apply. Off, the output is 2D and ignores those settings. Mixer groups apply either way. See [SynthesizerSource: Spatialize](/midi/synthesizer-source#2d-or-3d-the-spatialize-switch). |
+| **Bus** | `SoundBus` | none | Optional [bus](/sound-effects/buses-and-ducking). Its effective volume (parents, mute, solo and ducking) is applied to the output, and the bus counts as active while the player is producing sound, so the bus's ducking rules fire. Use this *or* a `SoundBusRouting` on the GameObject, not both. |
+| **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's 3D rolloff, spatial blend and panning apply. Off, the output is 2D. The AudioSource's **Volume** and **Mute** apply in both modes, and so do mixer groups. See [SynthesizerSource: Spatialize](/midi/synthesizer-source#2d-or-3d-the-spatialize-switch). |
 | **Beat Events** | `bool` | on | Raise beat and bar events. Turn off if nothing listens, to keep the event queue quiet. |
 | **Events** (foldout) | UnityEvents | | **On Marker** (`string`), **On Cue Point** (`string`), **On Lyric** (`string`), **On Beat** (`int` bar, `int` beat), **On Bar** (`int` bar), **On Looped**, **On Finished**. Bars and beats are zero-based. |
 
@@ -63,7 +78,15 @@ icon: "circle-play"
 
 ### What the player does to its AudioSource
 
-The synthesizer renders inside `OnAudioFilterRead`, which Unity only calls while the AudioSource is playing. So when the player is enabled it takes the AudioSource over: it turns off the source's own **Play On Awake**, turns on **Loop**, assigns a generated, silent-to-you "Sonority Synth Carrier" clip (constant 1.0, which is what makes **Spatialize** work) and starts it. Don't assign your own clip to that AudioSource. Everything else on it is yours: **Output** (the AudioMixer group), priority, and, with **Spatialize** on, volume, spatial blend and 3D settings.
+The synthesizer renders inside `OnAudioFilterRead`, which Unity only calls while the AudioSource is playing. So when the player is enabled it takes the AudioSource over: it turns off the source's own **Play On Awake**, turns on **Loop**, assigns a generated, silent-to-you "Sonority Synth Carrier" clip (constant 1.0, which is what makes **Spatialize** work) and starts it. Don't assign your own clip to that AudioSource. Everything else on it is yours: **Output** (the AudioMixer group), priority, **Volume** and **Mute** (which scale the synth in both modes) and, with **Spatialize** on, spatial blend and 3D settings.
+
+The gain that reaches the speakers is:
+
+```text
+output = synth × Volume × Bus effective volume (if a Bus is set) × AudioSource.volume (0 while muted)
+```
+
+applied in both **Spatialize** modes and smoothed per audio block. Because the carrier clip always "plays", `AudioSource.isPlaying` tells you nothing about sound; ask `IsProducingSound` instead (true while a song plays, voices are sounding, release tails included, or the output is still audible). A bus is marked active only while `IsProducingSound` is true, so a stopped player doesn't keep its ducking rules firing.
 
 ## Playing from code
 
@@ -141,7 +164,7 @@ public class Jukebox : MonoBehaviour
 | `Stop(bool immediate = false)` | Stops and rewinds. `immediate` also cuts release tails. |
 | `Seek(double seconds)` · `SeekTicks(long)` · `SeekBar(int bar, int beat = 0)` | Seek with controller chase. Bars and beats are zero-based. |
 | `JumpToMarker(string)` | Jumps to the first marker or cue point with that name (case-insensitive). |
-| `QueueSong(MidiFileAsset or MidiSequence, TransitionTiming, long startTick = 0, string markerName = null)` | Switches songs seamlessly at the next beat, bar, marker or song end. Returns the transition id, or −1. |
+| `QueueSong(MidiFileAsset or MidiSequence, TransitionTiming, long startTick = 0, string markerName = null, long atTick = -1)` | Switches songs seamlessly at the next beat, bar, marker, song end, or (with `TransitionTiming.AtTick`) at tick `atTick` of the current song. Returns the transition id, 0 if nothing was loaded and the song simply started, or −1 if the request was dropped (no engine, invalid song, `AtTick` without a tick, or a full command queue). `Song`/`CurrentSequence` only change when it wasn't dropped. |
 
 ### State
 
@@ -153,7 +176,8 @@ public class Jukebox : MonoBehaviour
 | `DurationSeconds`, `LengthTicks`, `BarCount` | | Size of the current song. |
 | `LoopsCompleted` | `int` | Loops since the song started. |
 | `Song`, `CurrentSequence` | `MidiFileAsset`, `MidiSequence` | The asset, and the sequence actually loaded (which changes when a queued song takes over). Setting `Song` while playing switches to the new song from its start. |
-| `Loop`, `LoopCount`, `TempoScale`, `Transpose`, `Volume`, `Spatialize`, `PlayOnAwake` | | The Inspector settings, live. |
+| `Loop`, `LoopCount`, `TempoScale`, `Transpose`, `Volume`, `Bus`, `Spatialize`, `PlayOnAwake` | | The Inspector settings, live. `TempoScale` clamps to 0.25–4 and `Transpose` to ±24; for wider ranges set `Engine.TempoScale` (0.01–100) or `Engine.Transpose` directly, but those engine values aren't kept across a rebuild. |
+| `IsProducingSound` | `bool` | True while a song plays, voices sound or the output is audible. Decides bus activity. |
 
 ### Seamless song changes
 
@@ -161,6 +185,10 @@ public class Jukebox : MonoBehaviour
 player.QueueSong(bossTheme, TransitionTiming.NextBar);                     // next bar line
 player.QueueSong(victory, TransitionTiming.SongEnd);                       // when this song ends
 player.QueueSong(townTheme, TransitionTiming.NextMarker, markerName: "exit"); // at the next "exit" marker
+player.QueueSong(outro, TransitionTiming.AtTick, atTick: 7680);            // at tick 7680 of the current song
+
+if (player.QueueSong(bossTheme, TransitionTiming.NextBar) < 0)
+    Debug.LogWarning("Song change was dropped");                          // e.g. the command queue was full
 ```
 
 The synthesizers keep running across the change, so release tails and reverb overlap naturally. If nothing is loaded yet, the song simply starts. Details are in [Seamless song changes](/midi/sequencer#seamless-song-changes).
@@ -240,7 +268,7 @@ Mute, solo and volume survive engine rebuilds. The math behind channel volume is
   }
   ```
 
-  To fade the music bus instead (including other sources), route the player's AudioSource to a mixer group and fade that; see [Buses and ducking](/sound-effects/buses-and-ducking).
+  To fade the music bus instead (including other sources), assign the player's **Bus** and fade or duck that bus, or route the AudioSource to a mixer group and fade that; see [Buses and ducking](/sound-effects/buses-and-ducking).
 </Accordion>
 
 ## Synthesizers, rebuilds and the engine
@@ -251,7 +279,7 @@ The player creates its synthesizers and engine when it's **enabled** and destroy
 - the audio configuration changes (`AudioSettings.OnAudioConfigurationChanged`: output device or sample rate), because synths are initialized at the output sample rate;
 - you call `Rebuild()`, which you should do after editing `ChannelOverrides` or a synthesizer asset's settings at runtime (synths copy their asset's settings when they're created).
 
-A rebuild re-applies loop, tempo, transposition, channel mute, solo and volume and the startup SysEx, then seeks back to where it was. Scheduled jumps, queued songs and sequencer listeners belong to the old engine and are lost, which is why `EngineCreated` exists.
+A rebuild keeps the song, position and play/pause state, loop, tempo scale, transposition, beat events, channel mute, solo and volume (fades jump to their targets), re-sends the startup SysEx, and moves the sequencer's `Listener` over to the new engine. **Lost:** scheduled jumps and queued song changes (pending transitions are cancelled), loop regions, and any other setting made directly on the old `Engine` (such as an out-of-range `Engine.TempoScale`). `EngineCreated` is raised afterwards so you can redo that setup. Disabling the player destroys the engine outright, so a listener has to be attached again when it's re-enabled.
 
 ### Going further with the engine
 
@@ -269,7 +297,7 @@ public class AttachListener : MonoBehaviour
 
     private void OnEnable()
     {
-        player.EngineCreated += Attach;      // the engine is recreated on synth or audio-device changes
+        player.EngineCreated += Attach;      // a new engine is created on enable (and rebuilds); re-apply setup there
         if (player.Engine != null) Attach(player.Engine);
     }
 

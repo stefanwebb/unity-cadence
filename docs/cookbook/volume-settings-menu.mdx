@@ -20,7 +20,7 @@ Every game needs Master, Music and SFX sliders. This recipe binds sliders to bus
     On the [Sound Manager](/sound-effects/voices-and-priorities#the-sound-manager), assign **Master Bus**, **Default Bus** (SFX) and **UI Bus**, and add Music, Voice and Ambience to **Buses**. Buses restore their saved values when they first load, so this makes the player's settings apply from the first frame, before the menu is ever opened.
   </Step>
   <Step title="Music on the Music bus">
-    Sound events on the Music bus are covered automatically. A [MIDI player](/midi/midi-player) or plain AudioSource needs a **Sound Bus Routing** component; see [routing other audio](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus).
+    Sound events on the Music bus are covered automatically. A [MIDI player](/midi/midi-player) has its own **Bus** field: set it to Music. A plain AudioSource needs a **Sound Bus Routing** component; see [routing other audio](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus). An adaptive-music `MusicDirector` routes all its players through its **Music Bus**.
   </Step>
 </Steps>
 

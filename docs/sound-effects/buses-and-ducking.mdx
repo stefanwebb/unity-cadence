@@ -191,21 +191,21 @@ Sonority has no snapshot asset of its own; combine buses with Unity features ins
 
 ## Routing other audio through a bus
 
-Only sounds played by the Sound Manager are on a bus automatically. For other AudioSources, such as a [MIDI player](/midi/midi-player), a [synthesizer source](/midi/synthesizer-source), a video or a legacy `AudioSource`, add **Component > Sonority > Sound Bus Routing** next to them.
+Only sounds played by the Sound Manager are on a bus automatically. A [MIDI player](/midi/midi-player) or [synthesizer source](/midi/synthesizer-source) has its own **Bus** field: assign a bus there and its effective volume (parents, mute, solo, ducking) scales the synth, and the bus counts as active while the synth is actually producing sound. For other AudioSources, such as a video or a legacy `AudioSource`, add **Component > Sonority > Sound Bus Routing** next to them.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | **Bus** | `SoundBus` | none | The bus whose volume, mute, solo and ducking apply. |
 | **Volume** | linear 0 to 1 | `1` | Local volume of these sources before the bus. |
 | **Sources** | `AudioSource[]` | empty | Sources to control. Empty = every AudioSource on this GameObject. |
-| **Count As Bus Activity** | `bool` | on | While a source plays, mark the bus active, so its ducking rules fire (a Voice source ducks Music). |
+| **Count As Bus Activity** | `bool` | on | While a source plays, mark the bus active, so its ducking rules fire (a Voice source ducks Music). MIDI players and synthesizer sources count only while they produce sound. |
 | **Apply Mixer Group** | `bool` | on | Assign the bus's AudioMixerGroup (if it has one) to the sources. |
 
 Every frame (in `LateUpdate`) it sets each source's `volume` to **Volume × the bus's effective volume**, multiplied by an [AudioOcclusion](/sound-effects/occlusion) gain if there's one on the same GameObject. It owns the sources' `volume`: change its **Volume** property instead. Call `RefreshSources()` after adding AudioSources at runtime.
 
-<Warning>
-  `MidiPlayer` and `SynthesizerSource` generate audio in `OnAudioFilterRead`. They only honour the AudioSource's volume when their **Spatialize** option is on; with it off they write their output directly and a bus's volume has no effect. For music through a bus, tick **Spatialize** on the player and set the AudioSource's **Spatial Blend** to 0 (2D). Note also that these components keep their AudioSource playing while enabled (even when the song is stopped), so with **Count As Bus Activity** on the bus stays "active".
-</Warning>
+<Note>
+  **Synth sources** (`MidiPlayer`, `SynthesizerSource`) generate audio in `OnAudioFilterRead` and scale it by the AudioSource's `volume` in both **Spatialize** modes, so Sound Bus Routing works for them. Their AudioSource always plays a silent carrier clip, so for them the bus counts as active only while `IsProducingSound` is true (a song playing, voices sounding or an audible tail), not merely while the AudioSource plays. They also have their own **Bus** field that does the same job without this component. Use **one or the other**: with both, the bus volume applies twice, and Sound Bus Routing logs a warning.
+</Note>
 
 ### Custom audio code
 
@@ -213,16 +213,18 @@ Anything else can follow a bus by multiplying its gain by `SoundBus.GetEffective
 
 ```csharp
 [SerializeField] SoundBus musicBus;
-[SerializeField] MidiPlayer player;
+[SerializeField] AudioSource source;   // e.g. a plugin's or a procedural source
 
 void LateUpdate()
 {
-    player.Volume = 0.8f * SoundBus.GetEffectiveVolume(musicBus);
-    if (player.IsPlaying) musicBus.MarkActive();
+    source.volume = 0.8f * SoundBus.GetEffectiveVolume(musicBus);
+    if (source.isPlaying) musicBus.MarkActive();
 }
 ```
 
-Buses update their ducking envelopes and fades once per frame, driven by the Sound Manager and by every Sound Bus Routing component (`SoundBus.UpdateAll` runs at most once per frame, however many callers there are).
+(For a `MidiPlayer` or `SynthesizerSource`, just assign its **Bus** instead.)
+
+Buses update their ducking envelopes and fades once per frame, driven by the Sound Manager, every Sound Bus Routing component and every `MidiPlayer` or `SynthesizerSource` with a **Bus** (`SoundBus.UpdateAll` runs at most once per frame, however many callers there are).
 
 ## API at a glance
 

@@ -1,17 +1,418 @@
 ---
 title: "Adaptive music components"
 sidebarTitle: "Music components"
-description: "Reference for the interactive MIDI, layered MIDI, stem music, stinger and beat clock components."
+description: "Reference for the Music Director, the interactive, layered and stem music players, their assets, stingers, the Music Clock and the music-player interfaces."
 icon: "git-branch"
 ---
 
-Unity components and assets for adaptive music.
+The Unity components and assets of the adaptive music system. They live in the `StefanWebb.Sound` namespace of the `StefanWebb.Sound` assembly and wrap the engine-free logic in [`StefanWebb.Sound.Music`](/api-reference/core/music). The event-bus types (`SetMusicStateRequest`, `MusicBeat`, `MusicEventBridge`, `MusicEventMap`...) are in [Events](/api-reference/unity/events). Guides: [Adaptive music overview](/adaptive-music/overview).
 
-## On this page
+```csharp
+using StefanWebb.Sound;        // components and assets on this page
+using StefanWebb.Sound.Music;  // MusicTiming, MusicPosition, PositionMapping, MusicCommand...
+```
 
-- Interactive and layered MIDI players
-- Stem music assets and player
-- Stingers
-- Beat clock
+All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
 
-{/* TODO(phase2) */}
+| Type | Kind | Summary |
+| --- | --- | --- |
+| **Front door and clock** | | |
+| [`MusicDirector`](#musicdirector) | MonoBehaviour | One API for the game: routes to the active player, owns the music bus and stingers. |
+| [`IMusicPlayer`](#imusicplayer) · [`IMusicClockSource`](#imusicclocksource) | interfaces | The common player API and the musical-position source. |
+| [`MusicClock`](#musicclock) | MonoBehaviour | Beats, bars, pulse and DSP quantization for any music. |
+| [`MidiPlayerClockSource`](#midiplayerclocksource) | sealed class | Exposes a plain `MidiPlayer` as a clock source. |
+| [`MusicDebugInfo`](#musicdebuginfo) | sealed class | Live snapshot of a player for debugging tools. |
+| **Interactive MIDI** | | |
+| [`InteractiveMusicPlayer`](#interactivemusicplayer) | MonoBehaviour | Plays an `InteractiveSong` on a `MidiPlayer`. |
+| [`InteractiveSong`](#interactivesong) | ScriptableObject | Cues, parts, hooks, transitions and commands. |
+| [`InteractiveCueDefinition`](#interactivecuedefinition) · [`CueMarkerDefinition`](#cuemarkerdefinition) · [`MusicPartDefinition`](#musicpartdefinition) · [`TransitionDefinition`](#transitiondefinition) · [`MusicCommandDefinition`](#musiccommanddefinition) · [`MusicHookDefinition`](#musichookdefinition) | serializable classes | Its rows. |
+| **Layered MIDI and states** | | |
+| [`LayeredMusicPlayer`](#layeredmusicplayer) | MonoBehaviour | Vertical layering of a MIDI song by states and parameters. |
+| [`LayeredSongEntry`](#layeredsongentry) · [`LayerChannelsDefinition`](#layerchannelsdefinition) | serializable classes | Its songs and layer channels. |
+| [`MusicStateProfile`](#musicstateprofile) | ScriptableObject | Layers, states, parameters and mappings (shared with stems). |
+| [`MusicLayerDefinition`](#musiclayerdefinition) · [`LayerVolumeDefinition`](#layervolumedefinition) · [`MusicStateDefinition`](#musicstatedefinition) · [`MusicParameterDefinition`](#musicparameterdefinition) · [`MusicParameterMappingDefinition`](#musicparametermappingdefinition) | serializable classes | Its rows. |
+| **Stems** | | |
+| [`StemMusicPlayer`](#stemmusicplayer) | MonoBehaviour | Plays a `StemMusicSet` on the DSP clock. |
+| [`StemMusicSet`](#stemmusicset) | ScriptableObject | Segments, stems and transitions. |
+| [`StemSegmentDefinition`](#stemsegmentdefinition) · [`StemClipDefinition`](#stemclipdefinition) | serializable classes | Its rows. |
+| **Stingers** | | |
+| [`MusicStinger`](#musicstinger) | ScriptableObject | A short one-shot, audio or MIDI. |
+| [`StingerPlayer`](#stingerplayer) | MonoBehaviour | Schedules stingers on the music's beat or bar and ducks the music. |
+
+## Front door and clock
+
+### MusicDirector
+
+`public sealed class MusicDirector : MonoBehaviour, IMusicClockSource` · **Add Component > Sonority > Music > Music Director** · `[DefaultExecutionOrder(-50)]`
+
+The music front door: routes every call to the active [`IMusicPlayer`](#imusicplayer), sends all music through the music bus, owns a [`StingerPlayer`](#stingerplayer) and exposes the active player's clock. Guide: [The Music Director](/adaptive-music/overview#the-music-director).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `musicBus` | `SoundBus` | null | Bus for all music; also the stingers' duck bus. |
+| `players` | `List<MonoBehaviour>` | empty | Components implementing `IMusicPlayer`. Others are skipped with a warning. |
+| `activePlayer` | `int` | 0 | Index active at start. |
+| `playOnStart` | `bool` | false | Start the active player in `Start`. |
+| `stingerPlayer` | `StingerPlayer` | null | Found or added on this GameObject if empty. |
+| `stingers` | `List<MusicStinger>` | empty | Stingers addressable by asset name. |
+| `switchFade` | `float` | 1 | Fade-out (seconds) when switching players. |
+
+| Member | Description |
+| --- | --- |
+| `static MusicDirector Instance` | The most recently enabled director, or null. |
+| `void Play()` · `void Stop(float fadeSeconds = 1f)` | Start or stop the active player. |
+| `bool SetState(string state)` · `bool SetStateActive(string state, bool active)` | States (see [One API, three kinds of player](/adaptive-music/overview#one-api-three-kinds-of-player)). |
+| `void SetParameter(string parameter, float value)` · `float GetParameter(string parameter)` | Parameters. |
+| `void SetHook(string hook, int value)` · `bool RequestCue(string cue)` · `bool Trigger(string commandId)` | Hooks, cues and commands. |
+| `double PlayStinger(MusicStinger stinger)` · `double PlayStinger(string stingerName)` | Plays a stinger; returns its DSP start time, or −1. The name overload searches `stingers` (case-insensitive) and warns if not found. |
+| `void SwitchTo(int index)` · `bool SwitchTo(string playerName)` · `void SwitchTo(IMusicPlayer player)` | Stops the active player (with `switchFade`) and starts another. |
+| `void SetActive(IMusicPlayer player)` · `void AddPlayer(IMusicPlayer player)` | Change the active player without starting it; register one at runtime. |
+| `IMusicPlayer ActivePlayer` · `IReadOnlyList<IMusicPlayer> Players` | |
+| `SoundBus MusicBus` | Get/set; setting it re-routes every player. |
+| `StingerPlayer Stingers` · `List<MusicStinger> StingerLibrary` | |
+| `bool IsPlaying` · `string CurrentState` · `string CurrentCue` | The active player's state. |
+| `bool TryGetMusicPosition(out MusicPosition position)` · `double GetDspTimeOf(MusicTiming timing)` | The active player's clock. |
+| `event Action<string, string> StateChanged` · `CueChanged` | Forwarded from the active player. |
+| `event Action<string> MusicMarker` | Forwarded from the active player. |
+| `event Action<MusicStinger, double> StingerPlayed` | A stinger was scheduled (DSP start time). |
+| `event Action<IMusicPlayer> ActivePlayerChanged` | Another player became active. |
+
+### IMusicClockSource
+
+```csharp
+public interface IMusicClockSource
+```
+
+Anything that can report the musical position of the music it plays. Implemented by `MusicDirector`, the three players and `MidiPlayerClockSource`; implement it yourself to drive a [`MusicClock`](#musicclock) or [`StingerPlayer`](#stingerplayer) from your own timing (see the [metronome example](/adaptive-music/beat-clock#using-the-beat-clock-without-music)).
+
+| Member | Description |
+| --- | --- |
+| `bool TryGetMusicPosition(out MusicPosition position)` | The current position; false if nothing plays. |
+| `double GetDspTimeOf(MusicTiming timing)` | The `AudioSettings.dspTime` of the next boundary of `timing`, or −1 if nothing plays. |
+| `event Action<string> MusicMarker` | A marker was reached (MIDI marker text; segment names for stems). |
+
+### IMusicPlayer
+
+```csharp
+public interface IMusicPlayer : IMusicClockSource
+```
+
+The common game-facing API of `InteractiveMusicPlayer`, `LayeredMusicPlayer` and `StemMusicPlayer`, used by the `MusicDirector`. Players implement what makes sense for them and ignore the rest (returning false).
+
+| Member | Description |
+| --- | --- |
+| `string PlayerName` · `bool IsPlaying` | The GameObject's name; playing state. |
+| `void Play()` · `void Stop(float fadeSeconds)` | Start from the initial cue, segment or state; stop (fading where supported). |
+| `bool SetState(string state)` · `bool SetStateActive(string state, bool active)` | Base and overlay states. |
+| `void SetParameter(string parameter, float value)` · `float GetParameter(string parameter)` | Parameters. |
+| `void SetHook(string hook, int value)` · `bool RequestCue(string cue)` · `bool Trigger(string commandId)` | Interactive controls. |
+| `string CurrentStateName` · `string CurrentCueName` | |
+| `event Action<string, string> StateChanged` · `CueChanged` | (previous, current). |
+| `void SetOutputBus(SoundBus bus)` | Route output through a bus (null = none). |
+| `void GetDebugInfo(MusicDebugInfo info)` | Fill a live snapshot for the Music Debugger. |
+
+### MusicClock
+
+`public sealed class MusicClock : MonoBehaviour` · **Add Component > Sonority > Music > Music Clock** · `[DefaultExecutionOrder(100)]`
+
+Musical time of any `IMusicClockSource`, with beat, bar and marker events raised in `Update` (frame-accurate) and DSP times for sample-accurate scheduling. Guide: [Beat clock](/adaptive-music/beat-clock).
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | `UnityEngine.Object` | A music player, `MusicDirector`, `MidiPlayer`, GameObject or other `IMusicClockSource` component. Empty = `MusicDirector.Instance`. |
+| `onBeat` | `UnityEvent<int, int>` | Beat started (zero-based bar, beat). |
+| `onBar` | `UnityEvent<int>` | Bar started. |
+| `onMarker` | `UnityEvent<string>` | Marker reached. |
+
+| Member | Description |
+| --- | --- |
+| `IMusicClockSource Source` | Get/set the source followed. |
+| `MusicPosition Position` · `bool IsPlaying` · `int Bar` · `int Beat` · `float BeatFraction` · `float Bpm` · `float BeatPulse` | The position as of this frame. |
+| `float TimeToNextBeat()` · `float TimeToNextBar()` | Seconds (infinity when nothing plays). |
+| `double QuantizeToNextBeat()` · `double QuantizeToNextBar()` · `double GetDspTimeOf(MusicTiming timing)` | DSP times (now when nothing plays). |
+| `float SecondsUntil(MusicTiming timing)` | Seconds until a boundary. |
+| `event Action<MusicPosition> BeatReached` · `BarReached` · `event Action<string> MarkerReached` | C# events. |
+| `UnityEvent<int, int> OnBeat` · `UnityEvent<int> OnBar` · `UnityEvent<string> OnMarker` | The serialized UnityEvents. |
+
+### MidiPlayerClockSource
+
+`public sealed class MidiPlayerClockSource : IMusicClockSource` — wraps a plain [`MidiPlayer`](/api-reference/unity/midi-and-synths#midiplayer). The position is interpolated between audio blocks with the DSP clock (accurate to about one block) and never runs backwards by less than a sixteenth; markers come from the player's `MarkerReached`. `MidiPlayerClockSource(MidiPlayer player)`, `MidiPlayer Player`. A `MusicClock` or `StingerPlayer` whose source is a `MidiPlayer` creates one automatically.
+
+### MusicDebugInfo
+
+`public sealed class MusicDebugInfo` — a live snapshot of a music player, reused between frames, filled by `IMusicPlayer.GetDebugInfo` and drawn by the Music Debugger.
+
+| Member | Description |
+| --- | --- |
+| `string Kind` | `"Interactive MIDI"`, `"Layered MIDI"` or `"Stems"`. |
+| `string Cue` · `string PendingCue` · `string PendingWhen` · `string State` | Current cue or segment, pending destination and when, current state. |
+| `List<string> ActiveStates` · `States` · `Cues` · `Commands` · `CommandIds` | Active states (top first), all states, all cues, queued commands, named commands. |
+| `List<Layer> Layers` | `MusicDebugInfo.Layer`: `Name`, `Volume`, `Target`. |
+| `List<Parameter> Parameters` | `MusicDebugInfo.Parameter`: `Name`, `Value`, `Min`, `Max`. |
+| `List<KeyValuePair<string, int>> Hooks` | Hook values. |
+| `List<Part> Parts` | `MusicDebugInfo.Part` (16 for MIDI players): `Name`, `Enabled`, `Volume`, `Transpose`, `Program`, `Level`. |
+| `void Clear()` | Resets everything. |
+
+## Interactive MIDI
+
+### InteractiveMusicPlayer
+
+`public sealed class InteractiveMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Sonority > Music > Interactive Music Player** · `[RequireComponent(typeof(MidiPlayer))]` · `[DisallowMultipleComponent]`
+
+Plays an [`InteractiveSong`](#interactivesong) on the `MidiPlayer` next to it, through an [`InteractiveMusicEngine`](/api-reference/core/music#interactivemusicengine). Turns the `MidiPlayer`'s Play On Awake off; leave its Song empty. Guide: [Interactive MIDI](/adaptive-music/interactive-midi).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `song` | `InteractiveSong` | null | The piece. |
+| `playOnStart` | `bool` | true | Start the initial cue in `Start`. |
+| `logWarnings` | `bool` | true | Log compile warnings. |
+| `onCueChanged` · `onHookFired` · `onNotify` · `onMarker` | `UnityEvent<string>` | | Cue changed (new name); hook fired (name); `notify:` ran (text); marker reached (text). |
+
+| Member | Description |
+| --- | --- |
+| `void Play()` · `void Play(string cue, string entryMarker = null)` · `void Stop()` | Transport. |
+| `bool RequestCue(string cue)` · `bool RequestCue(string cue, MusicTiming timing, PositionMapping mapping = PositionMapping.Start, string entryMarker = null)` · `void CancelTransition()` | Transitions. |
+| `void SetHook(string hook, int value)` · `int GetHook(string hook)` | Hooks. |
+| `void SetPartEnabled(int channel, bool enabled)` · `bool SetPartEnabled(string part, bool enabled)` | Part enable (named overloads return false for unknown parts). |
+| `void SetPartVolume(int channel, float volume, float fadeSeconds = 0f)` · `bool SetPartVolume(string part, float volume, float fadeSeconds = 0f)` | Part volume fades. |
+| `void SetPartTranspose(int channel, int semitones)` · `bool SetPartTranspose(string part, int semitones)` | Part transposition. |
+| `void SetPartProgram(int channel, int program)` · `bool SetPartProgram(string part, int program)` | Part instrument (−1 = the song's). |
+| `bool Trigger(string commandId)` · `void Enqueue(MusicCommand command)` · `void Execute(MusicAction action)` | Commands and actions. |
+| `InteractiveSong Song` | Get/set; changing it rebuilds the cues (playback stops). |
+| `InteractiveMusicEngine Engine` · `MidiPlayer MidiPlayer` · `MusicHookTable Hooks` | The pieces underneath. |
+| `string CurrentCue` · `string PendingCue` · `bool IsInBridge` · `IReadOnlyList<string> Warnings` | State. |
+| `event Action<string, string> CueChanged` | (previous, current); also the `IMusicPlayer.StateChanged` event. |
+| `event Action<string, int> HookFired` · `event Action<string> TransitionScheduled` · `event Action<string, string> BridgeStarted` · `event Action<string> Notified` · `event Action<string> CommandExecuted` · `event Action<string> DecisionPointReached` · `event Action<InteractiveMusicEvent> EngineEvent` · `event Action<string> MusicMarker` | Notifications, raised in `Update`. |
+| `UnityEvent<string> OnCueChanged` · `OnHookFired` · `OnNotify` · `OnMarker` | The UnityEvents. |
+
+As an `IMusicPlayer`: `SetState(name)` and `SetStateActive(name, true)` request the cue `name`; `SetParameter(name, v)` sets the hook `name` to `round(v)`; `Stop(fade)` ignores the fade.
+
+### InteractiveSong
+
+`public sealed class InteractiveSong : ScriptableObject` · **Create > Sonority > Music > Interactive Song**
+
+An interactive piece: MIDI cues, named parts, documented hooks, a transitions table and named commands. Markers can live in the MIDI files or in the cue definitions.
+
+| Member | Description |
+| --- | --- |
+| `List<InteractiveCueDefinition> Cues` · `string InitialCue` | Cues; the cue `Play()` starts (the first cue if empty). |
+| `List<MusicPartDefinition> Parts` · `int ResolvePart(string partName)` | Named parts; a part's channel mask, or −1. |
+| `List<MusicHookDefinition> Hooks` | Documented hooks. |
+| `List<TransitionDefinition> Transitions` · `TransitionDefinition DefaultTransition` · `TransitionTable BuildTransitions()` | The table. |
+| `List<MusicCommandDefinition> Commands` · `MusicCommand BuildCommand(string id, out string error)` | Named commands, compiled for the engine. |
+| `InteractiveCueDefinition FindCue(string cueName)` | Lookup. |
+| `List<InteractiveCue> BuildCues(MusicHookTable hookTable, List<string> warnings = null)` · `InteractiveCue BuildCue(InteractiveCueDefinition def, MusicHookTable hookTable, List<string> warnings = null)` | Compile cues (null with a warning if a cue has no valid MIDI file). |
+
+### InteractiveCueDefinition
+
+`[Serializable] public sealed class InteractiveCueDefinition` — fields `name` (`"Cue"`), `song` (`MidiFileAsset`), `loop` (true), `isBridge`, `nextCue`, `entryMarker`, `markers` (`List<CueMarkerDefinition>`). See [Cue settings](/adaptive-music/interactive-midi#cue-settings).
+
+### CueMarkerDefinition
+
+`[Serializable] public sealed class CueMarkerDefinition` — a marker added from the asset: `bar` and `beat` (zero-based, min 0) and `script` (default `"decision"`).
+
+### MusicPartDefinition
+
+`[Serializable] public sealed class MusicPartDefinition` — `name` (`"part"`), `channels` (`List<int>`, zero-based, default `{ 0 }`) and the computed `int Mask`.
+
+### TransitionDefinition
+
+`[Serializable] public sealed class TransitionDefinition` — the serializable form of [`TransitionRule`](/api-reference/core/music#transitionrule), used by both `InteractiveSong` and `StemMusicSet`.
+
+| Member | Description |
+| --- | --- |
+| `from` · `to` | `"*"` by default. |
+| `timing` | `MusicTiming.NextDecisionPoint`. |
+| `decisionGroup` · `bridge` · `entryMarker` | Empty = none. |
+| `mapping` | `PositionMapping.Start`. |
+| `crossfadeSeconds` | Stems only. |
+| `TransitionRule ToRule()` | Converts (empty strings become null or `"*"`). |
+| `static TransitionTable BuildTable(IEnumerable<TransitionDefinition> rows, TransitionDefinition fallback)` | Builds a table. |
+
+### MusicCommandDefinition
+
+`[Serializable] public sealed class MusicCommandDefinition` — a named command: `id` (`"command"`), `when` (`MusicCommandCondition.NextBar`), `marker` (label or decision group), `actions` (marker syntax, like `"volume:melody=0/2"`) and `repeat`.
+
+### MusicHookDefinition
+
+`[Serializable] public sealed class MusicHookDefinition` — documentation of a hook: `name` and `description`. Listed hooks are registered when the song compiles, so they show in the debugger before any marker uses them.
+
+## Layered MIDI and states
+
+### LayeredMusicPlayer
+
+`public sealed class LayeredMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Sonority > Music > Layered Music Player** · `[RequireComponent(typeof(MidiPlayer))]` · `[DisallowMultipleComponent]`
+
+Zelda-64-style vertical layering of a MIDI song: a [`MusicStateProfile`](#musicstateprofile)'s states and parameters fade groups of channels, scale the tempo, transpose, and switch songs on musical boundaries. Guide: [Layered MIDI](/adaptive-music/layered-midi).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `profile` | `MusicStateProfile` | null | Layers, states, parameters. |
+| `songs` | `List<LayeredSongEntry>` | empty | Songs by id. |
+| `layerChannels` | `List<LayerChannelsDefinition>` | empty | Channels of each layer; unlisted channels play at full volume. |
+| `playOnStart` | `bool` | true | Start in `Start`. |
+| `onStateChanged` | `UnityEvent<string>` | | The top state changed. |
+
+| Member | Description |
+| --- | --- |
+| `void Play()` · `void Stop()` | Start the default song in the initial state; stop. |
+| `bool SetState(string state)` · `bool SetStateActive(string state, bool active)` · `bool IsStateActive(string state)` | States. |
+| `void SetParameter(string parameter, float value)` · `float GetParameter(string parameter)` · `float GetLayerVolume(string layer)` | Parameters and layers. |
+| `void SetHook(string hook, int value)` | Hooks for markers in the songs. |
+| `bool RequestCue(string songId)` | Switch song at the next bar, keeping the position. |
+| `void Rebuild()` | Rebuild after editing songs, layers or the profile at runtime. |
+| `MusicStateProfile Profile` · `List<LayeredSongEntry> Songs` · `List<LayerChannelsDefinition> LayerChannels` | Settings. |
+| `MusicStateMachine StateMachine` · `InteractiveMusicEngine Engine` · `MidiPlayer MidiPlayer` | The pieces underneath. |
+| `event Action<string, string> StateChanged` · `CueChanged` · `event Action<string> MusicMarker` · `UnityEvent<string> OnStateChanged` | Notifications. |
+
+### LayeredSongEntry
+
+`[Serializable] public sealed class LayeredSongEntry` — `id` (`"song"`; what states refer to), `song` (`MidiFileAsset`), `loop` (true).
+
+### LayerChannelsDefinition
+
+`[Serializable] public sealed class LayerChannelsDefinition` — `layer` (a profile layer name) and `channels` (`List<int>`, zero-based; 9 = GM drums).
+
+### MusicStateProfile
+
+`public sealed class MusicStateProfile : ScriptableObject` · **Create > Sonority > Music > Music State Profile**
+
+The adaptive mix definition shared by `LayeredMusicPlayer` and `StemMusicPlayer`. Guide: [States](/adaptive-music/layered-midi#states).
+
+| Member | Description |
+| --- | --- |
+| `List<MusicLayerDefinition> Layers` · `List<MusicStateDefinition> States` · `List<MusicParameterDefinition> Parameters` · `List<MusicParameterMappingDefinition> Mappings` | The definition. |
+| `string InitialState` | The base state at start (the first state if empty). |
+| `string DefaultSong` | Song id or segment used when no active state names one. |
+| `float ParameterSmoothing` | Seconds; default 0.25. |
+| `MusicStateDefinition FindState(string stateName)` · `MusicParameterDefinition FindParameter(string parameterName)` | Lookup. |
+| `MusicStateMachine CreateStateMachine()` | A fresh machine in the initial state, parameters at their defaults, snapped. |
+
+### MusicLayerDefinition
+
+`[Serializable] public sealed class MusicLayerDefinition` — `name` (`"layer"`) and `volume` (0–1, default 1): the layer's mix balance.
+
+### LayerVolumeDefinition
+
+`[Serializable] public sealed class LayerVolumeDefinition` — a layer volume inside a state: `layer` and `volume` (0–1).
+
+### MusicStateDefinition
+
+`[Serializable] public sealed class MusicStateDefinition` — the serializable form of [`MusicState`](/api-reference/core/music#musicstate).
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `name` · `priority` · `additive` · `defaultLayerVolume` | `"State"` · 0 · false · 0 | |
+| `layers` | empty | `List<LayerVolumeDefinition>`. |
+| `fadeTime` · `fadeUnit` | 2 · `Seconds` | |
+| `tempoScale` | 0 | 0 = inherit (MIDI only). |
+| `overrideTranspose` · `transpose` | false · 0 | −12 to 12 (MIDI only). |
+| `song` · `songTiming` · `songMapping` · `entryMarker` | empty · `NextBar` · `KeepPosition` · empty | Song id (layered MIDI) or segment name (stems). Stems use their set's transition table instead of the timing and mapping. |
+
+Methods: `LayerVolumeDefinition Find(string layer)`, `MusicState ToState()`.
+
+### MusicParameterDefinition
+
+`[Serializable] public sealed class MusicParameterDefinition` — `name`, `defaultValue` (0), `min` (0) and `max` (1), used for initial values and debugger sliders.
+
+### MusicParameterMappingDefinition
+
+`[Serializable] public sealed class MusicParameterMappingDefinition` — `parameter`, `layer`, `curve` (`AnimationCurve`, x = parameter, y = volume; default linear 0→1) and `blend` (default `ParameterBlend.Max`). `MusicParameterMapping ToMapping()` wraps the curve's `Evaluate` (main thread).
+
+## Stems
+
+### StemMusicPlayer
+
+`public sealed class StemMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Sonority > Music > Stem Music Player** · `[DisallowMultipleComponent]`
+
+Plays a [`StemMusicSet`](#stemmusicset) in sync on the DSP clock (`PlayScheduled`/`SetScheduledEndTime`), with layer fades from an optional `MusicStateProfile` and horizontal re-sequencing through a [`SegmentScheduler`](/api-reference/core/music#segmentscheduler). Guide: [Stem music](/adaptive-music/stem-music).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `music` | `StemMusicSet` | null | Segments and transitions. |
+| `profile` | `MusicStateProfile` | null | Optional states and parameters. |
+| `playOnStart` | `bool` | true | |
+| `volume` | `float` 0–1 | 1 | Output volume. |
+| `bus` | `SoundBus` | null | Volume, mute, solo and ducking. |
+| `outputGroup` | `AudioMixerGroup` | null | For the stem sources (else the bus's group). |
+| `scheduleLead` | `float` 0.02–0.5 | 0.1 | Seconds of scheduling headroom. |
+| `onSegmentChanged` | `UnityEvent<string>` | | The audible segment changed. |
+
+| Member | Description |
+| --- | --- |
+| `void Play()` · `void Play(string segment)` · `void Stop(float fadeSeconds = 0.5f)` | Transport. |
+| `double RequestSegment(string segment)` · `double RequestSegment(string segment, MusicTiming timing, float crossfadeSeconds = 0f, PositionMapping mapping = PositionMapping.Start)` | Transitions; return the DSP start time or −1. |
+| `bool RequestCue(string cue)` | `IMusicPlayer` form of `RequestSegment`. |
+| `bool SetState(string state)` · `bool SetStateActive(string state, bool active)` · `void SetParameter(string parameter, float value)` · `float GetParameter(string parameter)` · `float GetLayerVolume(string layer)` | Layering (layer volume 1 without a profile). |
+| `void SetOutputBus(SoundBus outputBus)` | Sets `bus` and the sources' mixer group. |
+| `void Rebuild()` | Recreate the scheduler and state machine (stops playback). |
+| `StemMusicSet Music` · `MusicStateProfile Profile` · `float Volume` | Settings. |
+| `SegmentScheduler Scheduler` · `MusicStateMachine StateMachine` | The pieces underneath. |
+| `event Action<string, string> StateChanged` · `CueChanged` · `event Action<string> MusicMarker` · `UnityEvent<string> OnSegmentChanged` | Notifications (a segment start is reported as a marker). |
+
+`SetHook` and `Trigger` are ignored.
+
+### StemMusicSet
+
+`public sealed class StemMusicSet : ScriptableObject` · **Create > Sonority > Music > Stem Music Set**
+
+| Member | Description |
+| --- | --- |
+| `List<StemSegmentDefinition> Segments` · `string InitialSegment` | Segments; the first one played (the first segment if empty). |
+| `List<TransitionDefinition> Transitions` · `TransitionDefinition DefaultTransition` | The table (default: Next Bar). |
+| `void GetLayers(List<string> layers)` | Every layer name used by a stem. |
+| `SegmentScheduler CreateScheduler()` | A scheduler for the segments and transitions. |
+
+### StemSegmentDefinition
+
+`[Serializable] public sealed class StemSegmentDefinition` — fields `name` (`"Loop"`), `stems` (`List<StemClipDefinition>`), `bpm` (120), `beatsPerBar` (4), `beatUnit` (4), `lengthBars` (8, min 0.25), `leadInSeconds`, `tailSeconds`, `loop` (true), `next`, `decisionBars` (`List<int>`), `decisionEveryBars` (4). Methods: `AudioClip GetClip(string layer)`, `MusicSegment ToSegment()`. See [Segments and stems](/adaptive-music/stem-music#segments-and-stems).
+
+### StemClipDefinition
+
+`[Serializable] public sealed class StemClipDefinition` — `layer` (`"base"`) and `clip` (`AudioClip`). All stems of a segment must start at the same musical moment.
+
+## Stingers
+
+### MusicStinger
+
+`public sealed class MusicStinger : ScriptableObject` · **Create > Sonority > Music > Stinger**
+
+A short musical one-shot played over the music. Guide: [Stingers](/adaptive-music/stingers).
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `clip` | `AudioClip` | null | The audio; takes precedence. |
+| `midi` | `MidiFileAsset` | null | Rendered once to audio. |
+| `synthesizer` | `SynthesizerAsset` | null | Renders the MIDI; null = the built-in General MIDI synth. |
+| `quantize` | `MusicTiming` | `NextBeat` | When it plays. |
+| `volume` | `float` 0–1 | 1 | |
+| `duckDb` | `float` −40–0 | −8 | Music-bus ducking (0 = none). |
+| `duckAttack` · `duckRelease` | `float` | 0.05 · 0.6 | Seconds. |
+| `midiTail` | `float` | 1.5 | Seconds rendered after the last note. |
+
+| Member | Description |
+| --- | --- |
+| `AudioClip Clip` · `MidiFileAsset Midi` · `SynthesizerAsset Synthesizer` · `MusicTiming Quantize` · `float Volume` · `float DuckDb` · `float DuckAttack` · `float DuckRelease` | Properties (setting `Midi` or `Synthesizer` discards a cached render). |
+| `AudioClip GetClip()` | The clip, or the rendered MIDI (rendering now if needed). |
+| `void Prewarm()` | Render ahead of time. |
+
+### StingerPlayer
+
+`public sealed class StingerPlayer : MonoBehaviour` · **Add Component > Sonority > Music > Stinger Player** · `[DisallowMultipleComponent]`
+
+Schedules stingers with `PlayScheduled` at the music's next boundary (from any `IMusicClockSource`) and ducks a bus while they play.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `clockSource` | `UnityEngine.Object` | null | Music player, `MusicDirector` or `MidiPlayer`. Empty = `MusicDirector.Instance`. |
+| `duckBus` · `outputBus` | `SoundBus` | null | Ducked bus; bus the stingers play on. |
+| `outputGroup` | `AudioMixerGroup` | null | Mixer group for the sources. |
+| `voices` | `int` 1–8 | 3 | Simultaneous stingers (the oldest is cut). |
+| `prewarm` | `List<MusicStinger>` | empty | Rendered in `Awake`. |
+
+| Member | Description |
+| --- | --- |
+| `double Play(MusicStinger stinger)` · `double Play(MusicStinger stinger, MusicTiming quantize)` | Schedule; returns the DSP start time, or −1 without audio. Never sooner than 30 ms from now. |
+| `void StopAll()` | Stop all and release the duck. |
+| `IMusicClockSource Clock` · `SoundBus DuckBus` · `SoundBus OutputBus` | Settings. |
+| `event Action<MusicStinger, double> StingerScheduled` | (stinger, DSP start time). |

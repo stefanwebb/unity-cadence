@@ -36,9 +36,9 @@ The SoundFont sampler is Sonority's general-purpose General MIDI synth. It plays
   </Step>
 </Steps>
 
-<Warning>
-  A `MidiPlayer` with **no** synthesizer asset falls back to a plain sine synth, not to Sonority GM. To hear the built-in General MIDI bank you need a SoundFont Sampler asset (with its bank left empty) in the **Synthesizer** field.
-</Warning>
+<Note>
+  A `MidiPlayer` or `SynthesizerSource` with **no** synthesizer asset also plays Sonority GM: it creates a `SoundFontSynthesizer` on the built-in procedural bank with default settings. Create a SoundFont Sampler asset when you want to change polyphony, interpolation, reverb, chorus or volume, or play your own bank. Either way the procedural bank is generated once per session, about a second of CPU, and the first synth that needs it waits. Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during a loading screen to generate it on a worker thread first.
+</Note>
 
 ## Inspector reference
 
@@ -267,6 +267,8 @@ flowchart LR
   B -- yes --> Y["Play the fallback's<br/>preset"]
   B -- no --> Z["Fallback chain<br/>(see above)"]
 ```
+
+Drum kits are resolved **per key** as well: when the percussion channel plays a key the chosen kit has no zone for, the sampler plays that key from the next bank in the list that has it (that bank's kit with the same program, else its standard kit, else its first kit). A small custom kit layered over a GM bank therefore only replaces the drum sounds it defines. Melodic presets don't do this: a key outside every zone of the chosen preset stays silent.
 
 In the Inspector, set **Fallback Sound Font**, or tick **Procedural Gm Fallback** to use Sonority GM as the safety net. In code, pass a list to the `SoundFontSynthesizer` constructor:
 
