@@ -62,7 +62,7 @@ namespace StefanWebb.Sound.Synths.MT32
 
         // TVF
         private bool _filter;
-        private float _cutoffOct, _envDepthOct, _k;
+        private float _cutoffOct, _envDepthOct, _k, _resComp;
         private float _a1, _a2, _a3, _ic1, _ic2;
 
         // TVA
@@ -159,6 +159,7 @@ namespace StefanWebb.Sound.Synths.MT32
                 _cutoffOct = cutoff * 0.097f + fkf * keyOct
                              + BiasOctaves(p[MT32PartialOffset.TvfBiasPoint], p[MT32PartialOffset.TvfBiasLevel], key);
                 _k = 1.414f * (1f - 0.95f * res / 30f);
+                _resComp = 0.5f + 0.5f * _k / 1.414f; // tame the resonant peak's gain a little (−6 dB at maximum)
                 var depth = Math.Min(100, (int)p[MT32PartialOffset.TvfEnvDepth]) / 100f;
                 var fvs = Math.Min(100, (int)p[MT32PartialOffset.TvfEnvVelocitySens]) / 100f;
                 var dkf = Math.Min(4, (int)p[MT32PartialOffset.TvfEnvDepthKeyFollow]) / 4f;
@@ -185,6 +186,7 @@ namespace StefanWebb.Sound.Synths.MT32
             var biasDb = LevelBiasDb(p[MT32PartialOffset.TvaBiasPoint1], p[MT32PartialOffset.TvaBiasLevel1], key)
                          + LevelBiasDb(p[MT32PartialOffset.TvaBiasPoint2], p[MT32PartialOffset.TvaBiasLevel2], key);
             _staticGain = level * level * (float)Math.Pow(10.0, (velDb + biasDb) / 20.0);
+            if (_filter) _staticGain *= _resComp;
 
             var tkf = Math.Min(4, (int)p[MT32PartialOffset.TvaEnvTimeKeyFollow]) / 4f;
             var tvf = Math.Min(4, (int)p[MT32PartialOffset.TvaEnvTimeVelocityFollow]) / 4f;

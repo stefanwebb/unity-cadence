@@ -300,6 +300,30 @@ namespace StefanWebb.Sound.Tests.MT32
         }
 
         [Fact]
+        public void EveryPreset_ReleasesWithoutCuts()
+        {
+            // After Note Off the sound must fade to silence: the last audible samples are already quiet.
+            var s = Create();
+            for (var p = 0; p < 128; p++)
+            {
+                s.Reset();
+                Send(s, MT32SysEx.Reverb(MT32ReverbMode.Room, 0, 0));
+                s.ProcessMidiMessage(MidiMessage.ProgramChange(1, p));
+                Note(s, 1, 60, 110);
+                var (a, _) = TestUtil.Render(s, 0.5);
+                Off(s, 1, 60);
+                var (l, _) = TestUtil.Render(s, 3.0);
+                Assert.Equal(0, s.ActivePartialCount);
+                var peak = Math.Max(TestUtil.Peak(a), 1e-6f);
+                var last = -1;
+                for (var i = l.Length - 1; i >= 0; i--) if (Math.Abs(l[i]) > 1e-5f) { last = i; break; }
+                var tail = 0f;
+                for (var i = Math.Max(0, last - 48); i <= last && last >= 0; i++) tail = Math.Max(tail, Math.Abs(l[i]));
+                Assert.True(tail < 0.05f * peak, $"preset {p} {MT32Presets.Names[p]} ends with a cut ({tail / peak:F3} of peak)");
+            }
+        }
+
+        [Fact]
         public void GmProgramTranslation_MapsToClosestPreset()
         {
             Assert.Equal(128, MT32Presets.GmToMT32.Length);

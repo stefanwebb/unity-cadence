@@ -24,7 +24,7 @@ namespace StefanWebb.Sound.Synths.MT32
             // ---- Electric pianos
             d[3] = Def(S_PS, 3,
                 Pcm(MT32Pcm.EPianoTine, 95, 35).AmpEnv(0, 70, 82, 92, 58, 100, 85, 65, 0, 1),
-                P().Sq(35, 0, 0, KfOne).Level(70, 30).AmpEnv(0, 65, 80, 92, 58, 100, 80, 60, 0, 1));
+                P().Sq(38, 0, 0, KfOne).FDecay(22, 58, 0, 60).Level(70, 30).AmpEnv(0, 65, 80, 92, 58, 100, 80, 60, 0, 1));
             d[4] = Def(S_SRS, 3,
                 P().Sq(35, 0, 0, KfOne).Level(85, 30).AmpEnv(0, 68, 80, 92, 58, 100, 85, 65, 0, 1),
                 P().Sq(40, 0, 0, KfOne).Pitch(24, 5).Level(90, 40).AmpEnv(0, 45, 55, 60, 40, 100, 40, 10, 0));

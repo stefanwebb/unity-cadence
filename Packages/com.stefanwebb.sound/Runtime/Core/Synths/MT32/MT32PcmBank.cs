@@ -116,7 +116,9 @@ namespace StefanWebb.Sound.Synths.MT32
         private void Set(int index, string name, float[] data, double rootNote, bool normalise = true)
         {
             if (normalise) Normalise(data, 0.9f);
-            FadeTail(data, 0.004);
+            // One-shots end with a raised-cosine fade over their last quarter (at most 0.3 s), so a wave
+            // that is still ringing when its data runs out never ends in a cut.
+            FadeTailCosine(data, Math.Min(0.3, data.Length * 0.25 / SampleRate));
             _samples[index] = new MT32PcmSample(name, data, rootNote);
         }
 
@@ -274,10 +276,11 @@ namespace StefanWebb.Sound.Synths.MT32
             for (var i = 0; i < b.Length; i++) b[i] *= g;
         }
 
-        private static void FadeTail(float[] b, double seconds)
+        private static void FadeTailCosine(float[] b, double seconds)
         {
             var n = Math.Min(b.Length, (int)(seconds * SampleRate));
-            for (var i = 0; i < n; i++) b[b.Length - 1 - i] *= i / (float)n;
+            for (var i = 0; i < n; i++)
+                b[b.Length - 1 - i] *= (float)(0.5 - 0.5 * Math.Cos(Math.PI * i / n));
         }
 
         private static void Envelope(float[] b, double attack, double tau, double hold = 0)
