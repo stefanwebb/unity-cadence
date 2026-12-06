@@ -167,9 +167,9 @@ public sealed class TownMusicZone : MonoBehaviour
 
 `CurrentCue` (the playing cue, a bridge's name while one plays), `PendingCue`, `IsInBridge` and `Warnings` tell you where things stand; `Engine` exposes the underlying [`InteractiveMusicEngine`](#under-the-hood-the-engine) for everything else.
 
-<Tip>
+<Callout icon="lightbulb">
   Prefer not to reference the player at all? Put a [Music Director](/adaptive-music/overview#the-music-director) in the scene and raise `PlayCueRequest` or `SetMusicHookRequest` on the [event bus](/events/music-events#adaptive-music-events). A designer can even wire game events to cues with a **Music Event Map** and no code.
-</Tip>
+</Callout>
 
 ## Transitions
 

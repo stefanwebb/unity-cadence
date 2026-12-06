@@ -1,16 +1,534 @@
 ---
-title: "Music and sequencing"
-description: "Reference for the engine-free music logic in StefanWebb.Sound.Music: the sequencer, interactive and layered MIDI, and musical time."
+title: "Music logic"
+description: "Reference for the engine-free adaptive music logic in StefanWebb.Sound.Music: musical time, the interactive MIDI engine, marker scripts, hooks, commands and transitions, the layered state machine and the segment scheduler."
 icon: "music"
 ---
 
-The adaptive music logic is pure C# so it can be tested without Unity and scheduled from the audio thread.
+The adaptive music logic is pure C# in the `StefanWebb.Sound.Music` namespace of the `StefanWebb.Sound.Core` assembly: no Unity references, so it can be unit-tested, used in tools and driven from the audio thread. The Unity components that wrap it (`InteractiveMusicPlayer`, `LayeredMusicPlayer`, `StemMusicPlayer`, `MusicClock`...) are in [Adaptive music components](/api-reference/unity/music). Guides: [Adaptive music overview](/adaptive-music/overview).
 
-## On this page
+```csharp
+using StefanWebb.Sound.Music;  // everything on this page
+using StefanWebb.Sound.Midi;   // MidiSequence, MidiPlaybackEngine, TempoMap (used by the interactive engine)
+```
 
-- Sequencer and playback state
-- Interactive MIDI: markers, hooks, conditions
-- Layered MIDI
-- Musical time and the beat clock
+| Type | Kind | Summary |
+| --- | --- | --- |
+| **Musical time** | | |
+| [`MusicTiming`](#musictiming) · [`MusicTimeUnit`](#musictimeunit) · [`PositionMapping`](#positionmapping) · [`ParameterBlend`](#parameterblend) | enums | When changes happen, fade units, where destinations start, how parameters combine. |
+| [`MusicTimingUtility`](#musictimingutility) | static class | Converts durations to seconds. |
+| [`MusicPosition`](#musicposition) | readonly struct | Bar, beat, fraction, tempo and meter of the music playing. |
+| [`MusicPositionMath`](#musicpositionmath) | static class | Ticks to positions; mapping positions between songs. |
+| [`BeatGrid`](#beatgrid) | readonly struct | A constant-tempo grid anchored at a time: next beat, next bar. |
+| **Interactive MIDI** | | |
+| [`InteractiveMusicEngine`](#interactivemusicengine) | sealed class | iMUSE-style cues, transitions, hooks, parts and commands on a `MidiPlaybackEngine`. |
+| [`InteractiveMusicEvent`](#interactivemusicevent) · [`InteractiveMusicEventType`](#interactivemusiceventtype) | struct · enum | Notifications from the engine's audio thread. |
+| [`InteractiveCue`](#interactivecue) · [`CueMarker`](#cuemarker) · [`CompiledMarker`](#compiledmarker) | classes · struct | A compiled piece of music and its markers. |
+| [`MarkerScript`](#markerscript) | sealed class | The parsed marker syntax. |
+| [`MusicAction`](#musicaction) · [`MusicActionType`](#musicactiontype) | struct · enum | One thing the engine can do. |
+| [`MusicHookTable`](#musichooktable) | sealed class | Game-controlled hook variables. |
+| [`MusicCommand`](#musiccommand) · [`MusicCommandCondition`](#musiccommandcondition) | sealed class · enum | The command queue: "when X plays, do Y". |
+| [`TransitionRule`](#transitionrule) · [`TransitionTable`](#transitiontable) | sealed classes | How to get from one cue or segment to another. |
+| **Layering** | | |
+| [`MusicStateMachine`](#musicstatemachine) | sealed class | Stacked states and parameters resolved to gliding layer volumes. |
+| [`MusicLayer`](#musiclayer) · [`MusicState`](#musicstate) · [`MusicParameterMapping`](#musicparametermapping) | sealed classes | Its building blocks. |
+| [`MusicCurve`](#musiccurve) · [`CurveInterpolation`](#curveinterpolation) | sealed class · enum | Parameter-to-volume curves. |
+| **Segments** | | |
+| [`SegmentScheduler`](#segmentscheduler) | sealed class | Horizontal re-sequencing of pre-rendered segments on a DSP clock. |
+| [`MusicSegment`](#musicsegment) · [`SegmentEvent`](#segmentevent) · [`SegmentEventType`](#segmenteventtype) | class · struct · enum | Segment metadata and scheduling instructions. |
 
-{/* TODO(phase2) */}
+## Musical time
+
+### MusicTiming
+
+`public enum MusicTiming` — when a musical change (cue transition, segment change, song switch, stinger) takes effect. Used by every player, MIDI and audio alike.
+
+| Value | Meaning |
+| --- | --- |
+| `Immediate` | Right away (the next audio block for MIDI; now + the schedule lead for stems). |
+| `NextBeat` | The next beat of the current meter. |
+| `NextBar` | The next bar line. |
+| `NextDecisionPoint` | The next decision point: a marker with the `decision` token in a MIDI cue, or a decision bar of an audio segment. Falls back to the next bar (MIDI) or the segment end (stems) if there is none. |
+| `EndOfCue` | When the current cue or segment reaches its end (its loop end if it loops over a region). |
+
+### MusicTimeUnit
+
+`public enum MusicTimeUnit : byte` — the unit of a fade or duration: `Seconds`, `Beats` (quarter notes for MIDI, meter beats for audio segments) or `Bars` (of the current meter).
+
+### PositionMapping
+
+`public enum PositionMapping` — where playback starts in the destination when switching songs, cues or segments.
+
+| Value | Meaning |
+| --- | --- |
+| `Start` | At the destination's entry point (its entry marker, or its beginning). |
+| `KeepPosition` | At the same musical position (quarter notes from the start for MIDI, seconds offset for segments), wrapped into the destination's loop region. For variations of one song that share a structure. |
+| `SameBar` | At the same bar number (wrapped) and offset within the bar. |
+
+### ParameterBlend
+
+`public enum ParameterBlend` — how a [parameter mapping](#musicparametermapping)'s curve value combines with the state's layer volume: `Multiply` (the default; 0 mutes the layer), `Max`, `Min`, `Add` (clamped to 0–1) or `Override`.
+
+### MusicTimingUtility
+
+`public static class MusicTimingUtility`
+
+| Member | Description |
+| --- | --- |
+| `static double ToSeconds(double amount, MusicTimeUnit unit, double secondsPerBeat, double beatsPerBar)` | Converts a duration in any unit to seconds. |
+
+### MusicPosition
+
+```csharp
+public readonly struct MusicPosition : IEquatable<MusicPosition>
+```
+
+The musical position of whatever music is playing, reported by every music player and the `MusicClock`. <Badge color="gray">Any thread</Badge> Guide: [Beat clock](/adaptive-music/beat-clock#musicposition).
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `Bar` · `Beat` | `int` | Zero-based bar, and beat within the bar. |
+| `BeatFraction` | `double` | Progress through the current beat, 0 to just below 1. |
+| `Bpm` | `double` | Tempo in the meter's beats per minute, including tempo scaling. |
+| `BeatsPerBar` · `BeatUnit` | `int` | Time signature (numerator, denominator). |
+| `TotalBeats` | `double` | Beats since the start of the piece, fractional. |
+| `IsPlaying` | `bool` | True if music is playing. |
+| `SecondsPerBeat` | `double` | 60 / `Bpm` (infinity at tempo 0). |
+| `TimeToNextBeat` · `TimeToNextBar` | `double` | Seconds to the next beat or bar at the current tempo. |
+| `BarFraction` | `double` | Progress through the bar, 0–1. |
+| `double TimeTo(MusicTiming timing)` | | Seconds to a boundary (decision points and cue ends use the next bar here). |
+| `BeatPulse` | `float` | 1 on the beat decaying linearly to 0; 0 when not playing. |
+| `MusicPosition(int bar, int beat, double beatFraction, double bpm, int beatsPerBar, int beatUnit, double totalBeats, bool isPlaying)` | constructor | |
+
+`ToString()` is one-based: `"5:3 (+0.25) @ 120 BPM 4/4"`.
+
+### MusicPositionMath
+
+`public static class MusicPositionMath` — engine-free helpers for ticks, beats and positions. <Badge color="gray">Any thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `static MusicPosition FromTicks(TempoMap map, double tick, double tempoScale = 1.0, bool isPlaying = true)` | The position at a fractional tick. Beats are the meter's beats (eighths in 6/8); `tempoScale` scales the reported BPM. |
+| `static double TotalBeatsAt(TempoMap map, long tick)` | Meter beats from the start to `tick`, respecting meter changes. |
+| `static long MapTick(MidiSequence source, long sourceTick, MidiSequence target, PositionMapping mapping, long entryTick, bool targetLoops)` | Maps a position in one song to another (see [`PositionMapping`](#positionmapping)), wrapped into the target's loop region or length. |
+| `static long Wrap(MidiSequence target, long t, bool loops)` | Wraps a tick into the loop region (loop markers, else the whole song), or modulo the length. |
+
+### BeatGrid
+
+```csharp
+public readonly struct BeatGrid
+```
+
+A constant-tempo beat grid anchored at a time (for stems: the DSP time of a segment's first downbeat). Converts between seconds and beats and finds boundaries. Allocation-free. <Badge color="gray">Any thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `BeatGrid(double bpm, int beatsPerBar, double startTime, int beatUnit = 4)` | A grid; a non-positive BPM becomes 120. |
+| `Bpm` · `BeatsPerBar` · `BeatUnit` · `StartTime` | The grid. |
+| `SecondsPerBeat` · `SecondsPerBar` | Durations. |
+| `double BeatsAt(double time)` · `double TimeOfBeat(double beat)` · `double TimeOfBar(double bar)` | Conversions (negative beats before the start). |
+| `double NextBeat(double time, bool strict = false)` · `double NextBar(double time, bool strict = false)` | The first boundary at or after `time` (strictly after with `strict`). |
+| `double NextBars(double time, int bars, bool strict = false)` | The next multiple of `bars` bars (a phrase boundary). |
+| `double Next(double time, MusicTiming timing)` | The next boundary for a timing (decision points and cue ends use bars). |
+| `MusicPosition PositionAt(double time, bool isPlaying = true, double beatOffset = 0)` | The position at a time; `beatOffset` is added to `TotalBeats`. |
+| `const double Epsilon` | 1e-7 s: a time this close to a boundary counts as on it. |
+
+## Interactive MIDI
+
+### InteractiveMusicEngine
+
+```csharp
+public sealed class InteractiveMusicEngine : ISequencerListener
+```
+
+iMUSE-style interactive MIDI music on top of a [`MidiPlaybackEngine`](/api-reference/core/midi#midiplaybackengine): cues with decision points and hooked markers, transitions at musically valid moments (optionally through bridges), per-part control and a command queue. The engine is its sequencer's `ISequencerListener`, so it sees every marker at its exact sample frame. Public methods are thread-safe and queue commands that run at the start of the next audio block; nothing on the audio thread allocates. Guide: [Interactive MIDI](/adaptive-music/interactive-midi#under-the-hood-the-engine).
+
+```csharp
+var music = new InteractiveMusicEngine();
+music.AddCue(new InteractiveCue("Harbour", harbourSeq, music.Hooks));
+music.AddCue(new InteractiveCue("Market", marketSeq, music.Hooks));
+music.AddCue(new InteractiveCue("HarbourToMarket", bridgeSeq, music.Hooks) { IsBridge = true });
+music.Transitions.Add("Harbour", "Market", MusicTiming.NextDecisionPoint, bridge: "HarbourToMarket");
+music.RebuildTransitions();
+music.Attach(midiPlayer.Engine);
+music.Play("Harbour");
+music.RequestCue("Market");   // next decision point, through the bridge
+```
+
+**Setup** <Badge color="teal">Main thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `InteractiveMusicEngine(MusicHookTable hooks = null)` | Creates an engine with its own hook table, or a shared one. |
+| `MusicHookTable Hooks` | The hook variables. Compile cues with this table so their hook names resolve. |
+| `TransitionTable Transitions` | The rules (get/set). Call `RebuildTransitions()` after changing them. |
+| `InteractiveCue AddCue(InteractiveCue cue)` | Adds a cue; its id is its index. Also re-resolves `cue:`/`goto:` targets and rebuilds the transition matrix. |
+| `InteractiveCue GetCue(string name)` · `GetCue(int id)` | Lookup (names case-insensitive). |
+| `IReadOnlyList<InteractiveCue> Cues` | Cues in id order. |
+| `void RebuildTransitions()` | Resolves the table into a per-pair matrix for the audio thread. |
+| `void Attach(MidiPlaybackEngine engine)` · `void Detach()` | Becomes (or stops being) the engine's sequencer listener and re-applies part settings. Re-attach whenever the host recreates its engine (`MidiPlayer.EngineCreated`). <Badge color="gray">Any thread</Badge> |
+| `MidiPlaybackEngine Engine` | The attached engine, or null. |
+| `const int MaxCommands` | 32 queued commands. |
+
+**Game API** <Badge color="gray">Any thread</Badge> (queued; meant for the main thread)
+
+| Member | Description |
+| --- | --- |
+| `void Play(string cueName, string entryMarker = null)` · `void Play(InteractiveCue cue, string entryMarker = null)` | Starts a cue immediately, from its entry (or a marker label). |
+| `void RequestCue(string cueName, TransitionRule ruleOverride = null)` · `void RequestCue(InteractiveCue cue, TransitionRule ruleOverride = null)` | Asks for a cue through the table (or the override, whose `Bridge` is honoured). Asking for the playing cue cancels a pending transition; asking again for the pending cue does nothing; during a bridge, re-targets the bridge. |
+| `void RequestCue(string cueName, MusicTiming timing, PositionMapping mapping = PositionMapping.Start, string entryMarker = null)` | Explicit timing, no bridge. |
+| `void CancelTransition()` | Cancels a pending transition (a bridge already playing finishes into its destination). |
+| `void Stop()` | Stops the music (notes released). |
+| `void SetHook(string hook, int value)` · `int GetHook(string hook)` | Hooks. |
+| `void SetPartEnabled(int channel, bool enabled)` | Disabled parts release their notes and stay silent. |
+| `void SetPartVolume(int channel, float volume, double fade = 0, MusicTimeUnit unit = MusicTimeUnit.Seconds)` | Fades a part's 0–1 multiplier. |
+| `void SetPartTranspose(int channel, int semitones)` | Relative to the written notes (±48); sounding notes keep their pitch. |
+| `void SetPartProgram(int channel, int program)` | GM program 0–127; −1 = the song's own. |
+| `void Execute(MusicAction action)` | Runs an action at the start of the next block. |
+| `void Enqueue(MusicCommand command)` | Queues a copy of a command. |
+| `void CancelCommand(string id)` · `void ClearCommands()` | Removes queued commands. |
+
+**State** (published by the audio thread) <Badge color="gray">Any thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `InteractiveCue CurrentCue` | The cue playing (a bridge while one plays), or null. |
+| `InteractiveCue PendingCue` | The destination of a pending transition, or null. |
+| `long PendingTransitionTick` | Where the pending transition happens in the current cue: a tick, −1 (none or immediate) or −2 (at the cue's end). |
+| `bool IsInBridge` | True while a bridge plays. |
+| `bool IsPartEnabled(int channel)` · `int GetPartTranspose(int channel)` · `int GetPartProgram(int channel)` · `float GetPartVolume(int channel)` | Part state. |
+| `void GetQueuedCommands(List<MusicCommand> commands)` | A racy snapshot for debugging. |
+| `SpscQueue<InteractiveMusicEvent> Events` | Notifications for the main thread (single consumer): dequeue them every frame. |
+
+### InteractiveMusicEventType
+
+`public enum InteractiveMusicEventType : byte`
+
+| Value | Meaning |
+| --- | --- |
+| `CueStarted` | A cue started from silence (`Play`). |
+| `CueChanged` | The playing cue changed (a transition, a bridge, or a `cue:` action). |
+| `BridgeStarted` | A transition's bridge started; `TargetCueId` is the destination. |
+| `TransitionScheduled` | A transition was scheduled; `AtTick` is when (−1 immediate, −2 at the end of the cue). |
+| `TransitionCancelled` | A pending transition was cancelled or superseded. |
+| `HookFired` | A hooked marker fired; `Text` is the hook, `Value` its value before firing. |
+| `CommandExecuted` | A queued command ran; `Text` is its id. |
+| `DecisionPoint` | Playback passed a decision point; `Text` is the marker text. |
+| `Notify` | A `notify:` action ran; `Text` is its text. |
+| `Stopped` | The music was stopped by an action or the API. |
+
+### InteractiveMusicEvent
+
+`public struct InteractiveMusicEvent` — one notification.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Type` | `InteractiveMusicEventType` | What happened. |
+| `CueId` | `int` | The cue playing (for `CueChanged`, the new cue), or −1. |
+| `TargetCueId` | `int` | For `CueChanged`: the previous cue; for transitions and bridges: the destination; else −1. |
+| `Text` | `string` | Hook name, marker text, command id or notification text. |
+| `Tick` | `long` | Song tick at which it happened. |
+| `AtTick` | `long` | For `TransitionScheduled`: the tick of the change (−1 immediate, −2 at the end). |
+| `Value` | `int` | Extra value (the hook's value). |
+| `Frame` | `long` | Sequencer clock frame. |
+
+### InteractiveCue
+
+```csharp
+public sealed class InteractiveCue
+```
+
+One piece of interactive music, compiled: a `MidiSequence` plus its parsed markers. Markers come from the file (Marker and Cue Point meta events) and from `CueMarker`s passed in, which are merged into the sequence as real Marker events. Create on the main thread; afterwards immutable apart from the settings properties, which should be set before the cue is added to an engine.
+
+| Member | Description |
+| --- | --- |
+| `InteractiveCue(string name, MidiSequence sequence, MusicHookTable hooks = null, IEnumerable<CueMarker> extraMarkers = null, Func<string, int> partResolver = null)` | Compiles. Hook names register in `hooks` (pass the engine's table); `partResolver` maps part names to channel masks. Throws `ArgumentNullException` for a null sequence. |
+| `string Name` · `int Id` | Name (unique within an engine); id assigned by the engine (−1 before). |
+| `MidiSequence Sequence` · `MidiSequence SourceSequence` | The sequence played (with extra markers) and the one passed in. |
+| `bool Loop` | Default true. |
+| `bool IsBridge` | Bridges never loop and continue to the transition's destination. |
+| `string NextCue` | For a non-looping cue: what follows. |
+| `string EntryMarker` · `long EntryTick` | Default start label and its tick (0 if none). |
+| `IReadOnlyList<CompiledMarker> Markers` · `IReadOnlyList<long> DecisionPoints` | Markers and decision ticks in time order. |
+| `IReadOnlyList<string> Warnings` | Marker-script problems and missing jump targets. |
+| `long LengthTicks` | Song length. |
+| `long FindLabel(string label)` | Tick of the first marker whose label (or text) matches, case-insensitive, or −1. No allocation. |
+| `long NextDecisionTick(long afterTick, string group = null)` · `long FirstDecisionTick(long fromTick, string group = null)` · `bool HasDecisionPoints(string group = null)` | Decision-point queries. No allocation. |
+| `CompiledMarker FindMarker(long tick, string text)` | The compiled marker at a tick with this text. |
+| `long MapPositionFrom(MidiSequence source, long sourceTick, PositionMapping mapping, long entryTick)` | Position mapping into this cue. |
+| `static MidiSequence InjectMarkers(MidiSequence sequence, IEnumerable<CueMarker> markers)` | A copy with Marker events merged in. Markers past the end extend the song. |
+
+### CueMarker
+
+`[Serializable] public struct CueMarker` — a marker added from outside the MIDI file.
+
+| Member | Description |
+| --- | --- |
+| `long Tick` · `string Text` | Position and [marker script](#markerscript). |
+| `CueMarker(long tick, string text)` | |
+| `static CueMarker AtBar(MidiSequence sequence, int bar, int beat, string text)` | At a zero-based bar and beat of a sequence. |
+
+### CompiledMarker
+
+`public sealed class CompiledMarker` — a marker of a compiled cue: `long Tick`, `string Text` (the exact instance the sequencer reports) and `MarkerScript Script`.
+
+### MarkerScript
+
+```csharp
+public sealed class MarkerScript
+```
+
+A parsed marker: the iMUSE-style instructions written in a Marker meta event. The full syntax (labels, `decision`, `hook:`, `keep`, `jump:`, `cue:`, `goto:`, `enable:`/`disable:`, `volume:`, `transpose:`, `program:`, `sethook:`, `tempo:`, `notify:`, `stop`, and part lists) is documented in [Marker syntax](/adaptive-music/interactive-midi#marker-syntax). <Badge color="gray">Any thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `static MarkerScript Parse(string text, Func<string, int> partResolver = null)` | Parses. Never throws; problems go to `Errors`. `partResolver` maps part names to channel masks (−1 if unknown); numbers and `all` always work. |
+| `static int ParseParts(string parts, Func<string, int> resolver, bool excludeDrums)` | A parts list (`all`, `3`, `3,4`, `0-5`, names) to a channel mask, or −1. With `excludeDrums`, `all` leaves out channel 9. |
+| `string Text` · `string Label` | The original text and its label (first bare word or `label:`). |
+| `bool IsDecisionPoint` · `string DecisionGroup` | Decision point and its group. |
+| `string HookName` · `int HookValue` · `int HookIndex` · `bool KeepHook` · `bool HasHook` | The hook condition (`HookValue` is `AnyValue` for "any non-zero"). |
+| `bool IsLoopMarker` | A `loopStart`/`loopEnd` marker (handled by the sequencer). |
+| `MusicAction[] Actions` | The actions, in order. |
+| `bool IsInteractive` | True if it does more than label a position. |
+| `IReadOnlyList<string> Errors` | Parse problems; empty when valid. |
+| `const int AnyValue` | `int.MinValue`: "any non-zero value". |
+
+### MusicActionType
+
+`public enum MusicActionType : byte` — `None`, `Jump`, `PlayCue`, `RequestCue`, `EnableParts`, `DisableParts`, `PartVolume`, `PartTranspose`, `PartProgram`, `Transpose`, `SetHook`, `Notify`, `Stop`, `TempoScale`. Each corresponds to a marker token; see [Tokens](/adaptive-music/interactive-midi#tokens).
+
+### MusicAction
+
+```csharp
+[Serializable] public struct MusicAction
+```
+
+One thing the interactive engine can do: the "then" of a hooked marker or queued command. Create with the factory methods.
+
+| Factory | Marker equivalent |
+| --- | --- |
+| `Jump(string markerLabel)` | `jump:LABEL` |
+| `PlayCue(string cueName)` · `RequestCue(string cueName)` | `cue:NAME` · `goto:NAME` |
+| `EnableParts(int channelMask)` · `DisableParts(int channelMask)` | `enable:` · `disable:` |
+| `PartVolume(int channelMask, float volume, double duration = 0, MusicTimeUnit unit = MusicTimeUnit.Seconds)` | `volume:PARTS=V/D` |
+| `PartTranspose(int channelMask, int semitones)` · `Transpose(int semitones)` | `transpose:PARTS=N` · `transpose:song=N` |
+| `PartProgram(int channelMask, int program)` | `program:PARTS=N` |
+| `SetHook(string hook, int value)` | `sethook:ID=N` |
+| `Notify(string text)` · `Stop()` · `TempoScale(float scale)` | `notify:` · `stop` · `tempo:` |
+
+| Member | Description |
+| --- | --- |
+| `Type` · `Parts` · `Value` · `Amount` · `Duration` · `DurationUnit` · `Target` | The action's fields (`Parts` is a channel bit mask, bit 0 = channel 0). |
+| `TargetIndex` · `TargetTick` | Resolved by the engine (−1 = unresolved). |
+| `const int AllParts` | `0xFFFF`. |
+| `static int Part(int channel)` | The mask of one channel. |
+| `static string MaskToString(int mask)` | `"all"` or `"0,3,9"`. |
+
+`ToString()` prints the marker syntax.
+
+### MusicHookTable
+
+```csharp
+public sealed class MusicHookTable
+```
+
+The hook variables. Names are case-insensitive; `Set`, `Get` and registration may be called from any thread, and the audio thread reads and consumes values by index without locking or allocating. <Badge color="gray">Any thread</Badge>
+
+| Member | Description |
+| --- | --- |
+| `const int Capacity` | 256 hooks. |
+| `int Count` | Registered hooks. |
+| `int Register(string name)` · `int IndexOf(string name)` · `string GetName(int index)` | Registration and lookup (−1 if full, empty or unknown). |
+| `void Set(string name, int value)` · `void Set(int index, int value)` | Arm (non-zero) or disarm (0). The name overload registers the hook and raises `HookSet`. |
+| `int Get(string name)` · `int Get(int index)` | Current value (0 if unknown). |
+| `void Clear(string name)` · `void ClearAll()` | Disarm. |
+| `bool TryFire(int index, int required, bool keep)` | Tests a condition and consumes the hook unless `keep`. Lock-free. |
+| `void GetNames(List<string> names)` | All registered names. |
+| `event Action<string, int> HookSet` | Raised on the calling thread by `Set(string, int)`. |
+
+### MusicCommandCondition
+
+`public enum MusicCommandCondition` — when a queued command runs: `Marker` (a marker with the command's label or text; empty = any), `DecisionPoint` (optionally of a group), `NextBeat`, `NextBar`, `CueEnd` (the cue loops or ends), `Now` (the next audio block).
+
+### MusicCommand
+
+```csharp
+public sealed class MusicCommand
+```
+
+An entry of the command queue: "when X happens in the music, do these actions". Runs sample-accurately on the audio thread and is removed after running unless `Repeat`.
+
+| Member | Description |
+| --- | --- |
+| `string Id` | For cancelling and notifications; may be null. |
+| `MusicCommandCondition When` | Default `Marker`. |
+| `string Marker` | Marker label or text (for `Marker`), or decision group (for `DecisionPoint`). |
+| `MusicAction[] Actions` · `bool Repeat` | What to do; stay queued. |
+| `MusicCommand()` · `MusicCommand(string id, MusicCommandCondition when, string marker, params MusicAction[] actions)` | Constructors. |
+| `static MusicCommand OnMarker(string marker, params MusicAction[] actions)` · `static MusicCommand AtNextBar(params MusicAction[] actions)` | Shortcuts. |
+| `static MusicCommand Parse(string id, MusicCommandCondition when, string marker, string actionScript, Func<string, int> partResolver, out string errors)` | Actions written in marker syntax (hooks aren't allowed); `errors` is null if none. |
+
+### TransitionRule
+
+```csharp
+[Serializable] public sealed class TransitionRule
+```
+
+How to get from one cue or segment to another.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `From` · `To` | `"*"` | Cue or segment names; `"*"` or empty matches any. |
+| `Timing` | `NextDecisionPoint` | When. |
+| `DecisionGroup` | null | With `NextDecisionPoint`: only that group's decision points. |
+| `Bridge` | null | A bridge cue or segment. |
+| `EntryMarker` | null | Marker label (MIDI) where the destination starts. |
+| `Mapping` | `Start` | Where the destination starts. |
+| `CrossfadeSeconds` | 0 | Audio segments only: crossfade length (0 = hard cut). |
+
+| Member | Description |
+| --- | --- |
+| `const string Any` | `"*"`. |
+| `TransitionRule()` · `TransitionRule(string from, string to, MusicTiming timing, string bridge = null, string entryMarker = null)` | Constructors. |
+| `int Match(string from, string to)` | Specificity: 3 = both names, 2 = destination, 1 = source, 0 = wildcard, −1 = no match. |
+| `TransitionRule Clone()` | A copy. |
+
+### TransitionTable
+
+`public sealed class TransitionTable` — picks the rule for a (from, to) pair: the most specific match wins, then the first among equals, then `Default`.
+
+| Member | Description |
+| --- | --- |
+| `List<TransitionRule> Rules` | The rules, in priority order for equally specific matches. |
+| `TransitionRule Default` | Used when nothing matches (default: next decision point, no bridge). |
+| `TransitionTable Add(TransitionRule rule)` · `TransitionTable Add(string from, string to, MusicTiming timing, string bridge = null, string entryMarker = null)` | Chainable. |
+| `TransitionRule Resolve(string from, string to)` | Never null. |
+
+## Layering
+
+### MusicStateMachine
+
+```csharp
+public sealed class MusicStateMachine
+```
+
+Zelda-64-style adaptive mixing, engine-free: layers, stacked states and parameters resolve to per-layer volumes that glide over each state's fade time. Players call `Update` every frame and apply the layer volumes, `TempoScale`, `Transpose` and song changes. <Badge color="warning">Single thread</Badge> Guide: [Layered MIDI](/adaptive-music/layered-midi#states).
+
+| Member | Description |
+| --- | --- |
+| `MusicStateMachine(IEnumerable<MusicLayer> layers, IEnumerable<MusicState> states, IEnumerable<MusicParameterMapping> mappings = null)` | Creates the machine. |
+| `IReadOnlyList<MusicLayer> Layers` · `States` · `IReadOnlyList<MusicParameterMapping> Mappings` | Its definition. |
+| `bool SetState(string name)` · `string BaseState` | The base of the stack. |
+| `bool SetStateActive(string name, bool active)` · `bool IsStateActive(string name)` · `void ClearOverlays()` · `void GetActiveOverlays(List<MusicState> result)` | Overlays (highest first). |
+| `MusicState CurrentState` · `string CurrentStateName` | The top of the stack. |
+| `MusicState GetState(string name)` · `int IndexOfLayer(string name)` | Lookup. |
+| `void SetParameter(string name, float value)` · `float GetParameter(string name)` · `void GetParameterNames(List<string> names)` | Parameters. |
+| `double ParameterSmoothing` | Fade (seconds) for parameter-only changes. Default 0.25. |
+| `void Update(double deltaSeconds, double secondsPerBeat = 0.5, double beatsPerBar = 4)` | Advances fades; beat and bar units use the given tempo. The first call snaps. |
+| `void SnapToTargets()` | Jumps to the targets without fading. |
+| `float GetLayerVolume(int layer)` · `float GetLayerVolume(string layer)` · `float GetLayerTarget(int layer)` · `float EvaluateLayerTarget(int layer)` | Current, target and freshly evaluated volumes. |
+| `bool IsFading` | Any layer or the tempo still gliding. |
+| `double TempoScale` · `int Transpose` | From the highest state that sets them (tempo glides). |
+| `string Song` · `MusicState SongState` · `string DefaultSong` | The song the stack asks for, the state that asked, and the fallback. |
+| `bool TryConsumeSongChange(out string song, out MusicState requestedBy)` | True once after the requested song changed. |
+| `event Action<string, string> StateChanged` | The top state changed: (previous, current). |
+
+### MusicLayer
+
+`public sealed class MusicLayer` — a named group of instruments that fades as one. `MusicLayer(string name, float baseVolume = 1f)`; `string Name` (case-insensitive); `float BaseVolume` (mix balance applied after states and parameters).
+
+### MusicState
+
+```csharp
+public sealed class MusicState
+```
+
+A target mix and how to get there. Full states define the whole mix; additive states override only the layers they list.
+
+| Member | Default | Description |
+| --- | --- | --- |
+| `MusicState(string name, int priority = 0)` | | |
+| `string Name` · `int Priority` | | Name (case-insensitive) and stacking priority. |
+| `bool Additive` | false | Only override listed layers. |
+| `float DefaultLayerVolume` | 0 | Unlisted layers in a full state. |
+| `double FadeTime` · `MusicTimeUnit FadeUnit` | 2 · `Seconds` | Fade when this state starts or stops applying. |
+| `double TempoScale` | 0 | 0 = inherit. |
+| `bool OverrideTranspose` · `int Transpose` | false · 0 | |
+| `string Song` · `MusicTiming SongTiming` · `PositionMapping SongMapping` · `string EntryMarker` | null · `NextBar` · `KeepPosition` · null | Song switching. |
+| `MusicState SetLayer(string layer, float volume)` | | Chainable. |
+| `bool TryGetLayer(string layer, out float volume)` · `IReadOnlyList<KeyValuePair<string, float>> Layers` | | The listed layers. |
+
+### MusicParameterMapping
+
+`public sealed class MusicParameterMapping` — `MusicParameterMapping(string parameter, string layer, MusicCurve curve, ParameterBlend blend = ParameterBlend.Multiply)`; read-only `Parameter`, `Layer`, `Curve` (a null curve becomes `MusicCurve.Linear01`) and `Blend`.
+
+### CurveInterpolation
+
+`public enum CurveInterpolation` — `Linear`, `Smooth` (smoothstep between keys) or `Step` (hold each key's value).
+
+### MusicCurve
+
+```csharp
+public sealed class MusicCurve
+```
+
+Maps a parameter to a value through sorted (x, y) keys, clamped outside the first and last key, or through any function (Unity's `AnimationCurve.Evaluate` plugs in this way). Evaluating doesn't allocate.
+
+| Member | Description |
+| --- | --- |
+| `MusicCurve(params (float X, float Y)[] keys)` · `MusicCurve(CurveInterpolation interpolation, params (float X, float Y)[] keys)` | Key curves (sorted automatically; none = constant 1). |
+| `MusicCurve(Func<float, float> function)` | A custom function, called on the evaluating thread. |
+| `float Evaluate(float x)` | The value. |
+| `CurveInterpolation Interpolation` · `int KeyCount` | |
+| `static MusicCurve Linear01` · `static MusicCurve Constant(float value)` | y = x clamped to 0–1; a constant. |
+| `static MusicCurve FadeIn(float from, float to)` · `static MusicCurve FadeOut(float from, float to)` | Smooth 0 → 1 (or 1 → 0) between two x values. |
+
+## Segments
+
+### MusicSegment
+
+```csharp
+public sealed class MusicSegment
+```
+
+Timing metadata of one horizontal piece of pre-rendered music.
+
+| Member | Default | Description |
+| --- | --- | --- |
+| `MusicSegment(string name, double bpm, int beatsPerBar, double lengthBars, int beatUnit = 4)` | | Non-positive BPM becomes 120. |
+| `Name` · `Bpm` · `BeatsPerBar` · `BeatUnit` · `LengthBars` | | Read-only metadata. |
+| `double LeadInSeconds` · `double TailSeconds` | 0 · 0 | Audio before the first downbeat; audio after the musical end. |
+| `bool Loop` · `string Next` | true · null | Looping, or what follows. |
+| `int[] DecisionBars` · `int DecisionEveryBars` | empty · 0 | Decision points: explicit zero-based bars, else every N bars (0 = every bar). |
+| `SecondsPerBeat` · `SecondsPerBar` · `LengthSeconds` · `LengthBeats` | | Derived. |
+| `double NextDecisionOffset(double offset)` | | Seconds from the downbeat of the first decision point at or after `offset`, or −1. |
+
+### SegmentEventType
+
+`public enum SegmentEventType` — `Play` (start an instance at `Time`, from `ClipOffset`, fading in over `FadeSeconds`), `Stop` (at `Time`: a cut, or a fade-out over `FadeSeconds`), `Cancel` (an instance that should no longer play: stop it now).
+
+### SegmentEvent
+
+`public struct SegmentEvent` — a scheduling instruction for the audio host: `Type`, `Instance` (unique per scheduled play), `Segment` (index), `Time` (seconds on the scheduling clock), `ClipOffset` (seconds into the audio, lead-in included), `FadeSeconds`.
+
+### SegmentScheduler
+
+```csharp
+public sealed class SegmentScheduler
+```
+
+Horizontal re-sequencing of pre-rendered segments, engine-free: decides which segment instance plays when on a sample-accurate clock, schedules loops and follow-ups ahead of time, and turns transition requests into Play/Stop instructions at the next beat, bar, decision point or segment end, optionally through a bridge, with crossfades or hard cuts. The host calls `Update` every frame and executes the events from `TryDequeue`. <Badge color="teal">Main thread</Badge> Guide: [Stem music](/adaptive-music/stem-music#scheduling-on-the-dsp-clock).
+
+| Member | Description |
+| --- | --- |
+| `SegmentScheduler(IEnumerable<MusicSegment> segments, TransitionTable transitions = null)` | Without a table, the default rule is Next Bar. |
+| `IReadOnlyList<MusicSegment> Segments` · `TransitionTable Transitions` · `int IndexOf(string name)` | Definition. |
+| `double MinLeadTime` | Minimum time between now and anything scheduled. Default 0.05 s. |
+| `double ScheduleAhead` | How far ahead of a segment's end its successor is scheduled. Default 0.25 s. |
+| `int Start(int segment, double now, double startTime = -1, double fadeIn = 0)` · `int Start(string segment, ...)` | Starts a segment (stopping everything, hard). Returns the instance id. |
+| `double Request(int target, double now, TransitionRule ruleOverride = null)` · `double Request(string target, ...)` | Transition; returns when the destination's music starts, or −1. |
+| `void Stop(double now, double fadeSeconds = 0)` | Stops everything. |
+| `void Update(double now)` | Schedules loops and follow-ups and retires finished instances. Call every frame. |
+| `bool TryDequeue(out SegmentEvent e)` | The next instruction. |
+| `int PendingSegment` · `double PendingTime` · `bool IsActive` | Pending transition; anything playing or scheduled. |
+| `int CurrentSegmentAt(double now)` · `MusicPosition PositionAt(double now)` · `bool TryGetGrid(double now, out BeatGrid grid)` | What's audible and where. |
+| `double NextBoundary(double now, MusicTiming timing, string decisionGroup = null)` | The next boundary at least `MinLeadTime` from now, or −1. |

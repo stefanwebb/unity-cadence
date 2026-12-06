@@ -59,9 +59,9 @@ Every stem of a segment must start at the **same musical moment** and have the *
 
 The Stem Music Set inspector shows each segment's tempo, meter, length in seconds and what follows it, lists every stem with its duration and sample rate, warns when a stem is **shorter than lead-in + musical length** or when the stems of one segment **differ in length**, and draws the **transitions matrix**.
 
-<Tip>
+<Callout icon="lightbulb">
   Bridges and short stingers-in-the-score are good candidates for **Decompress On Load**; long loops can use **Compressed In Memory** to save memory. Every stem plays on its own `AudioSource`, so a segment with five stems means five clips decoding at once: keep that in mind with **Streaming**, which opens a stream per clip.
-</Tip>
+</Callout>
 
 ## The worked example: Overworld Stems
 
