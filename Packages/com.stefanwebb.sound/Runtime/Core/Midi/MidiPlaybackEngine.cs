@@ -244,36 +244,49 @@ namespace StefanWebb.Sound.Midi
         /// <summary>Jumps to a named marker at the start of the next block.</summary>
         public void JumpToMarker(string name, bool releaseNotes = true) => Post(new Command { Type = Cmd.JumpToMarker, Name = name, Flag = releaseNotes });
 
-        /// <summary>Schedules a sample-accurate jump from <paramref name="atTick"/> to <paramref name="toTick"/>. Returns its id.</summary>
+        /// <summary>
+        /// Schedules a sample-accurate jump from <paramref name="atTick"/> to <paramref name="toTick"/>.
+        /// Returns its id, or −1 if the request was dropped because <paramref name="atTick"/> is negative or the
+        /// command queue is full (nobody is rendering). See the remarks on
+        /// <see cref="ScheduleJump(TransitionTiming,long,string,long,bool)"/> about later drops.
+        /// </summary>
         public int ScheduleJump(long atTick, long toTick, bool releaseNotes = true)
         {
+            if (atTick < 0) return -1;
             var id = Interlocked.Increment(ref _nextId);
-            Post(new Command { Type = Cmd.ScheduleAt, A = atTick, B = toTick, Flag = releaseNotes, J = id });
-            return id;
+            return Post(new Command { Type = Cmd.ScheduleAt, A = atTick, B = toTick, Flag = releaseNotes, J = id }) ? id : -1;
         }
 
         /// <summary>
-        /// Schedules a sample-accurate jump at the next beat / bar / marker (resolved on the audio thread
-        /// when the command executes). Returns its id; the jump is silently dropped if the position does
-        /// not exist (e.g. no further marker).
+        /// Schedules a sample-accurate jump at the next beat / bar / marker, at song end, at
+        /// <paramref name="atTick"/> (with <see cref="TransitionTiming.AtTick"/>) or immediately; the position is
+        /// resolved on the audio thread when the command executes.
+        /// Returns its id, or −1 if the request was dropped at once: <see cref="TransitionTiming.AtTick"/> with a
+        /// negative <paramref name="atTick"/>, or the command queue is full (nobody is rendering).
+        /// A returned id can still be dropped silently on the audio thread if the position does not exist
+        /// (e.g. no further marker) or <see cref="MidiSequencer.MaxTransitions"/> transitions are already pending;
+        /// <see cref="MidiSequencer.GetTransitionTick"/> tells whether it is pending.
         /// </summary>
         public int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, long atTick = -1, bool releaseNotes = true)
         {
+            if (timing == TransitionTiming.AtTick && atTick < 0) return -1;
             var id = Interlocked.Increment(ref _nextId);
-            Post(new Command { Type = Cmd.ScheduleTiming, I = (int)timing, B = toTick, Name = markerName, A = atTick, Flag = releaseNotes, J = id });
-            return id;
+            return Post(new Command { Type = Cmd.ScheduleTiming, I = (int)timing, B = toTick, Name = markerName, A = atTick, Flag = releaseNotes, J = id }) ? id : -1;
         }
 
         /// <summary>
         /// Switches to another sequence at a sample-accurate moment, keeping the synth (see
-        /// <see cref="MidiSequencer.QueueSequence"/>). Returns the transition id.
+        /// <see cref="MidiSequencer.QueueSequence"/>). <paramref name="atTick"/> is used only with
+        /// <see cref="TransitionTiming.AtTick"/>. Returns the transition id, or −1 if the request was dropped at
+        /// once (<see cref="TransitionTiming.AtTick"/> with a negative tick, or the command queue is full); like
+        /// <see cref="ScheduleJump(TransitionTiming,long,string,long,bool)"/>, the audio thread may still drop it.
         /// </summary>
         public int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)
         {
             if (sequence == null) throw new ArgumentNullException(nameof(sequence));
+            if (timing == TransitionTiming.AtTick && atTick < 0) return -1;
             var id = Interlocked.Increment(ref _nextId);
-            Post(new Command { Type = Cmd.Queue, Obj = sequence, I = (int)timing, B = startTick, Name = markerName, A = atTick, J = id });
-            return id;
+            return Post(new Command { Type = Cmd.Queue, Obj = sequence, I = (int)timing, B = startTick, Name = markerName, A = atTick, J = id }) ? id : -1;
         }
 
         /// <summary>Cancels a scheduled jump or song change.</summary>
