@@ -122,6 +122,9 @@ namespace StefanWebb.Sound.Midi
         /// <summary>The sequence playing (as of the last block), or the one most recently requested if none yet.</summary>
         public MidiSequence CurrentSequence => Volatile.Read(ref _pubSequence) ?? Volatile.Read(ref _requestedSequence);
 
+        /// <summary>The sequence most recently passed to <see cref="Load(MidiSequence)"/> (main-thread view, updated immediately).</summary>
+        public MidiSequence LoadedSequence => Volatile.Read(ref _requestedSequence);
+
         /// <summary>Position in ticks as of the last block.</summary>
         public long PositionTicks => Interlocked.Read(ref _pubTick);
 
