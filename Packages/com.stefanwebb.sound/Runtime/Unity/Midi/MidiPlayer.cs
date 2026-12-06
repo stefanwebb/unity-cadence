@@ -20,6 +20,11 @@ namespace StefanWebb.Sound
     /// events and as UnityEvents. Channels are <b>zero-based</b> (0–15) in this API; the Inspector shows 1–16.
     /// Bars and beats are zero-based too (see <see cref="MusicalPosition"/>).
     /// </para>
+    /// <para>
+    /// <b>Output gain:</b> <see cref="Volume"/> × the optional <see cref="Bus"/>'s effective volume × the
+    /// AudioSource's <c>volume</c> (in both <see cref="Spatialize"/> modes), smoothed per audio block. The bus counts
+    /// as active only while <see cref="IsProducingSound"/>, so its ducking rules don't fire while the player is stopped.
+    /// </para>
     /// <example>
     /// <code>
     /// var player = GetComponent&lt;MidiPlayer&gt;();
@@ -33,7 +38,7 @@ namespace StefanWebb.Sound
     [AddComponentMenu("Sonority/MIDI Player")]
     [RequireComponent(typeof(AudioSource))]
     [DisallowMultipleComponent]
-    public sealed class MidiPlayer : MonoBehaviour
+    public sealed class MidiPlayer : MonoBehaviour, ISynthAudioHost
     {
         [Tooltip("The song to play.")]
         [SerializeField] private MidiFileAsset song;
@@ -57,15 +62,19 @@ namespace StefanWebb.Sound
         [SerializeField] private SysExAsset[] startupSysEx = Array.Empty<SysExAsset>();
 
         [Tooltip("Playback speed multiplier.")]
-        [SerializeField, Range(0.25f, 4f)] private float tempoScale = 1f;
+        [SerializeField, Range(MinTempoScale, MaxTempoScale)] private float tempoScale = 1f;
 
         [Tooltip("Transposition in semitones (the drum channel is not transposed).")]
-        [SerializeField, Range(-24, 24)] private int transpose;
+        [SerializeField, Range(-MaxTranspose, MaxTranspose)] private int transpose;
 
         [Tooltip("Output gain.")]
         [SerializeField, Range(0f, 2f)] private float volume = 1f;
 
-        [Tooltip("Multiply by the AudioSource's signal so its volume, 3D attenuation and panning apply.")]
+        [Tooltip("Optional bus. Its effective volume (parents, mute, solo, ducking) is applied to the synth output, and the bus " +
+                 "counts as active while the song plays or notes sound, so its ducking rules fire. Use this or a SoundBusRouting, not both.")]
+        [SerializeField] private SoundBus bus;
+
+        [Tooltip("Multiply by the AudioSource's signal so its 3D attenuation and panning apply (its volume applies either way).")]
         [SerializeField] private bool spatialize;
 
         [Tooltip("Raise beat and bar events (OnBeat / OnBar).")]
@@ -91,6 +100,13 @@ namespace StefanWebb.Sound
 
         [Tooltip("A non-looping song finished.")]
         [SerializeField] private UnityEvent onFinished = new UnityEvent();
+
+        /// <summary>Lowest <see cref="TempoScale"/> (the Inspector range).</summary>
+        public const float MinTempoScale = 0.25f;
+        /// <summary>Highest <see cref="TempoScale"/> (the Inspector range).</summary>
+        public const float MaxTempoScale = 4f;
+        /// <summary>Largest <see cref="Transpose"/> in either direction, in semitones (the Inspector range).</summary>
+        public const int MaxTranspose = 24;
 
         private volatile SynthAudioOutput _output;
         private volatile bool _spatialize;
@@ -226,40 +242,79 @@ namespace StefanWebb.Sound
             }
         }
 
-        /// <summary>Playback speed multiplier.</summary>
+        /// <summary>
+        /// Playback speed multiplier, clamped to <see cref="MinTempoScale"/>–<see cref="MaxTempoScale"/> (0.25–4,
+        /// the Inspector range). For more extreme values set <see cref="MidiPlaybackEngine.TempoScale"/> on
+        /// <see cref="Engine"/> directly (0.01–100); that is not kept across <see cref="Rebuild"/>.
+        /// </summary>
         public float TempoScale
         {
             get => tempoScale;
             set
             {
-                tempoScale = Mathf.Clamp(value, 0.01f, 100f);
+                tempoScale = Mathf.Clamp(value, MinTempoScale, MaxTempoScale);
                 if (Engine != null) Engine.TempoScale = tempoScale;
             }
         }
 
-        /// <summary>Transposition in semitones (drums excluded).</summary>
+        /// <summary>
+        /// Transposition in semitones (drums excluded), clamped to ±<see cref="MaxTranspose"/> (±24, the Inspector
+        /// range). For more set <see cref="MidiPlaybackEngine.Transpose"/> on <see cref="Engine"/> directly.
+        /// </summary>
         public int Transpose
         {
             get => transpose;
             set
             {
-                transpose = Mathf.Clamp(value, -48, 48);
+                transpose = Mathf.Clamp(value, -MaxTranspose, MaxTranspose);
                 if (Engine != null) Engine.Transpose = transpose;
             }
         }
 
-        /// <summary>Output gain (0–2).</summary>
+        /// <summary>
+        /// Output gain (0–2). The gain applied on the audio thread is this × the <see cref="Bus"/>'s effective
+        /// volume × the AudioSource's volume, smoothed per audio block.
+        /// </summary>
         public float Volume
         {
             get => volume;
             set
             {
                 volume = Mathf.Clamp(value, 0f, 2f);
-                _gain = volume;
+                UpdateOutputGain();
             }
         }
 
-        /// <summary>Whether the AudioSource's volume and 3D settings apply (see <see cref="SynthesizerSource"/>).</summary>
+        /// <summary>
+        /// Optional bus (null = none). Its effective volume (parents, mute, solo and ducking) is applied to the output
+        /// as a smoothed gain, and while <see cref="IsProducingSound"/> the bus is marked active so its ducking rules
+        /// fire. Use this <i>or</i> a <see cref="SoundBusRouting"/> on the GameObject, not both (the bus volume would
+        /// apply twice).
+        /// </summary>
+        public SoundBus Bus
+        {
+            get => bus;
+            set
+            {
+                bus = value;
+                UpdateOutputGain();
+            }
+        }
+
+        /// <summary>
+        /// True while a song is playing, synth voices are active (release tails included) or the output is audible.
+        /// This, not <see cref="AudioSource.isPlaying"/> (the carrier clip always plays), decides whether the bus
+        /// counts as active.
+        /// </summary>
+        public bool IsProducingSound => _output?.IsProducingSound ?? false;
+
+        AudioSource ISynthAudioHost.HostSource => _source != null ? _source : (_source = GetComponent<AudioSource>());
+
+        /// <summary>
+        /// Whether the AudioSource's 3D settings apply: when true the synth multiplies the AudioSource's carrier
+        /// signal, so 3D rolloff, spatial blend and panning apply; when false it writes a 2D signal. The AudioSource's
+        /// <c>volume</c> (and <c>mute</c>) apply in both modes, and mixer groups always apply.
+        /// </summary>
         public bool Spatialize
         {
             get => spatialize;
@@ -267,6 +322,7 @@ namespace StefanWebb.Sound
             {
                 spatialize = value;
                 _spatialize = value;
+                UpdateOutputGain();
             }
         }
 
@@ -475,8 +531,8 @@ namespace StefanWebb.Sound
 
         private void OnEnable()
         {
-            _gain = volume;
             _spatialize = spatialize;
+            UpdateOutputGain();
             AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             Rebuild(false);
             if ((playOnAwake || _pendingPlay) && Application.isPlaying)
@@ -495,8 +551,9 @@ namespace StefanWebb.Sound
         private void OnValidate()
         {
             volume = Mathf.Clamp(volume, 0f, 2f);
-            _gain = volume;
             _spatialize = spatialize;
+            if (Application.isPlaying) UpdateOutputGain();
+            else _gain = volume;
             var engine = Engine;
             if (engine == null) return;
             engine.SetLoop(loop, loopCount);
@@ -512,6 +569,7 @@ namespace StefanWebb.Sound
 
         private void Update()
         {
+            UpdateOutputGain();
             var engine = Engine;
             if (engine == null) return;
             var guard = 0;
@@ -521,7 +579,11 @@ namespace StefanWebb.Sound
         /// <summary>
         /// Recreates the synthesizers and engine (after changing <see cref="ChannelOverrides"/> or a
         /// synthesizer asset's settings). With <paramref name="keepPosition"/>, playback continues from the
-        /// same position.
+        /// same position. Kept: the song, position and play/pause state, loop, tempo scale, transpose, beat
+        /// events, channel volumes/mutes/solos (fades jump to their targets) and the sequencer's
+        /// <see cref="MidiSequencer.Listener"/>. <b>Lost:</b> scheduled jumps and queued song changes (pending
+        /// transitions are cancelled), loop regions and other settings made directly on the old <see cref="Engine"/>.
+        /// <see cref="EngineCreated"/> is raised afterwards so music systems can re-attach to the new engine.
         /// </summary>
         public void Rebuild(bool keepPosition = true)
         {
@@ -530,6 +592,7 @@ namespace StefanWebb.Sound
             var wasPaused = old != null && old.State == SequencerState.Paused;
             var tick = old?.PositionTicks ?? 0;
             var seq = old?.CurrentSequence ?? _sequence;
+            var listener = old?.Sequencer.Listener; // a reference read is atomic; the property is any-thread
             Teardown();
 
             if (_source == null) _source = GetComponent<AudioSource>();
@@ -551,6 +614,7 @@ namespace StefanWebb.Sound
                 engine = new MidiPlaybackEngine(fallback, sampleRate);
             }
 
+            engine.Sequencer.Listener = listener; // not rendering yet, so safe from this thread
             engine.SetLoop(loop, loopCount);
             engine.TempoScale = tempoScale;
             engine.Transpose = transpose;
@@ -610,6 +674,12 @@ namespace StefanWebb.Sound
                 }
             }
             return router;
+        }
+
+        private void UpdateOutputGain()
+        {
+            if (_source == null) _source = GetComponent<AudioSource>();
+            _gain = SynthAudioOutput.ComputeHostGain(_output, volume, bus, _source, spatialize);
         }
 
         private void SetSequence(MidiSequence sequence)
