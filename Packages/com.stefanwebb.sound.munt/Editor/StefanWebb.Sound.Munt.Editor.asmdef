@@ -1,0 +1,20 @@
+{
+    "name": "StefanWebb.Sound.Munt.Editor",
+    "rootNamespace": "StefanWebb.Sound.Munt.Editor",
+    "references": [
+        "StefanWebb.Sound.Core",
+        "StefanWebb.Sound",
+        "StefanWebb.Sound.Munt"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
