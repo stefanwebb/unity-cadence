@@ -63,9 +63,9 @@ Reading about game audio only gets you so far. The Sonority repository includes 
   </Step>
 </Steps>
 
-<Tip>
+<Callout icon="lightbulb">
   You can also open any scene in `Assets/Sonority Demos/Scenes` and press Play directly. The scene's `DemoShell` creates a configured Sound Manager, the buses and an EventSystem if none exist, so every scene runs on its own.
-</Tip>
+</Callout>
 
 ### Scene files
 
@@ -115,7 +115,7 @@ Each scene's footer lists its own keys, and so does each demo page in these docs
 
 ## Before you press Play
 
-<CardGroup cols={3}>
+<Columns cols={3}>
   <Card title="Turn the sound on" icon="volume-2">
     Check that Unity's **Mute Audio** toggle in the Game view is off and your system volume is up.
   </Card>
@@ -125,7 +125,7 @@ Each scene's footer lists its own keys, and so does each demo page in these docs
   <Card title="Desktop only" icon="monitor">
     Run the demos in the Editor or in a desktop build. WebGL isn't supported, because Unity's web player has no `OnAudioFilterRead`, which the synthesizers render through.
   </Card>
-</CardGroup>
+</Columns>
 
 ## Watch the engine work
 
