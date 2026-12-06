@@ -14,6 +14,7 @@ namespace StefanWebb.Sound.Editor
     /// </summary>
     public static class DX7Audition
     {
+        private const string HostName = "DX7 Audition";
         private static GameObject _host;
         private static AudioSource _source;
         private static AudioClip _clip;
@@ -138,7 +139,15 @@ namespace StefanWebb.Sound.Editor
         private static void EnsureSource()
         {
             if (_source != null) return;
-            _host = new GameObject("DX7 Audition") { hideFlags = HideFlags.HideAndDontSave };
+            // Reuse the hidden host left over from before a domain reload instead of leaking a new one.
+            foreach (var s in Resources.FindObjectsOfTypeAll<AudioSource>())
+            {
+                if (s == null || s.gameObject.name != HostName || (s.gameObject.hideFlags & HideFlags.HideAndDontSave) == 0) continue;
+                _source = s;
+                _host = s.gameObject;
+                return;
+            }
+            _host = new GameObject(HostName) { hideFlags = HideFlags.HideAndDontSave };
             _source = _host.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
