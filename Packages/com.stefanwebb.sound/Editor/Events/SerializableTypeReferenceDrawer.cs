@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 
@@ -85,14 +86,7 @@ namespace StefanWebb.Sound.Editor
             if (s_cache.TryGetValue(key, out var list)) return list;
             list = new List<Type>();
             Type baseType = null;
-            if (filter != null)
-            {
-                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    baseType = asm.GetType(filter.BaseTypeFullName, false);
-                    if (baseType != null) break;
-                }
-            }
+            if (filter != null) baseType = ResolveType(filter.BaseTypeFullName);
             if (filter != null && baseType == null) { s_cache[key] = list; return list; }
 
             IEnumerable<Type> candidates = baseType != null ? (IEnumerable<Type>)TypeCache.GetTypesDerivedFrom(baseType) : Array.Empty<Type>();
@@ -107,6 +101,22 @@ namespace StefanWebb.Sound.Editor
             list.Sort((a, b) => string.Compare(a.FullName, b.FullName, StringComparison.Ordinal));
             s_cache[key] = list;
             return list;
+        }
+
+        /// <summary>
+        /// Finds a type by full name in the project's compiled assemblies, without enumerating the AppDomain
+        /// (which can return unloaded assemblies in the Editor).
+        /// </summary>
+        private static Type ResolveType(string fullName)
+        {
+            var type = Type.GetType(fullName, false);
+            if (type != null) return type;
+            foreach (var asm in CompilationPipeline.GetAssemblies(AssembliesType.Editor))
+            {
+                type = Type.GetType(fullName + ", " + asm.name, false);
+                if (type != null) return type;
+            }
+            return null;
         }
 
         private sealed class TypeItem : AdvancedDropdownItem

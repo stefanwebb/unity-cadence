@@ -18,11 +18,7 @@ namespace StefanWebb.Sound.Editor
             get
             {
                 if (!s_eventsInstalled.HasValue)
-                {
-                    s_eventsInstalled = false;
-                    foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
-                        if (a.GetName().Name == "StefanWebb.Sound.Events") { s_eventsInstalled = true; break; }
-                }
+                    s_eventsInstalled = Type.GetType("StefanWebb.Sound.Events.EventTypeReference, StefanWebb.Sound.Events", false) != null;
                 return s_eventsInstalled.Value;
             }
         }
