@@ -80,6 +80,7 @@ namespace StefanWebb.Sound.Synths.MT32
         private readonly float[] _partGain = new float[PartCount];
         private readonly float[] _partPanL = new float[PartCount], _partPanR = new float[PartCount];
         private readonly float[] _activity = new float[PartCount];
+        private readonly bool[] _held = new bool[PartCount];
         private readonly LaPartControls[] _controls = new LaPartControls[PartCount];
         private readonly byte[] _replySlots = new byte[ReplySlots * ReplySlotSize];
         private readonly int[] _replyLengths = new int[ReplySlots];
@@ -162,8 +163,10 @@ namespace StefanWebb.Sound.Synths.MT32
         public int DisplayChangeCount => _lcd.ChangeCount;
 
         /// <summary>
-        /// Activity of part 0–8 (8 = rhythm) from 0 to 1: jumps to 1 when the part receives a note and
-        /// decays over ~150 ms, like the part indicators on the unit's display. Safe from any thread.
+        /// Activity of part 0–8 (8 = rhythm) from 0 to 1, like the part indicators on the unit's display: 1 when
+        /// the part receives a note and while it holds one (key down or sustain pedal), decaying over ~150 ms once
+        /// its notes are released. Parts are zero-based: part 0 is "Part 1" (MIDI channel 2 in the standard
+        /// mapping). Safe from any thread.
         /// </summary>
         public float GetPartActivity(int part) => Volatile.Read(ref _activity[part]);
 
@@ -924,8 +927,13 @@ namespace StefanWebb.Sound.Synths.MT32
             _reverb.Process(_wetL.AsSpan(0, len), _wetR.AsSpan(0, len), _dryL.AsSpan(0, len), _dryR.AsSpan(0, len));
 
             _lcd.Tick(len);
+            // Part indicators: lit while the part holds a note (key down or sustained by the pedal), then fading
+            // over ~150 ms, so a held chord keeps its LED on and short notes still flash.
             var decay = (float)Math.Exp(-len / (0.15 * SampleRate));
-            for (var p = 0; p < PartCount; p++) _activity[p] *= decay;
+            for (var p = 0; p < PartCount; p++) _held[p] = false;
+            foreach (var n in _notes)
+                if (n.Active && !n.Releasing) _held[n.Part] = true;
+            for (var p = 0; p < PartCount; p++) Volatile.Write(ref _activity[p], _held[p] ? 1f : _activity[p] * decay);
         }
 
         private bool RenderPartial(LaPartial p, int len)
