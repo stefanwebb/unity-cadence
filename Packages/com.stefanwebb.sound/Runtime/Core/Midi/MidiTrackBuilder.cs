@@ -40,8 +40,9 @@ namespace StefanWebb.Sound.Midi
         public int DefaultVelocity { get; set; } = 100;
 
         /// <summary>
-        /// Fraction of each note's written length that actually sounds in <see cref="Melody"/> and drum
-        /// patterns (1 = legato). Default 0.95.
+        /// Fraction of each note's written length that actually sounds in <see cref="Melody"/> and in
+        /// <see cref="Arpeggio"/> without an explicit note length (1 = legato). Default 0.95. Drum step patterns
+        /// (<c>Drums</c>, <see cref="DrumPattern"/>) ignore it: their hits always last half a step.
         /// </summary>
         public double Gate { get; set; } = 0.95;
 

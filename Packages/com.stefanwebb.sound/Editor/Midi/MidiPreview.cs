@@ -234,6 +234,14 @@ namespace StefanWebb.Sound.Editor
                             MidiPreview.Play(asset, synthOverride);
                     }
                 }
+                using (new EditorGUI.DisabledScope(MidiPreview.IsRendering(asset)))
+                {
+                    EditorGUI.BeginChangeCheck();
+                    var max = EditorGUILayout.DelayedFloatField(
+                        new GUIContent("Max Length (s)", "Longest preview that is rendered, in seconds (5–1200; remembered per user)."),
+                        MidiPreview.MaxSeconds);
+                    if (EditorGUI.EndChangeCheck()) MidiPreview.MaxSeconds = max;
+                }
                 if (!string.IsNullOrEmpty(MidiPreview.LastError)) EditorGUILayout.HelpBox(MidiPreview.LastError, MessageType.Error);
                 if (asset.DurationSeconds > MidiPreview.MaxSeconds)
                     EditorGUILayout.LabelField($"Only the first {MidiFileSummary.FormatTime(MidiPreview.MaxSeconds)} is previewed.", EditorStyles.miniLabel);

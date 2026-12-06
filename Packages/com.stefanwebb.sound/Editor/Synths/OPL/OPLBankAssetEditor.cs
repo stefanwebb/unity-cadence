@@ -10,8 +10,9 @@ namespace StefanWebb.Sound.Editor
 {
     /// <summary>
     /// Inspector for <see cref="OPLBankAsset"/>: lists melodic and percussion instruments with search,
-    /// operator details, per-instrument audition and export to .op2/.wopl/.ibk/.sbi. Imported banks
-    /// are shown read-only; banks created from the Create menu are editable.
+    /// operator details, per-instrument audition, export of the bank to .op2/.wopl/.ibk and of the expanded
+    /// instrument to .sbi. Imported banks are shown read-only, with a button (also in the component's context
+    /// menu) that makes an editable copy; banks created from the Create menu are editable.
     /// </summary>
     [CustomEditor(typeof(OPLBankAsset))]
     public sealed class OPLBankAssetEditor : UnityEditor.Editor
@@ -41,6 +42,11 @@ namespace StefanWebb.Sound.Editor
             EditorGUILayout.LabelField("Source", imported ? $"{asset.SourceFormat} file (read-only)" : "Editable asset");
             EditorGUILayout.LabelField("Instruments", $"{mel} melodic, {perc} percussion");
             EditorGUILayout.LabelField("LFO depth", $"Tremolo {(bank.DeepTremolo ? "4.8 dB" : "1 dB")}, vibrato {(bank.DeepVibrato ? "14" : "7")} cents");
+            if (imported && GUILayout.Button(new GUIContent("Make Editable Copy", "Create an editable OPL Bank asset with a copy of these instruments next to the imported file.")))
+            {
+                CreateEditableCopy(asset);
+                GUIUtility.ExitGUI();
+            }
 
             EditorGUILayout.Space();
             using (new EditorGUILayout.HorizontalScope())
@@ -106,6 +112,18 @@ namespace StefanWebb.Sound.Editor
 
             EditorGUI.indentLevel++;
             DrawSummary(inst);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                var tip = inst.Kind == OPLInstrumentKind.TwoOp
+                    ? "Save this instrument as a .sbi file."
+                    : "Save this instrument as a .sbi file (.sbi holds one operator pair: only the first pair is exported).";
+                if (GUILayout.Button(new GUIContent("Export instrument as .sbi", tip), GUILayout.Width(170)))
+                {
+                    ExportSbi(inst);
+                    GUIUtility.ExitGUI();
+                }
+            }
             if (listProp != null && index < listProp.arraySize)
             {
                 using (new EditorGUI.DisabledScope(imported))
@@ -154,6 +172,35 @@ namespace StefanWebb.Sound.Editor
                     EditorStyles.miniLabel);
             }
         }
+
+        private static void ExportSbi(OPLInstrument inst)
+        {
+            var fileName = string.IsNullOrEmpty(inst.Name) ? "Instrument" : string.Join("_", inst.Name.Split(Path.GetInvalidFileNameChars()));
+            var file = EditorUtility.SaveFilePanel("Export OPL instrument as .sbi", "", fileName + ".sbi", "sbi");
+            if (string.IsNullOrEmpty(file)) return;
+            File.WriteAllBytes(file, OPLBankFile.WriteSbi(inst));
+            if (file.Replace('\\', '/').StartsWith(Application.dataPath)) AssetDatabase.Refresh();
+        }
+
+        /// <summary>Creates an editable <see cref="OPLBankAsset"/> holding a deep copy of <paramref name="source"/>'s bank, next to it, and selects it.</summary>
+        internal static OPLBankAsset CreateEditableCopy(OPLBankAsset source)
+        {
+            if (source == null || source.Bank == null) return null;
+            var srcPath = AssetDatabase.GetAssetPath(source);
+            var folder = string.IsNullOrEmpty(srcPath) ? "Assets" : Path.GetDirectoryName(srcPath)?.Replace('\\', '/');
+            if (string.IsNullOrEmpty(folder) || !AssetDatabase.IsValidFolder(folder)) folder = "Assets";
+            var path = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{source.name} (Editable).asset");
+            var copy = CreateInstance<OPLBankAsset>();
+            copy.SetBank(source.Bank.Clone(), OPLBankFormat.Unknown);
+            AssetDatabase.CreateAsset(copy, path);
+            AssetDatabase.SaveAssets();
+            Selection.activeObject = copy;
+            EditorGUIUtility.PingObject(copy);
+            return copy;
+        }
+
+        [MenuItem("CONTEXT/OPLBankAsset/Make Editable Copy")]
+        private static void MakeEditableCopyMenu(MenuCommand command) => CreateEditableCopy(command.context as OPLBankAsset);
 
         private static void Export(OPLBank bank, OPLBankFormat format, string extension)
         {
