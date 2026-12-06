@@ -24,9 +24,16 @@ flowchart TD
 
 <AccordionGroup>
   <Accordion title="I have General MIDI files and want them to sound good" icon="file-music" defaultOpen>
-    Use the **SoundFont sampler**. It's the only synth designed around the General MIDI instrument map, and with a good sampled SoundFont it sounds closest to real instruments. With no bank assigned it uses the built-in Sonority GM, which is great for prototyping and for a stylized retro sound.
+    Use the **SoundFont sampler**. It's the only synth designed around the General MIDI instrument map, and with a good sampled SoundFont it sounds closest to real instruments. With no bank assigned it uses the built-in [Sonority GM](/synthesizers/soundfont/sonority-gm), which is great for prototyping and for a stylized late-90s sound.
 
-    The **OPL** synth also ships with a General MIDI bank and is a fun alternative for a DOS-era flavour.
+    Every other synth can play GM files too, each with its own accent:
+
+    | Synth | How it plays GM | Setting |
+    | --- | --- | --- |
+    | OPL / AdLib | Its built-in bank *is* a General MIDI bank | none needed |
+    | DX7 FM | GM programs map to the closest of its 64 patches; channel 10 plays an FM kit | **General MIDI Mapping** (on by default) |
+    | Chiptune PSG | GM programs map to its tracker-style instruments; channel 10 plays a chip kit | **Use Gm Program Map** (on by default) |
+    | MT-32 LA | GM programs are translated to the closest MT-32 preset | **Translate Gm Programs** + **Alternate** channel mapping (both off by default) |
   </Accordion>
   <Accordion title="I'm making a retro game in a specific era" icon="history">
     | If your game evokes... | Use |
@@ -40,7 +47,7 @@ flowchart TD
     Authenticity also comes from writing *for* the chip: respect its polyphony, use its idioms (arpeggios on the PSG, custom timbres on the LA), and don't fight its limitations.
   </Accordion>
   <Accordion title="Memory is tight (mobile, small download)" icon="hard-drive">
-    The FM, LA, OPL and chip synths generate sound mathematically and need almost no memory. The SoundFont sampler's memory use is dominated by its samples: Sonority GM is compact because it's procedurally generated, but third-party SoundFonts can be tens or hundreds of megabytes.
+    The FM, LA, OPL and chip synths generate sound mathematically and need almost no memory. The SoundFont sampler's memory use is dominated by its samples, held as 32-bit floats (about twice the size of 16-bit sample data). Sonority GM costs nothing on disk because it's generated at run time (about a second of CPU, once per session) and occupies roughly 15 MB of RAM once built; third-party SoundFonts can be tens or hundreds of megabytes. A [wave soundbank](/synthesizers/soundfont/wave-soundbanks) holding just a few instruments of your own can be far smaller.
   </Accordion>
   <Accordion title="CPU is tight" icon="gauge">
     The chip and OPL synths are the cheapest per voice; the SoundFont sampler is also inexpensive. The DX7 FM synth computes six operators per voice, and the LA synth runs several partials per note, so cap their polyphony on low-end devices. Every synth steals voices instead of growing, so the worst case is bounded.
@@ -53,6 +60,21 @@ flowchart TD
   </Accordion>
 </AccordionGroup>
 
+## Side by side
+
+| | SoundFont sampler | DX7 FM | MT-32 LA | OPL / AdLib | Chiptune PSG |
+| --- | --- | --- | --- | --- | --- |
+| **Create menu** | Synthesizers > SoundFont Sampler | Synthesizers > DX7 FM | Synthesizers > MT-32 LA | Synthesizers > OPL FM (AdLib) | Synthesizers > Chiptune PSG |
+| **Asset** | `SoundFontSynthesizerAsset` | `DX7SynthesizerAsset` | `MT32SynthesizerAsset` | `OPLSynthesizerAsset` | `ChipSynthesizerAsset` |
+| **Built-in sounds** | Sonority GM | Sonority FM 1 and 2 | 128 presets + rhythm kit | Sonority FM-AdLib GM | Sonority Chip |
+| **Bring your own** | `.sf2`, `.dls`, AudioClips | DX7 `.syx` banks | SysEx setups (`.syx`) | `.sbi`, `.ibk`, `.op2`, `.wopl` | Instruments on the asset |
+| **Authenticity switch** | Interpolation `None` for grit | **Vintage Mode** (12-bit DAC) | **Partial Limit** (32 partials) | **Render Mode** Authentic, chip voice budget | **Mode** Authentic, output filter |
+| **Polyphony knob** | **Polyphony** (128) | **Polyphony / Channel** (16), **Total Voices** (64) | 32-partial pool with partial reserve | **Voice Budget** (9/18 channels) | **Max Voices** (64), optional voice limits |
+| **Editor tools** | Preset browser with preview | DX7 Patch Editor window | LCD Inspector, Timbre Editor window | Inspector with program audition, bank assets | Inspector instrument editor with macro bar graphs |
+| **Learn more** | [Guide](/synthesizers/soundfont/guide) | [Guide](/synthesizers/fm/guide) | [Guide](/synthesizers/la/guide) | [Guide](/synthesizers/opl/guide) | [Guide](/synthesizers/chip/guide) |
+
+All menu items live under **Assets > Create > Sonority**.
+
 ## Mix and match
 
 Because every synth implements the same `ISynthesizer` contract and mixes additively, one song can use several. [Channel routing](/midi/channel-routing) maps MIDI channels to synths:
@@ -63,6 +85,32 @@ Because every synth implements the same `ISynthesizer` contract and mixes additi
 | 2 | Bass | DX7 FM |
 | 3–4 | Pads | MT-32-style LA |
 | 10 | Drums | SoundFont (sampled kit) |
+
+In the Inspector, set the `MidiPlayer`'s **Synthesizer** to the synth that plays most channels, then add one **Channel Override** per range (channel numbers there are one-based, as shown). The same setup from code:
+
+```csharp HybridScore.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class HybridScore : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+    [SerializeField] private SynthesizerAsset chip, dx7, mt32, soundFont;
+
+    private void Start()
+    {
+        player.Synthesizer = chip;                                          // channel 1 and anything unrouted
+        player.ChannelOverrides.Add(new ChannelSynthOverride(2, 2, dx7));   // bass
+        player.ChannelOverrides.Add(new ChannelSynthOverride(3, 4, mt32));  // pads
+        player.ChannelOverrides.Add(new ChannelSynthOverride(10, 10, soundFont)); // drums
+        player.Rebuild();
+    }
+}
+```
+
+<Note>
+  The MT-32 listens on channels 2–9 by default. When you route song channels 3–4 to it as above, they land on its parts 2 and 3; use `channelOffset` or the MT-32's **Alternate** channel mapping to line parts up with your tracks. See [Channel routing](/midi/channel-routing).
+</Note>
 
 <Callout icon="lightbulb">
   Hybrid setups are an easy way to give a retro score modern punch: keep a chip or FM lead for character, and put real sampled drums underneath.

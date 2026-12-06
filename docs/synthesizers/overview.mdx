@@ -11,23 +11,23 @@ Sonority recreates all five, from public specifications and first principles, as
 
 <Columns cols={2}>
   <Card title="SoundFont sampler" icon="library" href="/synthesizers/soundfont/wavetable-synthesis">
-    Plays SoundFont 2 banks with full generator and modulator support. Ships with **Sonority GM**, a procedurally generated General MIDI bank, and builds **wave soundbanks** from your own AudioClips.
-    <br /><Badge color="violet">General MIDI</Badge> <Badge color="gray">.sf2</Badge>
+    Plays SoundFont 2 and DLS banks with full generator and modulator support. Ships with **Sonority GM**, a procedurally generated General MIDI bank, and builds **wave soundbanks** from your own AudioClips.
+    <br /><Badge color="violet">General MIDI</Badge> <Badge color="gray">.sf2 .dls</Badge>
   </Card>
   <Card title="DX7-compatible FM" icon="atom" href="/synthesizers/fm/how-fm-works">
-    Six operators, 32 algorithms, rate/level envelopes and keyboard scaling. Loads DX7 `.syx` voice banks and ships with the original bank **Sonority FM 1**, plus a patch editor window.
+    Six operators, 32 algorithms, rate/level envelopes and keyboard scaling, 16-part multitimbral. Loads DX7 `.syx` voice banks and ships with two original banks, **Sonority FM 1** and **2**, plus a patch editor window.
     <br /><Badge color="violet">FM</Badge> <Badge color="gray">.syx</Badge>
   </Card>
   <Card title="MT-32-style LA" icon="monitor-speaker" href="/synthesizers/la/la-synthesis">
-    Linear Arithmetic synthesis: partials, structures, a shared partial pool, built-in reverb modes, a Roland-style SysEx address map and LCD display messages. Original sounds, no ROM.
+    Linear Arithmetic synthesis: partials, structures, a shared partial pool, built-in reverb modes, a Roland-style SysEx address map, LCD display messages and a timbre editor. Original sounds, no ROM.
     <br /><Badge color="violet">LA</Badge> <Badge color="gray">SysEx</Badge>
   </Card>
   <Card title="OPL / AdLib FM" icon="cpu" href="/synthesizers/opl/adlib-and-opl">
-    OPL2 and OPL3-style two- and four-operator FM with the chip's waveforms and envelopes. Loads SBI, IBK and OP2 banks and ships with an original General MIDI bank.
-    <br /><Badge color="violet">FM</Badge> <Badge color="gray">.sbi .ibk .op2</Badge>
+    OPL2 and OPL3-style two- and four-operator FM with the chip's waveforms and envelopes. Loads SBI, IBK, OP2 and WOPL banks and ships with **Sonority FM-AdLib GM**, an original General MIDI bank.
+    <br /><Badge color="violet">FM</Badge> <Badge color="gray">.sbi .ibk .op2 .wopl</Badge>
   </Card>
   <Card title="Chiptune PSG" icon="gamepad-2" href="/synthesizers/chip/psg-chiptune">
-    Pulse waves with variable duty, a stepped triangle, LFSR noise and short wavetables, shaped by tracker-style volume, arpeggio, pitch and duty macros.
+    Pulse waves with variable duty, a stepped triangle, LFSR noise and short wavetables, shaped by tracker-style volume, arpeggio, pitch and duty macros. Ships with the **Sonority Chip** instrument set and kit.
     <br /><Badge color="violet">PSG</Badge> <Badge color="gray">macros</Badge>
   </Card>
   <Card title="Your own" icon="code" href="/synthesizers/custom-synthesizers">
@@ -42,9 +42,10 @@ Sonority recreates all five, from public specifications and first principles, as
 | --- | --- | --- | --- | --- | --- |
 | **Technique** | Sample playback | 6-operator FM | PCM attacks + synthesized partials | 2/4-operator FM | Simple waveform generators |
 | **Era it evokes** | 90s GM cards and beyond | Mid-80s digital | Late-80s adventure games | DOS sound cards | 8-bit consoles and micros |
-| **Built-in bank** | Sonority GM | Sonority FM 1 | Original timbres | Original GM bank | Original instruments |
-| **Load your own** | `.sf2`, wave soundbanks | DX7 `.syx` | Roland-style SysEx | SBI, IBK, OP2 | Instrument assets |
-| **General MIDI files** | Native | Program-mapped | Own instrument map (pre-GM) | Native via GM bank | Program-mapped |
+| **Built-in bank** | Sonority GM (128 programs, 8 kits) | Sonority FM 1 and 2 (64 patches) | 128 original preset timbres + rhythm | Sonority FM-AdLib GM | Sonority Chip (instruments + kit) |
+| **Load your own** | `.sf2`, `.dls`, wave soundbanks | DX7 `.syx` | Roland-style SysEx (`.syx`) | SBI, IBK, OP2, WOPL | Instruments on the asset |
+| **General MIDI files** | Native | GM mapping (on by default) | Pre-GM; optional **Translate Gm Programs** | Native via GM bank | GM program map (on by default) |
+| **Polyphony** | 128 voices (8–256) | 16 per channel, 64 total | 32-partial pool (or 256) | 9/18 chip channels, or custom | 64-voice pool; optional per-chip voice limits |
 | **Memory** | Highest (samples) | Tiny | Small | Tiny | Tiny |
 | **CPU per voice** | Low | Medium | Medium | Low | Very low |
 
@@ -101,23 +102,68 @@ classDiagram
   }
   IMidiReceiver <|-- ISynthesizer
   ISynthesizer <|.. SynthesizerBase
-  SynthesizerBase <|-- SoundFontSynth
-  SynthesizerBase <|-- DX7Synth
-  SynthesizerBase <|-- LASynth
-  SynthesizerBase <|-- OPLSynth
-  SynthesizerBase <|-- ChipSynth
+  SynthesizerBase <|-- SoundFontSynthesizer
+  SynthesizerBase <|-- DX7Synthesizer
+  SynthesizerBase <|-- MT32Synthesizer
+  SynthesizerBase <|-- OPLSynthesizer
+  SynthesizerBase <|-- ChipSynthesizer
   SynthesizerAsset ..> ISynthesizer : creates
 ```
 
 <Info>
-  The class names in the lower row of the diagram are illustrative. Each engine lives in its own namespace (`StefanWebb.Sound.Synths.SoundFont`, `.DX7`, `.MT32`, `.OPL`, `.Chip`); see the [synthesizer engines reference](/api-reference/core/synths).
+  The engines live in the engine-free core, each in its own namespace (`StefanWebb.Sound.Synths.SoundFont`, `.DX7`, `.MT32`, `.OPL`, `.Chip`). The assets that create them live in `StefanWebb.Sound`. See the [synthesizer engines reference](/api-reference/core/synths).
 </Info>
 
 ## Using a synthesizer
 
-Every synth is configured by a `SynthesizerAsset`, created from **Create > Sonority > Synthesizers**. Assign that asset to a `MidiPlayer`, a `SynthesizerSource` or an adaptive music component, and the component creates and initializes its own synth instance at the output sample rate.
+Every synth is configured by a `SynthesizerAsset`, a ScriptableObject you create from **Assets > Create > Sonority > Synthesizers**. Assign that asset to a `MidiPlayer`, a `SynthesizerSource` or an adaptive music component, and the component creates and initializes its own synth instance at the output sample rate. Several components can share one asset; each gets its own synth.
 
-{/* TODO(phase2) */}
+| Synth | Create menu item | Asset type | Built-in sounds | Editor tools |
+| --- | --- | --- | --- | --- |
+| SoundFont sampler | **SoundFont Sampler** | `SoundFontSynthesizerAsset` | Sonority GM (leave **Sound Font** empty) | `.sf2`/`.dls` Inspector with preset preview |
+| Wave soundbank | **Wave Soundbank (AudioClips)** | `WaveSoundBankAsset` | Falls back to Sonority GM | Zone keyboard map, auditioning |
+| DX7-compatible FM | **DX7 FM** | `DX7SynthesizerAsset` | Sonority FM 1 and 2 | **Window > Sonority > DX7 Patch Editor** |
+| MT-32-style LA | **MT-32 LA** | `MT32SynthesizerAsset` | 128 preset timbres and a rhythm kit | LCD in the Inspector, **Window > Sonority > MT-32 Timbre Editor** |
+| OPL / AdLib FM | **OPL FM (AdLib)** | `OPLSynthesizerAsset` | Sonority FM-AdLib GM | Bank assets (**OPL Bank (editable copy of built-in)**) |
+| Chiptune PSG | **Chiptune PSG** | `ChipSynthesizerAsset` | Sonority Chip | Instruments and macros on the asset |
+
+<Steps>
+  <Step title="Create a synth asset">
+    Pick one from **Create > Sonority > Synthesizers**. Every synth makes sound with its defaults thanks to its built-in bank, and all except the MT-32 treat program numbers as General MIDI out of the box (the MT-32 expects MT-32 music unless you turn on **Translate Gm Programs** and the **Alternate** channel mapping).
+  </Step>
+  <Step title="Hand it to a player">
+    For songs, add a [`MidiPlayer`](/midi/midi-player), set its **Song** and **Synthesizer**. For notes from code, add a [`SynthesizerSource`](/midi/synthesizer-source) and call `NoteOn`, `ProgramChange` and friends. To mix several synths, add channel overrides to the player ([channel routing](/midi/channel-routing)).
+  </Step>
+  <Step title="Tune it">
+    Adjust the asset's settings in the Inspector. Changes apply to synths created afterwards; call `Rebuild()` on a running player or source to apply them at once.
+  </Step>
+</Steps>
+
+<Warning>
+  A `MidiPlayer` or `SynthesizerSource` with **no** synthesizer asset plays through a simple sine-wave test synth. Assign one of the assets above to hear real instruments.
+</Warning>
+
+Swapping synths at runtime is one line, and the song keeps its position:
+
+```csharp SynthSwitcher.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class SynthSwitcher : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+    [SerializeField] private SynthesizerAsset[] synths; // e.g. SoundFont, DX7, MT-32, OPL, Chip
+
+    private int _index;
+
+    // Hook this to a "next sound card" button: same song, different machine.
+    public void Next()
+    {
+        _index = (_index + 1) % synths.Length;
+        player.Synthesizer = synths[_index]; // recreates the synths, keeping the position
+    }
+}
+```
 
 ## No ROMs, ever
 
