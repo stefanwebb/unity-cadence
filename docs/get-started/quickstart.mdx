@@ -4,7 +4,7 @@ description: "Play your first sound effect, your first MIDI song and your first 
 icon: "zap"
 ---
 
-This quickstart takes you from an empty scene to three working sounds: a randomized sound effect fired from a script, a General MIDI song played through the built-in **Sonority GM** bank (no audio assets required), and a DX7-style FM patch played live from code.
+This quickstart takes you from an empty scene to three working sounds: a randomized sound effect fired from a script, a General MIDI song played through the built-in AdLib-style **OPL** bank (no audio assets required), and a chiptune melody played live from code.
 
 <Info>
   **Before you start:** [install Sonority](/get-started/installation) in a Unity 6 project and open an empty scene with a camera (it carries the `AudioListener`). Have two or three short AudioClips handy for part 1, and any `.mid` file for part 2.
@@ -16,35 +16,99 @@ A `SoundEvent` asset wraps one or more clips with the rules that make them sound
 
 <Steps>
   <Step title="Create a sound event" icon="file-audio">
-    In the Project window choose **Create > Sonority** and create a sound event. Drag your clips into its clip list and set the selection mode to **Shuffle** so the same clip never plays twice in a row.
+    Select your clips in the Project window, right-click and choose **Create > Sonority > Sound Event From Selected Clips**. You get a new `SoundEvent` with one entry per clip. (To start empty instead, use **Create > Sonority > Sound Event** and drag clips into its **Entries** list.)
+
+    The default **Playback Mode** is **Random No Repeat**, which picks a random clip but never the same one twice in a row. **Shuffle** goes further and plays every clip once before any repeats.
   </Step>
   <Step title="Add some life" icon="shuffle">
-    Give it a small pitch range (a few percent either way) and a slight volume range. Variation is what stops repeated sounds from feeling mechanical.
+    Give it a small **Pitch** range (for example 0.95 to 1.05) and a slight **Volume** range (0.85 to 1). Variation is what stops repeated sounds from feeling mechanical. Press the **Play** button in the sound event's Inspector to audition it a few times in Edit mode.
   </Step>
   <Step title="Play it from a script" icon="code">
-    {/* TODO(phase2) */}
-  </Step>
-</Steps>
+    Add this component to any GameObject and drag your sound event onto its **Sound** field:
 
-## Part 2: a MIDI song with zero assets
+    <CodeGroup>
+    ```csharp PlayEverySecond.cs
+    using StefanWebb.Sound;
+    using UnityEngine;
 
-Sonority's SoundFont sampler falls back to **Sonority GM**, a procedurally generated General MIDI bank, when you haven't given it a SoundFont. So any `.mid` file plays immediately.
+    public class PlayEverySecond : MonoBehaviour
+    {
+        [SerializeField] private SoundEvent sound;
 
-<Steps>
-  <Step title="Import a MIDI file" icon="file-music">
-    Drag a `.mid` file into your project. It imports as a MIDI asset; select it to see its tracks and preview it in the Inspector.
-  </Step>
-  <Step title="Add a MidiPlayer" icon="circle-play">
-    Create an empty GameObject, add the `MidiPlayer` component, and assign your MIDI asset. Assign a SoundFont synthesizer asset (create one under **Create > Sonority > Synthesizers**) and leave its bank empty to use Sonority GM.
-  </Step>
-  <Step title="Press Play" icon="play">
-    {/* TODO(phase2) */}
+        private void Start() => InvokeRepeating(nameof(PlaySound), 0.5f, 1f);
+
+        // Play() is 2D. Use sound.Play(transform.position) or sound.Play(transform) for 3D.
+        private void PlaySound() => sound.Play();
+    }
+    ```
+
+    ```csharp PlayFromEventBus.cs
+    // Requires Zero-Alloc Events (see Installation). Nothing needs a reference to a sound player.
+    using StefanWebb.Events;
+    using StefanWebb.Sound;
+    using StefanWebb.Sound.Events;
+    using UnityEngine;
+
+    public class PlayFromEventBus : MonoBehaviour
+    {
+        [SerializeField] private SoundEvent sound;
+
+        private void Start() => InvokeRepeating(nameof(PlaySound), 0.5f, 1f);
+
+        private void PlaySound() => EventBus.Raise(PlaySoundRequest.TwoD(sound));
+    }
+    ```
+    </CodeGroup>
+
+    Press Play. Every second you hear a different clip at a slightly different pitch. There's nothing else to set up: the first `Play` call creates a **Sonority Sound Manager** GameObject with a pool of voices, and with the event bus installed, a listener for `PlaySoundRequest` is registered automatically before the first scene loads.
   </Step>
 </Steps>
 
 <Callout icon="lightbulb">
-  Swap the synthesizer asset for the FM, LA, OPL or chiptune synth and press Play again: the same notes, five very different eras of game music.
+  Open **Window > Sonority > Voice Monitor** while the game runs to watch each voice start, fade and return to the pool.
 </Callout>
+
+## Part 2: a MIDI song with zero assets
+
+Sonority's OPL synthesizer, an AdLib and Sound Blaster-style FM chip, ships with a built-in General MIDI bank (**Sonority FM-AdLib GM**). Leave its bank empty and any `.mid` file plays immediately.
+
+<Steps>
+  <Step title="Import a MIDI file" icon="file-music">
+    Drag a `.mid` file into your project (`.midi`, `.rmi` and `.kar` work too). It imports as a `MidiFileAsset`; select it to see its tracks, tempo and length, and preview it in the Inspector.
+  </Step>
+  <Step title="Create a synthesizer asset" icon="cpu">
+    In the Project window choose **Create > Sonority > Synthesizers > OPL FM (AdLib)**. Leave **Bank** empty to use the built-in GM bank. The defaults (OPL3 chip, **Authentic** render mode) are a good start.
+  </Step>
+  <Step title="Add a MidiPlayer" icon="circle-play">
+    Create an empty GameObject and choose **Add Component > Sonority > MIDI Player**. Unity adds an `AudioSource` alongside it, which Sonority manages for you. Assign your MIDI asset to **Song** and the OPL asset to **Synthesizer**.
+  </Step>
+  <Step title="Press Play" icon="play">
+    **Play On Awake** and **Loop** are on by default, so the song starts as soon as you enter Play mode and loops (at its `loopStart`/`loopEnd` markers if it has them, otherwise from the end back to the start). In Play mode the player's Inspector grows transport buttons (Play, Pause, Stop, Panic), the current position, and a strip per channel showing its program and active notes, with **M**ute and **S**olo toggles.
+
+    To control it from code, reference the component:
+
+    ```csharp
+    using StefanWebb.Sound;
+    using StefanWebb.Sound.Midi;
+    using UnityEngine;
+
+    public class MusicControls : MonoBehaviour
+    {
+        [SerializeField] private MidiPlayer player;
+        [SerializeField] private MidiFileAsset bossTheme;
+
+        public void StartBossFight() => player.QueueSong(bossTheme, TransitionTiming.NextBar);
+        public void Silence() => player.Stop();
+    }
+    ```
+  </Step>
+</Steps>
+
+<Callout icon="lightbulb">
+  Swap the synthesizer asset for **Create > Sonority > Synthesizers > Chiptune PSG** and press Play again: the same notes, a different era of game music. A General MIDI SoundFont sampler with its own zero-asset bank is also part of Sonority; see [SoundFont sampler](/synthesizers/soundfont/guide).
+</Callout>
+
+{/* TODO(phase2): once the SoundFont synth is merged, mention its asset type (likely SoundFontSynthesizerAsset) and the Sonority GM bank here as the higher-fidelity zero-asset option. */}
 
 ## Part 3: play a synth from code
 
@@ -52,12 +116,49 @@ Synthesizers speak MIDI, so playing one from code means sending it `MidiMessage`
 
 <Steps>
   <Step title="Add a SynthesizerSource" icon="speaker">
-    Add `SynthesizerSource` to a GameObject and assign an FM synthesizer asset.
+    Create a GameObject, choose **Add Component > Sonority > Synthesizer Source**, and assign a **Chiptune PSG** synthesizer asset (create one under **Create > Sonority > Synthesizers > Chiptune PSG**). With no asset, the source falls back to a plain sine synth, which is handy for testing.
   </Step>
   <Step title="Send notes" icon="piano">
-    {/* TODO(phase2) */}
+    Add this script to the same GameObject:
+
+    ```csharp ChipMelody.cs
+    using System.Collections;
+    using StefanWebb.Sound;
+    using UnityEngine;
+
+    [RequireComponent(typeof(SynthesizerSource))]
+    public class ChipMelody : MonoBehaviour
+    {
+        // MIDI note numbers: 60 is middle C.
+        private static readonly int[] Notes = { 60, 64, 67, 72, 67, 64 };
+
+        private IEnumerator Start()
+        {
+            var synth = GetComponent<SynthesizerSource>();
+
+            // Channels are 0-based in code (0 = MIDI channel 1). GM program 80 is "Square Lead".
+            synth.ProgramChange(0, 80);
+
+            while (true)
+            {
+                foreach (var note in Notes)
+                {
+                    synth.NoteOn(0, note, 100);
+                    yield return new WaitForSeconds(0.18f);
+                    synth.NoteOff(0, note);
+                }
+            }
+        }
+    }
+    ```
+
+    Press Play to hear an arpeggio on a square-wave lead. `NoteOn`, `NoteOff`, `ControlChange`, `ProgramChange`, `PitchBend` and `Send(MidiMessage)` are all safe to call from the main thread: they're queued and applied at the start of the next audio buffer.
   </Step>
 </Steps>
+
+<Note>
+  `SynthesizerSource` rebuilds its synth when Unity's audio configuration changes (for example when the output device switches), which resets programs and controllers. If you set up instruments from code, do it in a handler for its `SynthesizerCreated` event as well. See [Synthesizer source](/midi/synthesizer-source).
+</Note>
 
 ## Where to next
 

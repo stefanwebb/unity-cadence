@@ -83,7 +83,7 @@ Unity runs your game on the **main thread** and mixes audio on a separate, high-
   </Card>
 </Columns>
 
-The two threads never share mutable state directly and never take locks. They talk through **lock-free queues**:
+The two threads never share mutable state directly, and the audio thread never takes a lock. They talk through **lock-free queues**:
 
 ```mermaid
 sequenceDiagram
@@ -157,30 +157,39 @@ flowchart LR
   </Step>
 </Steps>
 
-The render loop at the heart of the host looks like this (simplified):
+The render loop at the heart of the host is `MidiPlaybackEngine.Render`. Stripped of bookkeeping, it looks like this:
 
-```csharp Sample-accurate rendering (illustrative)
-// Called on the audio thread for every buffer. 'frames' = data.Length / channels.
-int position = 0;
-while (position < frames)
+```csharp Runtime/Core/Midi/MidiPlaybackEngine.cs (simplified)
+// Called on the audio thread for every buffer. The caller clears 'left' and 'right' first,
+// because every synth's Render ADDS into them.
+public void Render(Span<float> left, Span<float> right)
 {
-    // Offset of the next scheduled MIDI event inside this buffer, or 'frames' if none.
-    int next = sequencer.NextEventOffset(position, frames);
+    ExecuteCommands();                   // drain the main thread's lock-free command queue
 
-    // Render up to the event. Render ADDS into the spans, so they're cleared once per buffer.
-    synth.Render(left.Slice(position, next - position), right.Slice(position, next - position));
+    int frames = left.Length, done = 0;
+    while (done < frames)
+    {
+        // Deliver everything due at this exact sample: notes, controllers, tempo changes,
+        // loop jumps, scheduled transitions, fades. The sequencer sends MIDI to the router.
+        sequencer.ProcessDueEvents();
 
-    // Deliver every event scheduled at exactly this sample.
-    while (sequencer.TryDequeueEventAt(next, out MidiMessage message))
-        synth.ProcessMidiMessage(message);
+        // How far can we render before the next event is due? (1 .. frames - done)
+        int segment = sequencer.FramesUntilNextEvent(frames - done);
 
-    position = next;
+        // Render every synth up to that event.
+        var l = left.Slice(done, segment);
+        var r = right.Slice(done, segment);
+        for (int i = 0; i < synths.Length; i++) synths[i].Render(l, r);
+
+        sequencer.Advance(segment);
+        done += segment;
+    }
+
+    Publish(frames);                     // position, state and channel volumes for the main thread
 }
 ```
 
-<Note>
-  The method names on `sequencer` above are placeholders to show the idea. The real sequencer API is documented in [The sequencer](/midi/sequencer).
-</Note>
+If you drive a `MidiSequencer` yourself (in a console tool, say), those three calls, `ProcessDueEvents()`, `FramesUntilNextEvent(max)` and `Advance(frames)`, are the whole contract. See [The sequencer](/midi/sequencer).
 
 ### Sound effects take a different path
 
