@@ -222,6 +222,9 @@ Raising an event that a `SoundOnEvent` listens to doesn't allocate in the integr
     Fix it by implementing `IPositionalEvent` or turning the field into a property:
 
     ```csharp
+    using StefanWebb.Events;
+    using UnityEngine;
+
     public struct Explosion : IEvent
     {
         public GameObject Source;
