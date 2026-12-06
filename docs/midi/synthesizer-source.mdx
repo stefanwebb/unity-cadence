@@ -1,0 +1,18 @@
+---
+title: "SynthesizerSource component"
+sidebarTitle: "SynthesizerSource"
+description: "Host any ISynthesizer on Unity's audio thread through OnAudioFilterRead, position it in 3D and route it to an AudioMixer group."
+icon: "speaker"
+---
+
+`SynthesizerSource` is the bridge between a synthesizer and Unity's audio engine. It creates the synth from a `SynthesizerAsset`, renders it on the audio thread in `OnAudioFilterRead`, and lets you send it MIDI from any thread.
+
+## On this page
+
+- How the component drives an AudioSource
+- 3D positioning and spatial blend for a synth
+- Routing to AudioMixer groups and effects
+- Sending MIDI and SysEx from the main thread
+- Live playing from input devices or code
+
+{/* TODO(phase2) */}

@@ -1,0 +1,17 @@
+---
+title: "The sequencer"
+description: "Sample-accurate playback with tempo changes, loop points (markers and CC 111), seeking with controller chase, and per-channel mute, solo and fades."
+icon: "audio-lines"
+---
+
+The sequencer turns a MIDI file into a stream of timed messages, scheduled to the exact sample. It handles tempo maps, looping, seeking and per-channel control, and is the engine underneath `MidiPlayer` and the adaptive music systems.
+
+## On this page
+
+- Sample-accurate scheduling within audio buffers
+- Loop points from `loopStart`/`loopEnd` markers or CC 111, and loop counts
+- Seeking with controller chase (program, bank, volume, pan, pitch bend)
+- Per-channel mute, solo, volume and fades
+- Tempo scaling and transposition
+
+{/* TODO(phase2) */}

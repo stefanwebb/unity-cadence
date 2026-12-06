@@ -1,0 +1,352 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "maple",
+  "themeVersion": 2,
+  "name": "Sonority Sound System",
+  "description": "A complete game sound subsystem for Unity 6: pooled sound effects, an event-bus integration, a sample-accurate MIDI sequencer, SoundFont, DX7-style FM, MT-32-style LA, OPL and chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers.",
+  "colors": {
+    "primary": "#6D3AE8",
+    "light": "#FFB547",
+    "dark": "#5A2BD1"
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "/"
+  },
+  "favicon": "/favicon.svg",
+  "fonts": {
+    "heading": {
+      "family": "Space Grotesk",
+      "weight": 600
+    },
+    "body": {
+      "family": "Inter"
+    }
+  },
+  "appearance": {
+    "default": "dark"
+  },
+  "background": {
+    "decoration": "gradient",
+    "color": {
+      "light": "#FBFAFF",
+      "dark": "#0D0A1F"
+    }
+  },
+  "icons": {
+    "library": "lucide"
+  },
+  "styling": {
+    "codeblocks": {
+      "theme": {
+        "light": "github-light",
+        "dark": "tokyo-night"
+      }
+    }
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Zero-Alloc Events",
+        "href": "https://github.com/stefanwebb/unity-events"
+      },
+      {
+        "label": "Changelog",
+        "href": "/resources/changelog"
+      }
+    ],
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/stefanwebb/sound-subsystem"
+    }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "icon": "book-open",
+        "groups": [
+          {
+            "group": "Get Started",
+            "icon": "rocket",
+            "pages": [
+              "index",
+              "get-started/installation",
+              "get-started/quickstart",
+              "get-started/architecture"
+            ]
+          },
+          {
+            "group": "Sound Effects",
+            "icon": "volume-2",
+            "pages": [
+              "sound-effects/overview",
+              "sound-effects/game-audio-mixing",
+              "sound-effects/sound-events",
+              "sound-effects/playing-sounds",
+              "sound-effects/voices-and-priorities",
+              "sound-effects/buses-and-ducking",
+              "sound-effects/emitters",
+              "sound-effects/ambient-zones",
+              "sound-effects/footsteps",
+              "sound-effects/occlusion",
+              "sound-effects/sfx-generator",
+              "sound-effects/voice-monitor"
+            ]
+          },
+          {
+            "group": "Event Bus Integration",
+            "icon": "radio-tower",
+            "pages": [
+              "events/overview",
+              "events/request-events",
+              "events/sound-on-event",
+              "events/designer-event-sounds",
+              "events/music-events"
+            ]
+          },
+          {
+            "group": "MIDI",
+            "icon": "piano",
+            "pages": [
+              "midi/midi-in-5-minutes",
+              "midi/overview",
+              "midi/midi-files",
+              "midi/sequencer",
+              "midi/midi-player",
+              "midi/synthesizer-source",
+              "midi/channel-routing",
+              "midi/midi-builder",
+              "midi/importer"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Synthesizers",
+        "icon": "audio-waveform",
+        "groups": [
+          {
+            "group": "Overview",
+            "icon": "layout-grid",
+            "pages": [
+              "synthesizers/overview",
+              "synthesizers/choosing-a-synth",
+              "synthesizers/custom-synthesizers"
+            ]
+          },
+          {
+            "group": "SoundFont Sampler",
+            "icon": "library",
+            "pages": [
+              "synthesizers/soundfont/wavetable-synthesis",
+              "synthesizers/soundfont/guide",
+              "synthesizers/soundfont/sonority-gm",
+              "synthesizers/soundfont/wave-soundbanks"
+            ]
+          },
+          {
+            "group": "DX7-Compatible FM",
+            "icon": "atom",
+            "pages": [
+              "synthesizers/fm/how-fm-works",
+              "synthesizers/fm/guide",
+              "synthesizers/fm/syx-banks",
+              "synthesizers/fm/patch-editor"
+            ]
+          },
+          {
+            "group": "MT-32-Style LA",
+            "icon": "monitor-speaker",
+            "pages": [
+              "synthesizers/la/la-synthesis",
+              "synthesizers/la/guide",
+              "synthesizers/la/sysex-and-display"
+            ]
+          },
+          {
+            "group": "OPL / AdLib FM",
+            "icon": "cpu",
+            "pages": [
+              "synthesizers/opl/adlib-and-opl",
+              "synthesizers/opl/guide",
+              "synthesizers/opl/instrument-banks"
+            ]
+          },
+          {
+            "group": "Chiptune PSG",
+            "icon": "gamepad-2",
+            "pages": [
+              "synthesizers/chip/psg-chiptune",
+              "synthesizers/chip/guide",
+              "synthesizers/chip/macros"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Adaptive Music",
+        "icon": "git-branch",
+        "groups": [
+          {
+            "group": "Concepts",
+            "icon": "lightbulb",
+            "pages": [
+              "adaptive-music/from-imuse-to-ocarina",
+              "adaptive-music/overview"
+            ]
+          },
+          {
+            "group": "Systems",
+            "icon": "music",
+            "pages": [
+              "adaptive-music/interactive-midi",
+              "adaptive-music/layered-midi",
+              "adaptive-music/stem-music",
+              "adaptive-music/stingers",
+              "adaptive-music/beat-clock"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Demos & Cookbook",
+        "icon": "chef-hat",
+        "groups": [
+          {
+            "group": "Demos",
+            "icon": "play",
+            "pages": [
+              "demos/overview",
+              "demos/sound-effects",
+              "demos/midi-jukebox",
+              "demos/synth-playground",
+              "demos/adaptive-music"
+            ]
+          },
+          {
+            "group": "Cookbook",
+            "icon": "cooking-pot",
+            "pages": [
+              "cookbook/overview",
+              "cookbook/collision-sounds",
+              "cookbook/ui-sounds",
+              "cookbook/volume-settings-menu",
+              "cookbook/duck-music-for-dialogue",
+              "cookbook/compose-in-code",
+              "cookbook/your-own-soundfont",
+              "cookbook/dx7-bank",
+              "cookbook/adventure-game-mt32",
+              "cookbook/combat-music-layers",
+              "cookbook/beat-synced-gameplay",
+              "cookbook/procedural-pickups"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "icon": "code",
+        "groups": [
+          {
+            "group": "Reference",
+            "icon": "braces",
+            "pages": [
+              "api-reference/overview"
+            ]
+          },
+          {
+            "group": "Core (engine-free)",
+            "icon": "box",
+            "pages": [
+              "api-reference/core/midi",
+              "api-reference/core/synthesis",
+              "api-reference/core/dsp",
+              "api-reference/core/synths",
+              "api-reference/core/music"
+            ]
+          },
+          {
+            "group": "Unity",
+            "icon": "boxes",
+            "pages": [
+              "api-reference/unity/sound-effects",
+              "api-reference/unity/midi-and-synths",
+              "api-reference/unity/music",
+              "api-reference/unity/events",
+              "api-reference/unity/editor"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Resources",
+        "icon": "life-buoy",
+        "groups": [
+          {
+            "group": "Help",
+            "icon": "circle-help",
+            "pages": [
+              "resources/faq",
+              "resources/troubleshooting",
+              "resources/glossary"
+            ]
+          },
+          {
+            "group": "Project",
+            "icon": "scroll-text",
+            "pages": [
+              "resources/legal",
+              "resources/changelog"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/stefanwebb/sound-subsystem"
+    },
+    "links": [
+      {
+        "header": "Sonority",
+        "items": [
+          { "label": "Introduction", "href": "/" },
+          { "label": "Installation", "href": "/get-started/installation" },
+          { "label": "Changelog", "href": "/resources/changelog" }
+        ]
+      },
+      {
+        "header": "Ecosystem",
+        "items": [
+          { "label": "Zero-Alloc Events", "href": "https://github.com/stefanwebb/unity-events" },
+          { "label": "Source on GitHub", "href": "https://github.com/stefanwebb/sound-subsystem" }
+        ]
+      },
+      {
+        "header": "Legal",
+        "items": [
+          { "label": "MIT License", "href": "/resources/legal" },
+          { "label": "Credits", "href": "/resources/legal#credits" }
+        ]
+      }
+    ]
+  },
+  "seo": {
+    "metatags": {
+      "og:site_name": "Sonority Sound System"
+    }
+  },
+  "contextual": {
+    "options": ["copy", "view", "chatgpt", "claude"]
+  },
+  "errors": {
+    "404": {
+      "redirect": false,
+      "title": "This page fell off the end of the tape",
+      "description": "We couldn't find that page. Head back to the [introduction](/) or try search."
+    }
+  }
+}
