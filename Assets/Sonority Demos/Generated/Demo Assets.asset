@@ -45,6 +45,26 @@ MonoBehaviour:
     style: AdLib-era rock, 150 bpm
     midi: {fileID: 11400000, guid: c19ba5f2a822d41d88157be356263caa, type: 2}
     recommendedSynth: 3
+  - title: Wide Fields
+    style: Adaptive overworld theme, D major, 120 bpm (layered)
+    midi: {fileID: -3790078401409264444, guid: 70e97e8a6f0de4e438c705d4f59f3a14, type: 3}
+    recommendedSynth: 0
+  - title: Wide Fields (Battle)
+    style: The battle variant in D minor, same layers
+    midi: {fileID: -3790078401409264444, guid: f97c6e45e3e6c4b5a95010c6c393fb22, type: 3}
+    recommendedSynth: 0
+  - title: Harbour
+    style: Interactive town cue with hooks, 100 bpm
+    midi: {fileID: -3790078401409264444, guid: fbb9c81b3bf474f8aa0114919e43e0d3, type: 3}
+    recommendedSynth: 0
+  - title: Tavern
+    style: 'Interactive town cue: the bard part is a hook'
+    midi: {fileID: -3790078401409264444, guid: 9e5a27968ed494cd4b203f351ed4e8cb, type: 3}
+    recommendedSynth: 0
+  - title: Dungeon
+    style: Layered dungeon piece with a tension layer
+    midi: {fileID: -3790078401409264444, guid: 60fa2a61aa73f4a0ab241f522895c6a8, type: 3}
+    recommendedSynth: 0
   synths:
   - label: SoundFont
     description: SoundFont 2 sampler playing the procedural Sonority GM bank (128 programs + drum kits).

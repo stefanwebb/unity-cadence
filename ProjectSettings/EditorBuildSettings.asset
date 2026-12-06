@@ -20,5 +20,14 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Sonority Demos/Scenes/Synth Playground.unity
     guid: 08a015016145448ebb35e0bdea66b00a
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Adaptive Overworld.unity
+    guid: 574387e00ef444fdb902ced03111b3dd
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Harbour Town.unity
+    guid: 11640724ff4dd47c09157f824e2f7e1b
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Stem Music.unity
+    guid: ca418e667d5a744bfbee4b5fd6a36125
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

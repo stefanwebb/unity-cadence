@@ -11,6 +11,12 @@ namespace Sonority.Demos.Editor
             DemoSceneBuilder.Register(DemoSceneEvents.SceneName, DemoSceneEvents.Build);
             DemoSceneBuilder.Register(DemoSceneJukebox.SceneName, DemoSceneJukebox.Build);
             DemoSceneBuilder.Register(DemoSceneSynth.SceneName, DemoSceneSynth.Build);
+            if (DemoSceneMusic.Available)
+            {
+                DemoSceneBuilder.Register(DemoSceneMusic.OverworldScene, DemoSceneMusic.BuildOverworld);
+                DemoSceneBuilder.Register(DemoSceneMusic.TownScene, DemoSceneMusic.BuildTown);
+                DemoSceneBuilder.Register(DemoSceneMusic.StemScene, DemoSceneMusic.BuildStems);
+            }
         }
     }
 }

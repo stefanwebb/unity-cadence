@@ -33,7 +33,7 @@ namespace Sonority.Demos
                 var band = i < n ? i : n * 2 - 1 - i;
                 var a = i / (float)(n * 2) * Mathf.PI * 2f;
                 var color = DemoUI.Gradient(band / (float)(n - 1));
-                _barMats[i] = DemoMaterials.Create(color * 0.35f, color * 0.8f, 0.8f);
+                _barMats[i] = DemoMaterials.Create(color * 0.15f, color * 0.6f, 0.85f);
                 var bar = DemoMaterials.Primitive(PrimitiveType.Cube, transform, new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius),
                     new Vector3(0.32f, 0.3f, 0.32f), _barMats[i], false);
                 bar.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
@@ -93,7 +93,7 @@ namespace Sonority.Demos
                 p.y = s.y * 0.5f;
                 t.localPosition = p;
                 var c = DemoUI.Gradient(band / (float)(n - 1));
-                DemoMaterials.SetEmission(_barMats[i], c * (0.25f + v * 1.6f));
+                DemoMaterials.SetEmission(_barMats[i], c * (0.3f + v * 1.9f));
             }
 
             var bass = AudioAnalyzer.Bass;

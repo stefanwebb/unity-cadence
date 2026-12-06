@@ -198,6 +198,20 @@ namespace Sonority.Demos.Editor
                 asset = Save(asset, GenPath("Songs", r.Title + ".asset"));
                 a.songs.Add(new DemoSong { title = r.Title, style = r.Style, midi = asset, recommendedSynth = a.FindSynth(r.Synth) });
             }
+            // Pieces from the adaptive-music demos (if present).
+            var extra = new (string file, string title, string style)[]
+            {
+                ("Overworld/Overworld.mid", "Wide Fields", "Adaptive overworld theme, D major, 120 bpm (layered)"),
+                ("Overworld/Battle.mid", "Wide Fields (Battle)", "The battle variant in D minor, same layers"),
+                ("Town/Harbour.mid", "Harbour", "Interactive town cue with hooks, 100 bpm"),
+                ("Town/Tavern.mid", "Tavern", "Interactive town cue: the bard part is a hook"),
+                ("Dungeon/Dungeon.mid", "Dungeon", "Layered dungeon piece with a tension layer"),
+            };
+            foreach (var (file, title, style) in extra)
+            {
+                var midi = AssetDatabase.LoadAssetAtPath<MidiFileAsset>(Root + "/Music/" + file);
+                if (midi != null) a.songs.Add(new DemoSong { title = title, style = style, midi = midi, recommendedSynth = a.FindSynth("SoundFont") });
+            }
         }
 
         private static VolumeProfile BuildVolumeProfile()

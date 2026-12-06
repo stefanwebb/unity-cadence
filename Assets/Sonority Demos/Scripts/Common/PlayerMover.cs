@@ -39,6 +39,16 @@ namespace Sonority.Demos
 
         private void Awake() => _cc = GetComponent<CharacterController>();
 
+        /// <summary>Moves the player instantly (and snaps the camera).</summary>
+        public void Teleport(Vector3 position)
+        {
+            if (_cc == null) _cc = GetComponent<CharacterController>();
+            _cc.enabled = false;
+            transform.position = position;
+            _cc.enabled = true;
+            if (followCamera != null) followCamera.transform.position = position + cameraOffset;
+        }
+
         private void Start()
         {
             if (followCamera != null) followCamera.transform.position = transform.position + cameraOffset;
