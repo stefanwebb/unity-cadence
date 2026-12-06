@@ -68,7 +68,11 @@ namespace StefanWebb.Sound.Events
         /// <summary>Stinger for <see cref="MusicEventAction.PlayStinger"/>.</summary>
         public MusicStinger stinger;
 
-        /// <summary>Subscribes the binding; dispose the result to unsubscribe. Returns null (with a warning) if invalid.</summary>
+        /// <summary>
+        /// Subscribes the binding; dispose the result to unsubscribe. Returns null (with a warning) if the event type
+        /// is invalid, or null (with an error) if a filter is invalid: a broken filter disables the rule rather than
+        /// letting it fire for every event.
+        /// </summary>
         public IDisposable Subscribe(Func<MusicDirector> director, UnityEngine.Object context = null)
         {
             var t = eventType != null ? eventType.Type : null;
@@ -80,8 +84,10 @@ namespace StefanWebb.Sound.Events
             }
             try
             {
-                var relay = typeof(EventMusicRelay<>).MakeGenericType(t);
-                return (IDisposable)Activator.CreateInstance(relay, this, director, context);
+                var relayType = typeof(EventMusicRelay<>).MakeGenericType(t);
+                var relay = (IEventMusicRelay)Activator.CreateInstance(relayType, this, director, context);
+                if (relay.IsSubscribed) return relay;
+                return null; // a filter failed to compile; the relay logged the error and did not subscribe
             }
             catch (Exception ex)
             {
@@ -112,9 +118,14 @@ namespace StefanWebb.Sound.Events
         }
     }
 
+    internal interface IEventMusicRelay : IDisposable
+    {
+        bool IsSubscribed { get; }
+    }
+
     /// <summary>Typed, non-boxing subscription for one <see cref="EventMusicBinding"/>.</summary>
     [Preserve]
-    internal sealed class EventMusicRelay<TEvent> : IDisposable where TEvent : struct, IEvent
+    internal sealed class EventMusicRelay<TEvent> : IEventMusicRelay where TEvent : struct, IEvent
     {
         private readonly EventMusicBinding _binding;
         private readonly Func<MusicDirector> _director;
@@ -133,8 +144,14 @@ namespace StefanWebb.Sound.Events
             if (binding.filters != null)
                 foreach (var f in binding.filters)
                 {
-                    var c = EventFilter<TEvent>.Compile(f, context);
-                    if (c != null) list.Add(c);
+                    if (!EventFilter<TEvent>.TryCompile(f, out var compiled, out var error))
+                    {
+                        Debug.LogError($"[Sonority] Event music binding '{typeof(TEvent).Name}' → {binding.action} '{binding.target}' is DISABLED because its filter on " +
+                                       $"member '{f.member}' is invalid: {error} Fix the filter (or remove it) to enable the binding.", context);
+                        _filters = Array.Empty<EventFilter<TEvent>>();
+                        return; // not subscribed: never fire unfiltered
+                    }
+                    if (compiled != null) list.Add(compiled);
                 }
             _filters = list.ToArray();
             if (binding.action == MusicEventAction.SetParameterFromEvent && !string.IsNullOrEmpty(binding.valueMember))
@@ -148,6 +165,9 @@ namespace StefanWebb.Sound.Events
             }
             _subscription = EventBus.SubscribeTo<TEvent>(OnEvent);
         }
+
+        /// <summary>False if a filter was invalid and the binding did not subscribe.</summary>
+        public bool IsSubscribed => _subscription != null;
 
         private void OnEvent(ref TEvent e)
         {

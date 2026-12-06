@@ -22,7 +22,7 @@ namespace StefanWebb.Sound
         [Tooltip("A MIDI stinger, rendered to audio once through the synthesizer below.")]
         [SerializeField] private MidiFileAsset midi;
 
-        [Tooltip("Synthesizer for the MIDI stinger (empty = a simple sine synth; use the same synth as the music).")]
+        [Tooltip("Synthesizer for the MIDI stinger (empty = the built-in General MIDI SoundFont synth; use the same synth as the music).")]
         [SerializeField] private SynthesizerAsset synthesizer;
 
         [Tooltip("When it plays relative to the music.")]
@@ -51,7 +51,7 @@ namespace StefanWebb.Sound
         /// <summary>The MIDI stinger.</summary>
         public MidiFileAsset Midi { get => midi; set { midi = value; _rendered = null; } }
 
-        /// <summary>Synthesizer for MIDI stingers.</summary>
+        /// <summary>Synthesizer for MIDI stingers (null = the built-in General MIDI SoundFont synth, "Sonority GM").</summary>
         public SynthesizerAsset Synthesizer { get => synthesizer; set { synthesizer = value; _rendered = null; } }
 
         /// <summary>Quantization.</summary>
