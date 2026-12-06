@@ -18,6 +18,14 @@
         "com.unity.modules.terrain": "1.0.0"
       }
     },
+    "com.stefanwebb.sound.munt": {
+      "version": "file:com.stefanwebb.sound.munt",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.stefanwebb.sound": "0.1.0"
+      }
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 2,
