@@ -12,6 +12,7 @@ adaptive music in the style of iMUSE and classic console sequencers. It integrat
 | Path | What it is |
 |---|---|
 | [`Packages/com.stefanwebb.sound`](Packages/com.stefanwebb.sound) | The UPM package ([README](Packages/com.stefanwebb.sound/README.md), [CHANGELOG](Packages/com.stefanwebb.sound/CHANGELOG.md)) |
+| [`Packages/com.stefanwebb.sound.munt`](Packages/com.stefanwebb.sound.munt) | Optional add-on: hardware-accurate MT-32 via Munt's libmt32emu (LGPL, built by you) and your own ROMs |
 | `Assets/Sonority Demos` | Eight demo scenes. Open `Scenes/Sonority Demo Hub.unity` and press Play |
 | [`docs/`](docs) | Mintlify documentation site: guides, concept explainers, cookbook, API reference |
 | `Tools/` | dotnet unit tests for the engine-free core, fast compile checks, and a Unity batch-compile script |

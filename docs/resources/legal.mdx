@@ -55,6 +55,8 @@ Sonority Sound System is released under the **MIT License**. You can use it in c
 
 Sonority doesn't include or derive from code from GPL or LGPL projects such as FluidSynth, Dexed, Munt or Nuked-OPL. Its file readers and synthesis engines were written from published specifications (for example the Standard MIDI File and General MIDI specifications, the SoundFont 2 specification and publicly documented SysEx and register formats) and general knowledge of how the original instruments behave. The synths aim to sound *in the spirit* of the originals; they aren't bit-exact emulators.
 
+The one exception is opt-in: the separate [MT-32 (Munt) add-on](/synthesizers/munt) package (`com.stefanwebb.sound.munt`) calls Munt's LGPL-2.1-or-later `libmt32emu` as a dynamically loaded native library. Its C# wrapper is MIT; neither the library nor any ROM is included in the repository; you build the library yourself and supply your own ROM dumps. If you ship it, follow the LGPL obligations in the add-on's `THIRD-PARTY-NOTICES.md`.
+
 ## Loading your own banks
 
 Sonority can load banks and patches you supply: SoundFont 2 (`.sf2`), DX7 voice banks (`.syx`), Roland-style SysEx setups and OPL instruments (`.sbi`, `.ibk`, `.op2`).

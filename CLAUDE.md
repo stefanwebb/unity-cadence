@@ -12,6 +12,7 @@ This repo is the Unity project that hosts it, plus demos (`Assets/Sonority Demos
 | `Runtime/Unity/**` | `StefanWebb.Sound` | MonoBehaviours, ScriptableObjects, audio hosting. |
 | `Runtime/Events/**` | `StefanWebb.Sound.Events` | Integration with Zero-Alloc Events (`com.stefanwebb.events`, namespace `StefanWebb.Events`). Compiled only when that package is installed (define `SONORITY_EVENTS`). The core package must work without it. |
 | `Editor/**` | `StefanWebb.Sound.Editor` | Importers, inspectors, windows. |
+| `Packages/com.stefanwebb.sound.munt/**` | `StefanWebb.Sound.Munt` (+ `.Editor`) | Optional MT-32 add-on wrapping Munt's LGPL `libmt32emu` via P/Invoke (desktop only). The core must never depend on it. Never commit Munt source, native builds (`Plugins/**`) or ROMs; the package's `.gitignore` covers them. |
 | `Tools/dotnet/CoreTests` | — | xUnit tests for Core. Put tests in a subfolder named after your area. |
 | `Tools/dotnet/UnityCheck.*` | — | Fast compile checks of Runtime/Editor against Unity's DLLs (netstandard2.1, C# 9). |
 
