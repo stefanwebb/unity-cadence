@@ -235,7 +235,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`OPLEnvelopeStage`](/api-reference/core/synths#opl-enums) | enum | Envelope generator stage of an operator. |
     | [`OPLInstrument`](/api-reference/core/synths#oplinstrument) | sealed class | One OPL instrument (patch): two or four operators, feedback and connection, note offsets and an optional fixed note for drums. |
     | [`OPLInstrumentKind`](/api-reference/core/synths#opl-enums) | enum | Voice structure of an `OPLInstrument`. |
-    | [`OPLOperatorParams`](/api-reference/core/synths#oploperatorparams) | struct | The settings of one OPL operator, i.e. |
+    | [`OPLOperatorParams`](/api-reference/core/synths#oploperatorparams) | struct | The settings of one OPL operator: the five register bytes, as fields. |
     | [`OPLPanMode`](/api-reference/core/synths#opl-enums) | enum | How MIDI pan (CC 10) maps to the stereo output. |
     | [`OPLRenderMode`](/api-reference/core/synths#opl-enums) | enum | How the FM engine produces samples at the output rate. |
     | [`OPLSynthesizer`](/api-reference/core/synths#oplsynthesizer) | sealed class | A General MIDI synthesizer built on an OPL2/OPL3-style FM engine, in the spirit of the AdLib and Sound Blaster MIDI drivers of DOS games. |
@@ -267,9 +267,9 @@ Every public type in the package, generated from the source: 391 types in four a
   <Accordion title="StefanWebb.Sound.Music (32)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
-    | [`BeatGrid`](/api-reference/core/music#beatgrid) | readonly struct | A constant-tempo beat grid anchored at a time (e.g. |
+    | [`BeatGrid`](/api-reference/core/music#beatgrid) | readonly struct | A constant-tempo beat grid anchored at a time (such as a segment's first downbeat on the DSP clock). |
     | [`CompiledMarker`](/api-reference/core/music#compiledmarker) | sealed class | A marker of a compiled cue: its tick, the exact text instance the sequencer reports, and its parsed script. |
-    | [`CueMarker`](/api-reference/core/music#cuemarker) | struct | A marker added to a cue from outside the MIDI file (e.g. |
+    | [`CueMarker`](/api-reference/core/music#cuemarker) | struct | A marker added to a cue from outside the MIDI file (from an asset or code). |
     | [`CurveInterpolation`](/api-reference/core/music#curveinterpolation) | enum | How a `MusicCurve` interpolates between keys. |
     | [`InteractiveCue`](/api-reference/core/music#interactivecue) | sealed class | One piece of interactive MIDI music, compiled for the `InteractiveMusicEngine`: a `MidiSequence` plus its parsed markers (labels, decision points, hooks and actions;… |
     | [`InteractiveMusicEngine`](/api-reference/core/music#interactivemusicengine) | sealed class | iMUSE-style interactive MIDI music on top of a `MidiPlaybackEngine`: cues with decision points and hooked markers (see `MarkerScript`), transitions between cues at… |
@@ -278,9 +278,9 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`MarkerScript`](/api-reference/core/music#markerscript) | sealed class | A parsed marker of an interactive cue: the iMUSE-style instructions written into a MIDI Marker (or Cue Point) meta event, or added to the cue from an asset. |
     | [`MusicAction`](/api-reference/core/music#musicaction) | struct | One thing the interactive music engine can do: the "then" part of a hook or queued command. |
     | [`MusicActionType`](/api-reference/core/music#musicactiontype) | enum | What a `MusicAction` does. |
-    | [`MusicCommand`](/api-reference/core/music#musiccommand) | sealed class | An entry of the interactive music command queue: "when X happens in the music, do these actions", e.g. |
+    | [`MusicCommand`](/api-reference/core/music#musiccommand) | sealed class | An entry of the interactive music command queue: "when X happens in the music, do these actions". |
     | [`MusicCommandCondition`](/api-reference/core/music#musiccommandcondition) | enum | When a queued `MusicCommand` runs. |
-    | [`MusicCurve`](/api-reference/core/music#musiccurve) | sealed class | A simple engine-free curve mapping a game parameter (e.g. |
+    | [`MusicCurve`](/api-reference/core/music#musiccurve) | sealed class | A simple engine-free curve mapping a game parameter (such as danger 0–1) to a value (such as a layer volume). |
     | [`MusicHookTable`](/api-reference/core/music#musichooktable) | sealed class | The game-controlled hook variables of the interactive music system (in the spirit of iMUSE hooks). |
     | [`MusicLayer`](/api-reference/core/music#musiclayer) | sealed class | A named group of instruments that fades as one (MIDI channels or audio stems). |
     | [`MusicParameterMapping`](/api-reference/core/music#musicparametermapping) | sealed class | Maps a continuous game parameter onto a layer's volume through a curve. |
@@ -294,7 +294,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`MusicTimingUtility`](/api-reference/core/music#musictimingutility) | static class | Helpers for the music enums. |
     | [`ParameterBlend`](/api-reference/core/music#parameterblend) | enum | How several sources of a layer's volume combine (see `MusicParameterMapping`). |
     | [`PositionMapping`](/api-reference/core/music#positionmapping) | enum | Where playback starts in the destination when switching songs, cues or segments. |
-    | [`SegmentEvent`](/api-reference/core/music#segmentevent) | struct | A scheduling instruction for the audio host (e.g. |
+    | [`SegmentEvent`](/api-reference/core/music#segmentevent) | struct | A scheduling instruction for the audio host (`AudioSource.PlayScheduled` / `SetScheduledEndTime`). |
     | [`SegmentEventType`](/api-reference/core/music#segmenteventtype) | enum | Kinds of `SegmentEvent`. |
     | [`SegmentScheduler`](/api-reference/core/music#segmentscheduler) | sealed class | Horizontal re-sequencing of pre-rendered music segments, engine-free: decides which segment instance plays when on a sample-accurate clock (Unity's DSP time), handles… |
     | [`TransitionRule`](/api-reference/core/music#transitionrule) | sealed class | How to get from one cue (or segment) to another: when, optionally through a composed bridge, and where the destination starts. |
@@ -334,15 +334,15 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`AmbientZone.OneShot`](/api-reference/unity/sound-effects#ambientzone) | sealed class (nested) | A randomly scattered one-shot. |
     | [`AmbientZone.ZoneShape`](/api-reference/unity/sound-effects#ambientzone) | enum (nested) | How the zone volume is defined. |
     | [`AudioOcclusion`](/api-reference/unity/sound-effects#audioocclusion) | sealed class | Muffles sounds that are blocked from the AudioListener by geometry. |
-    | [`DuckingRule`](/api-reference/unity/sound-effects#duckingrule) | sealed class | "While anything plays on the owning bus, turn `target` down by `duckDb`." Lives in `SoundBus`'s ducking list; e.g. |
-    | [`EventFieldFilter`](/api-reference/unity/events#eventfieldfilter) | sealed class | A condition on a public field or property of a game event, e.g. |
+    | [`DuckingRule`](/api-reference/unity/sound-effects#duckingrule) | sealed class | "While anything plays on the owning bus, turn `target` down by `duckDb`." Lives in `SoundBus`'s ducking list. |
+    | [`EventFieldFilter`](/api-reference/unity/events#eventfieldfilter) | sealed class | A condition on a public field or property of a game event, like `Rare == true`. |
     | [`FilterOperator`](/api-reference/unity/events#filteroperator) | enum | Comparison used by an `EventFieldFilter`. |
     | [`FootstepPlayer`](/api-reference/unity/sound-effects#footstepplayer) | sealed class | Plays surface-dependent footsteps (and landings) for a character. |
     | [`FootstepPlayer.TriggerMode`](/api-reference/unity/sound-effects#footstepplayer) | enum (nested) | What triggers steps. |
     | [`MinMaxRangeAttribute`](/api-reference/unity/sound-effects#event-integration-helpers) | sealed class | Draws a `Vector2` field as a min/max range slider (x = min, y = max) in the Inspector. |
     | [`SerializableTypeReference`](/api-reference/unity/events#serializabletypereference) | class | A serializable reference to a `Type`, stored as "Namespace.Type, AssemblyName". |
     | [`SfxrClipAsset`](/api-reference/unity/sound-effects#sfxrclipasset) | sealed class | A procedural sound effect stored as `SfxrParams` (a few hundred bytes) that generates its `AudioClip` on first use and caches it. |
-    | [`SoundBus`](/api-reference/unity/sound-effects#soundbus) | sealed class | A mixing bus: a named volume control in a hierarchy (e.g. |
+    | [`SoundBus`](/api-reference/unity/sound-effects#soundbus) | sealed class | A mixing bus: a named volume control in a hierarchy (Master, Music, SFX...) with mute, solo, ducking and fades. |
     | [`SoundBusRouting`](/api-reference/unity/sound-effects#soundbusrouting) | sealed class | Routes AudioSources that are not played by the `SoundManager` (music and MIDI players, synthesizers, video, legacy sources) through a `SoundBus`: every frame it sets… |
     | [`SoundEmitter`](/api-reference/unity/sound-effects#soundemitter) | sealed class | Plays a `SoundEvent` from a GameObject: automatically on enable, start, disable, destroy, collisions or triggers, or from code/UnityEvents via `Play`. |
     | [`SoundEmitterTrigger`](/api-reference/unity/sound-effects#soundemitter) | enum | When a `SoundEmitter` plays automatically (flags; combine freely). |
@@ -362,10 +362,10 @@ Every public type in the package, generated from the source: 391 types in four a
   <Accordion title="StefanWebb.Sound · MIDI and synthesizers (22)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
-    | [`ChannelSynthOverride`](/api-reference/unity/midi-and-synths#channelsynthoverride) | sealed class | Routes a range of MIDI channels of a `MidiPlayer` to a different synthesizer, e.g. |
+    | [`ChannelSynthOverride`](/api-reference/unity/midi-and-synths#channelsynthoverride) | sealed class | Routes a range of MIDI channels of a `MidiPlayer` to a different synthesizer. |
     | [`ChipSynthesizerAsset`](/api-reference/unity/midi-and-synths#chipsynthesizerasset) | sealed class | Creates a `ChipSynthesizer`: a chiptune programmable sound generator with pulse, triangle, noise and wavetable channels and tracker-style instruments. |
     | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) | sealed class | Configures a `DX7Synthesizer`: a DX7-compatible 6-operator FM synth, 16-part multitimbral. |
-    | [`MidiFileAsset`](/api-reference/unity/midi-and-synths#midifileasset) | sealed class | A Standard MIDI File in the project (.mid, .midi, .rmi, .kar import as this), or created at runtime from a `MidiFile` (e.g. |
+    | [`MidiFileAsset`](/api-reference/unity/midi-and-synths#midifileasset) | sealed class | A Standard MIDI File in the project (.mid, .midi, .rmi, .kar import as this), or created at runtime from a `MidiFile` or `MidiBuilder`. |
     | [`MidiPlayer`](/api-reference/unity/midi-and-synths#midiplayer) | sealed class | Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synthesizer on this GameObject's `AudioSource`, sample-accurately, with looping, tempo,… |
     | [`MT32Display`](/api-reference/unity/midi-and-synths#mt32display) | sealed class | Main-thread view of a running MT-32 synthesizer's LCD, for game UI. |
     | [`MT32DisplayReadout`](/api-reference/unity/midi-and-synths#mt32displayreadout) | sealed class | Mirrors the LCD of a running MT-32 synthesizer into a `UnityEvent\{T\}`, so a UI label can show it without code (wire `onTextChanged` to a Text/TMP "text" setter). |
@@ -429,16 +429,16 @@ Every public type in the package, generated from the source: 391 types in four a
   <Accordion title="StefanWebb.Sound.Events (54)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
-    | [`DuckBusRequest`](/api-reference/unity/events#duckbusrequest) | struct | Ducks a bus temporarily (e.g. |
+    | [`DuckBusRequest`](/api-reference/unity/events#duckbusrequest) | struct | Ducks a bus temporarily (for example, music under a cutscene line). |
     | [`EventFilter<TEvent>`](/api-reference/unity/events#eventfilter) | abstract class | A compiled `EventFieldFilter` for one event type. |
     | [`EventMemberReader<TEvent, TValue>`](/api-reference/unity/events#eventmemberreader) | abstract class | Reads a member of type `TValue` from an event struct passed by reference, without boxing where possible. |
     | [`EventMembers`](/api-reference/unity/events#eventmembers) | static class | Builds cached member readers for event structs: through `IPositionalEvent` (constrained call), a property getter (open-instance delegate), an unmanaged field (direct… |
-    | [`EventMusicBinding`](/api-reference/unity/events#eventmusicbinding) | sealed class | "When game event X is raised (and its fields match), change the music": e.g. |
+    | [`EventMusicBinding`](/api-reference/unity/events#eventmusicbinding) | sealed class | "When game event X is raised (and its fields match), change the music." Used by `MusicEventMap`. |
     | [`EventPosition<TEvent>`](/api-reference/unity/events#eventposition) | static class | Per-event-type cache of the position reader (see `CreatePositionReader\{TEvent\}`). |
     | [`EventSoundBinding`](/api-reference/unity/events#eventsoundbinding) | sealed class | "When event type X is raised (and the filters match), play sound Y" — the designer-facing rule used by `SoundEventTrigger` and `EventSoundMap`. |
     | [`EventSoundMap`](/api-reference/unity/events#eventsoundmap) | sealed class | A reusable asset listing game events and the sounds they trigger (event type → sound, with optional filters). |
     | [`EventTypeReference`](/api-reference/unity/events#eventtypereference) | sealed class | A serializable reference to a Zero-Alloc Events event type (a struct implementing `IEvent`). |
-    | [`FadeMidiChannelRequest`](/api-reference/unity/events#midi-requests) | struct | Asks a player to fade a channel's volume multiplier (e.g. |
+    | [`FadeMidiChannelRequest`](/api-reference/unity/events#midi-requests) | struct | Asks a player to fade a channel's volume multiplier (for example, to bring in a layer). |
     | [`IPositionalEvent`](/api-reference/unity/events#ipositionalevent) | interface | Optional interface for game event structs that happen at a place. |
     | [`JumpMidiRequest`](/api-reference/unity/events#midi-requests) | struct | Asks a player to jump to a marker, now or at a musical moment. |
     | [`MidiBarStarted`](/api-reference/unity/events#midi-notifications) | struct | A bar started. |
@@ -470,10 +470,10 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`PlaySoundRequest`](/api-reference/unity/events#playsoundrequest) | struct | Asks the sound system to play a `SoundEvent`. |
     | [`PlayStingerRequest`](/api-reference/unity/events#playstingerrequest) | struct | Plays a stinger aligned to the music. |
     | [`RefGetter<TEvent, TValue>`](/api-reference/unity/events#refgetter) | delegate | Open-instance getter over a struct passed by reference. |
-    | [`SetBusVolumeRequest`](/api-reference/unity/events#setbusvolumerequest) | struct | Sets (or fades) a bus's live volume, e.g. |
+    | [`SetBusVolumeRequest`](/api-reference/unity/events#setbusvolumerequest) | struct | Sets (or fades) a bus's live volume. |
     | [`SetMusicHookRequest`](/api-reference/unity/events#setmusichookrequest) | struct | Arms (non-zero) or disarms (0) an interactive-music hook. |
-    | [`SetMusicParameterRequest`](/api-reference/unity/events#setmusicparameterrequest) | struct | Sets a continuous music parameter (e.g. |
-    | [`SetMusicStateRequest`](/api-reference/unity/events#setmusicstaterequest) | struct | Asks the music to change state (e.g. |
+    | [`SetMusicParameterRequest`](/api-reference/unity/events#setmusicparameterrequest) | struct | Sets a continuous music parameter (such as danger 0–1). |
+    | [`SetMusicStateRequest`](/api-reference/unity/events#setmusicstaterequest) | struct | Asks the music to change state (such as Explore or Battle). |
     | [`SoundEventBusListener`](/api-reference/unity/events#soundeventbuslistener) | static class | Connects the Zero-Alloc Events bus to the sound system. |
     | [`SoundEventTrigger`](/api-reference/unity/events#soundeventtrigger) | sealed class | No-code "play a sound when a game event happens": pick event types from a dropdown of every `IEvent` struct in the project, assign sounds, optionally add field… |
     | [`SoundFinished`](/api-reference/unity/events#soundfinished) | struct | Notification: a sound finished, was stopped or was stolen. |
@@ -503,7 +503,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`InteractiveMusicPlayerEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `InteractiveMusicPlayer`: the regular fields, compile warnings and live status in play mode. |
     | [`InteractiveSongEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `InteractiveSong`: the usual fields plus a validation report, a per-cue overview of decision points, hooks and actions (from the MIDI files and the… |
     | [`LayeredMusicPlayerEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `LayeredMusicPlayer`: the regular fields plus live status in play mode. |
-    | [`MidiFileAssetEditor`](/api-reference/unity/editor#midi-file-inspector) | sealed class | Inspector for `MidiFileAsset`s that were not imported from a .mid file (e.g. |
+    | [`MidiFileAssetEditor`](/api-reference/unity/editor#midi-file-inspector) | sealed class | Inspector for `MidiFileAsset`s that were not imported from a .mid file (created from code). |
     | [`MidiFileImporter`](/api-reference/unity/editor#importers) | sealed class | Imports Standard MIDI Files (.mid, .midi, .kar) and RIFF MIDI (.rmi) as `MidiFileAsset`. |
     | [`MidiFileImporterEditor`](/api-reference/unity/editor#midi-tools) | sealed class | Inspector for imported MIDI files: song information, tracks, markers, loop points and preview. |
     | [`MidiPlayerEditor`](/api-reference/unity/editor#midi-tools) | sealed class | Inspector for `MidiPlayer`: settings grouped with events folded away, an edit-mode preview, and in Play mode transport controls, a seekable position bar and a… |
@@ -516,7 +516,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`OPLBankAssetEditor`](/api-reference/unity/editor#opl) | sealed class | Inspector for `OPLBankAsset`: lists melodic and percussion instruments with search, operator details, per-instrument audition, export of the bank to .op2/.wopl/.ibk… |
     | [`OPLBankImporter`](/api-reference/unity/editor#importers) | sealed class | Imports OPL instrument banks (`.op2` DMX/GENMIDI, `.wopl`, `.ibk`, `.sbi`) as `OPLBankAsset`s for the `OPLSynthesizerAsset`. |
     | [`OPLSynthesizerAssetEditor`](/api-reference/unity/editor#opl) | sealed class | Inspector for `OPLSynthesizerAsset`: the settings plus audition of a demo phrase or any program. |
-    | [`SerializableTypeReferenceDrawer`](/api-reference/unity/editor#property-drawers) | sealed class | Searchable type picker for `SerializableTypeReference` fields (e.g. |
+    | [`SerializableTypeReferenceDrawer`](/api-reference/unity/editor#property-drawers) | sealed class | Searchable type picker for `SerializableTypeReference` fields (event type dropdowns). |
     | [`SfxAssetMenus`](/api-reference/unity/editor#public-helpers) | static class | Asset-creation menu items for the sound-effects system. |
     | [`SfxGeneratorWindow`](/api-reference/unity/editor#sfx-generator) | sealed class | Window ▸ Sonority ▸ SFX Generator: design procedural sound effects. |
     | [`SfxrClipAssetEditor`](/api-reference/unity/editor#inspectors) | sealed class | Inspector for `SfxrClipAsset`: waveform, play, preset quick-picks and a link to the SFX Generator. |
