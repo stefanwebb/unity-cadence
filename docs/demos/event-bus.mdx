@@ -1,0 +1,228 @@
+---
+title: "Event Bus Integration"
+sidebarTitle: "Event Bus Integration"
+description: "An auto-playing mini game raises Zero-Alloc Events, and sounds are bound to them three ways. MIDI beats, bars and markers come back over the bus and drive the gameplay."
+icon: "radio-tower"
+---
+
+In this scene, gameplay and audio only talk through the event bus. A small arena game plays itself: a ball chases coins, bumps into enemies, jumps, and doors open and close. The game code has no references to audio. It raises [Zero-Alloc Events](https://github.com/stefanwebb/unity-events), and sounds are bound to those events in three ways. Events also travel the other way: the music's beats, bars and markers go onto the bus, and they light the floor, turn coins into gems and recolour the arena.
+
+<Frame caption="Event Bus Integration: the live event log on the left, with each event's sound and binding style. On the right are the binding counters, the music position and the bus's own debug table.">
+  <img src="/images/demos/event-bus-integration.jpg" alt="Event Bus Integration scene with a scrolling event log beside a top-down arena with a glowing ball, coins and enemies" />
+</Frame>
+
+## What it demonstrates
+
+<Columns cols={2}>
+  <Card title="SoundOnEvent<T>" icon="code-xml" href="/events/sound-on-event">
+    Typed components in code. `CoinSound` climbs a pentatonic scale with your combo, and `JumpSound` gets louder for higher jumps.
+  </Card>
+  <Card title="Designer event sounds" icon="mouse-pointer-click" href="/events/designer-event-sounds">
+    A `SoundEventTrigger` with field filters. Hits with Damage below 50 play a light hit, 50 and above play a heavy hit, and a defeat plays a burst.
+  </Card>
+  <Card title="Request events" icon="send" href="/events/request-events">
+    Doors raise `PlaySoundRequest.At`. The power-up plays a loop with `.WithId(4242)` and stops it with `StopSoundRequest.ById`.
+  </Card>
+  <Card title="Music events" icon="music" href="/events/music-events">
+    A `MidiPlayerEventBridge` puts `MidiBeat`, `MidiBarStarted` and `MidiMarkerReached` on the bus. An `EventSoundMap` plays a whoosh at each new section.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/Event Bus Integration.unity` and press **Play**, or click **Event Bus Integration** in the [demo hub](/demos/overview). The game starts on its own, so you can watch, or jump in with the keys below. The music is *Pixel Parade*, a chiptune march played on the Chip synth.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| <kbd>Space</kbd> | Make the ball jump (raises `PlayerJumped`) |
+| <kbd>H</kbd> | Force a heavy hit on the nearest enemy (raises `EnemyHit` with Damage of 50 or more) |
+| <kbd>D</kbd> | Open every closed door (raises `DoorOpened` and a `PlaySoundRequest` for each) |
+| <kbd>O</kbd> | Spawn the power-up orb, which plays a looping sound |
+| <kbd>P</kbd> | Pause the game. Gameplay events stop, but the music and its events keep going |
+| <kbd>C</kbd> | Clear the event log |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+## Try this
+
+<Steps>
+  <Step title="Read the log">
+    The **live event log** lists every event raised on the bus, newest first, with its data, for example `EnemyHit  Snapjaw  Damage=37`. If the event played a sound, the line under it shows the sound's name and a badge for how it was bound: **TYPED**, **TRIGGER**, **REQUEST** or **MAP**.
+  </Step>
+  <Step title="Collect a coin combo">
+    Watch the ball pick up coins in quick succession. Each `CoinCollected` has a `Combo` value, and `CoinSound` uses it to pitch the coin sound up a major pentatonic scale. Coins picked up within 1.6 s of each other count toward the combo.
+  </Step>
+  <Step title="Compare light and heavy hits">
+    When the ball bumps an enemy, the game raises `EnemyHit` with random damage. Press <kbd>H</kbd> to force a big one. The log shows **Light Hit** for Damage below 50 and **Heavy Hit** for 50 and above. The difference comes from two filter rows on one `SoundEventTrigger`, with no code.
+  </Step>
+  <Step title="Open the doors">
+    Press <kbd>D</kbd>. Each door raises `DoorOpened` for the game and then a `PlaySoundRequest` for its creak. The request lines in the log are cyan, and their sounds carry the **REQUEST** badge.
+  </Step>
+  <Step title="Grab the power-up">
+    Press <kbd>O</kbd>. The orb's sparkle loop starts with a `PlaySoundRequest` that follows the orb and carries `Id=4242`. When the ball collects it, a `StopSoundRequest` with `Id=4242` fades the loop out over 0.2 s, and a power-up sound plays.
+  </Step>
+  <Step title="Watch the music drive the game">
+    The **music → gameplay** panel shows the bar and beat, with four beat lights. Every `MidiBeat` lights a column of floor tiles, and the whole floor flashes on the downbeat. Every `MidiBarStarted` turns one coin into a cyan gem worth 50. When the song reaches the **A** or **B** marker, the arena changes colour and a whoosh plays from the `EventSoundMap`.
+  </Step>
+  <Step title="Pause the game">
+    Press <kbd>P</kbd>. The gameplay events stop, but `MidiBarStarted` and `MidiMarkerReached` keep arriving, because the music is a separate publisher on the same bus.
+  </Step>
+  <Step title="Check the bus's own numbers">
+    The **event bus debugger** panel calls `EventBus.GetDebugInfo()` every half second. It shows each event type, how many times it was raised and how many listeners it has. Open **Window > Analysis > Event Bus Debugger** for the same information in the Editor.
+  </Step>
+</Steps>
+
+## How it's built
+
+The scene is built by `Editor/DemoSceneEvents.cs`. The game is `Scripts/EventBus/ArenaGame.cs`, and it only uses `EventBus.Raise`. The panels are in `EventBusController.cs`. The events are plain structs in `DemoEvents.cs`:
+
+```csharp Scripts/EventBus/DemoEvents.cs
+public struct CoinCollected : IEvent, IPositionalEvent
+{
+    /// <summary>Where the coin was.</summary>
+    public Vector3 Where;
+    /// <summary>Score value (10 = coin, 50 = gem).</summary>
+    public int Value;
+    /// <summary>Coins collected in quick succession (0 = first).</summary>
+    public int Combo;
+    /// <inheritdoc />
+    public Vector3 Position => Where;
+}
+```
+
+`IPositionalEvent` tells the sound bindings where to play the sound.
+
+<Tabs>
+  <Tab title="1. Typed component" icon="code-xml">
+    `CoinSound` and `JumpSound` derive from `SoundOnEvent<T>` and sit on a "Sound Bindings" GameObject. Each one overrides the hooks it needs:
+
+    ```csharp Scripts/EventBus/CoinSound.cs
+    public sealed class CoinSound : SoundOnEvent<CoinCollected>
+    {
+        private static readonly int[] Steps = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 };
+
+        /// <inheritdoc />
+        protected override float GetVolume(ref CoinCollected e) => e.Value >= 50 ? 1f : 0.75f;
+
+        /// <inheritdoc />
+        protected override SoundHandle PlaySound(SoundEvent evt, ref CoinCollected e)
+        {
+            var semis = Steps[Mathf.Clamp(e.Combo, 0, Steps.Length - 1)] + (e.Value >= 50 ? 12 : 0);
+            return SoundManager.Instance.Play(evt, e.Position, GetVolume(ref e), Mathf.Pow(2f, semis / 12f));
+        }
+    }
+    ```
+
+    ```csharp Scripts/EventBus/JumpSound.cs
+    public sealed class JumpSound : SoundOnEvent<PlayerJumped>
+    {
+        /// <inheritdoc />
+        protected override bool ShouldPlay(ref PlayerJumped e) => e.Height > 0.3f;
+
+        /// <inheritdoc />
+        protected override float GetVolume(ref PlayerJumped e) => Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(0.5f, 2.5f, e.Height));
+    }
+    ```
+  </Tab>
+  <Tab title="2. Designer trigger" icon="mouse-pointer-click">
+    A `SoundEventTrigger` holds three bindings for `EnemyHit`, told apart by filters. In the Inspector these are dropdowns. The builder fills them in code:
+
+    ```csharp Editor/DemoSceneEvents.cs
+    trigger.Bindings.Add(new EventSoundBinding
+    {
+        eventType = EventTypeReference.Of<EnemyHit>(), sound = light,
+        filters = { new EventFieldFilter { member = "Damage", op = FilterOperator.Less, value = "50" } },
+    });
+    trigger.Bindings.Add(new EventSoundBinding
+    {
+        eventType = EventTypeReference.Of<EnemyHit>(), sound = heavy,
+        filters = { new EventFieldFilter { member = "Damage", op = FilterOperator.GreaterOrEqual, value = "50" } },
+    });
+    trigger.Bindings.Add(new EventSoundBinding
+    {
+        eventType = EventTypeReference.Of<EnemyHit>(), sound = defeat, volume = 0.9f,
+        filters = { new EventFieldFilter { member = "Defeated", op = FilterOperator.Equal, value = "true" } },
+    });
+    ```
+
+    <Note>
+      `EnemyHit` holds a string (`Enemy`), so the fields that filters read are **properties**. The comment in `DemoEvents.cs` explains why: reading plain fields on that struct would box it.
+    </Note>
+  </Tab>
+  <Tab title="3. Sound requests" icon="send">
+    The game asks for door and power-up sounds itself by raising request events. Sonority's `SoundEventBusListener` installs itself when Play mode starts and plays them through the `SoundManager`, so the game never needs a reference to either:
+
+    ```csharp Scripts/EventBus/ArenaGame.cs
+    EventBus.Raise(new DoorOpened { Position = d.T.position, Door = d.Name, Open = d.Open });
+    // Binding #3: the door asks for its own sound with a request event.
+    var snd = d.Open ? doorOpenSound : doorCloseSound;
+    if (snd != null) EventBus.Raise(PlaySoundRequest.At(snd, d.T.position));
+    ```
+
+    The power-up's loop gets an id when it starts, so a later request can stop it:
+
+    ```csharp Scripts/EventBus/ArenaGame.cs
+    // SpawnOrb
+    if (powerUpLoop != null) EventBus.Raise(PlaySoundRequest.Following(powerUpLoop, _orb).WithId(PowerUpSoundId));
+
+    // On pickup
+    EventBus.Raise(new PowerUpCollected { Position = _orb.position, Duration = 3f });
+    EventBus.Raise(StopSoundRequest.ById(PowerUpSoundId, 0.2f));
+    if (powerUpCollect != null) EventBus.Raise(PlaySoundRequest.At(powerUpCollect, _orb.position));
+    ```
+  </Tab>
+  <Tab title="4. Event Sound Map" icon="map">
+    An `EventSoundMap` is a shared asset of bindings that any trigger can include. This one maps the music's markers to a non-positional whoosh, and the trigger lists it under **Maps**:
+
+    ```csharp Editor/DemoSceneEvents.cs
+    map.bindings.Add(new EventSoundBinding { eventType = EventTypeReference.Of<MidiMarkerReached>(), sound = whoosh, position = SoundPositionMode.NonPositional });
+    // ...
+    trigger.Maps.Add(map);
+    ```
+  </Tab>
+</Tabs>
+
+### Music to gameplay
+
+The `MidiPlayer` that plays *Pixel Parade* has a `MidiPlayerEventBridge` with **Player Id** set to `Arena Music`. The game subscribes to the bridged events like any others, and checks the id so it only reacts to its own song:
+
+```csharp Scripts/EventBus/ArenaGame.cs
+_subs.Add(EventBus.SubscribeTo<MidiBeat>(OnBeat));
+_subs.Add(EventBus.SubscribeTo<MidiBarStarted>(OnBar));
+_subs.Add(EventBus.SubscribeTo<MidiMarkerReached>(OnMarker));
+
+// ...
+
+private void OnBar(ref MidiBarStarted e)
+{
+    if (e.PlayerId != musicPlayerId) return;
+    // Every bar one coin turns into a gem worth 50: the music feeds the gameplay.
+    var candidates = _coins.FindAll(c => c.Active && !c.Gem);
+    foreach (var c in _coins) if (c.Gem) SetGem(c, false);
+    if (candidates.Count > 0) SetGem(candidates[UnityEngine.Random.Range(0, candidates.Count)], true);
+}
+```
+
+The song was written with `MidiBuilder` and has markers for its sections: `Intro`, `A` at bar 3 and `B` at bar 11, with loop points around A and B. `OnMarker` ignores the loop markers and changes the arena's accent colour for each section.
+
+### Matching sounds to events in the log
+
+The log uses two public hooks. `EventBusController` subscribes to every event type at execution order -500, before the sound bindings, so each event's line is written before its sound starts. `SoundManager.SoundStarted` then reports each sound that plays, and the controller adds it under the most recent line.
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="Event bus overview" icon="radio-tower" href="/events/overview">
+    How Sonority uses Zero-Alloc Events, and when to choose each binding style.
+  </Card>
+  <Card title="Beat-synced gameplay" icon="timer" href="/cookbook/beat-synced-gameplay">
+    Pulse lights, spawn hazards and judge rhythm input from the beat.
+  </Card>
+  <Card title="MIDI player" icon="play" href="/midi/midi-player">
+    The component that plays the arena music and raises its events.
+  </Card>
+  <Card title="Adaptive Overworld" icon="map" href="/demos/adaptive-overworld">
+    The same bus driving adaptive music through a `MusicEventMap`.
+  </Card>
+</Columns>

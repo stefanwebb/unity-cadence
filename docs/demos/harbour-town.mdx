@@ -1,0 +1,203 @@
+---
+title: "Harbour Town"
+sidebarTitle: "Harbour Town"
+description: "Interactive MIDI in the style of iMUSE. Walk between four locations and each move queues a transition that waits for the next decision point, plays a composed bridge, and lands without a seam. Characters and switches arm hooks."
+icon: "anchor"
+---
+
+In the early 1990s, LucasArts' iMUSE system let the music follow the player around a game world without ever cutting off mid-phrase. Harbour Town does the same with Sonority's `InteractiveMusicPlayer`. The town has four locations, each with its own piece of music. When you walk to a new one, the transition waits for the next **decision point** written into the MIDI, then plays a short composed **bridge** that leads into the next piece. A guard, a bard, the fog and a lighthouse beam arm **hooks** that change the music while it plays. You can switch the whole score to an MT-32 and watch the location names appear on its LCD.
+
+<Frame caption="Harbour Town, halfway through the bridge from the Harbour to the Market. The hooks panel shows fog and suspicious armed, the log shows the queued transition, and the timeline shows the decision points.">
+  <img src="/images/demos/harbour-town.jpg" alt="Harbour Town with a transition card reading Harbour to Market, a hooks panel, an event log and a cue timeline" />
+</Frame>
+
+## What it demonstrates
+
+<Columns cols={2}>
+  <Card title="Interactive MIDI" icon="git-branch" href="/adaptive-music/interactive-midi">
+    Cues, decision points, composed bridges and hooks in an `InteractiveSong` asset.
+  </Card>
+  <Card title="From iMUSE to Ocarina" icon="history" href="/adaptive-music/from-imuse-to-ocarina">
+    Why music that waits for the right moment sounds so much better than a crossfade.
+  </Card>
+  <Card title="SysEx and the LCD" icon="monitor-speaker" href="/synthesizers/la/sysex-and-display">
+    On the MT-32, each location's name appears on the front-panel display.
+  </Card>
+  <Card title="MIDI player" icon="play" href="/midi/midi-player">
+    The interactive player runs on a `MidiPlayer`, so it can use any synthesizer.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/Harbour Town.unity` and press **Play**, or click **Harbour Town** in the [demo hub](/demos/overview). You start at the Harbour, and the Harbour cue plays on the SoundFont synth.
+
+The town is a square, with a road around the edge:
+
+```text
+   Lighthouse ───────── Tavern
+       │                   │
+       │                   │
+    Harbour ─────────── Market
+```
+
+Neighbouring locations have a composed bridge in each direction. Crossing diagonally, between the Harbour and the Tavern or between the Market and the Lighthouse, uses the song's default transition instead: it still waits for a decision point, but has no bridge.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk. Coming within 7 m of a location requests its cue |
+| <kbd>F</kbd> | Toggle fog over the town, which arms the `fog` hook |
+| <kbd>L</kbd> | Toggle the `lift` hook |
+| <kbd>E</kbd> | Light or put out the lighthouse beacon, which arms the `beam` hook. Works near the lighthouse |
+| <kbd>M</kbd> | Switch between the SoundFont and MT-32 synths |
+| **Go to …** buttons | Teleport to a location and request its cue |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+### Hooks
+
+| Hook | Armed by | What it does in the music |
+| --- | --- | --- |
+| `fog` | <kbd>F</kbd> | **Harbour:** the accordion melody recedes. A part-volume hook, checked at bars 1 and 5 |
+| `lift` | <kbd>L</kbd> | **Harbour:** the last phrase is lifted a whole tone. A transpose hook, checked at bar 7 |
+| `suspicious` | Standing near the guard in the Market | **Market:** switches to the sneaky variation at the next phrase. A jump hook |
+| `bard` | Standing near the bard in the Tavern | **Tavern:** the recorder part plays from the next phrase. A part-enable hook |
+| `beam` | <kbd>E</kbd> at the lighthouse | **Lighthouse:** the glockenspiel beam motif plays. A part-enable hook |
+
+## Try this
+
+<Steps>
+  <Step title="Walk to the Market">
+    Walk east along the road. When you get close, the **transition** card shows `→ Market` in cyan, and the text tells you how long until the next decision point and which bar and beat the music is on now. On the **cue timeline**, the amber flags are decision points and the cyan flag shows where the transition will land.
+  </Step>
+  <Step title="Listen for the bridge">
+    When the playhead reaches the flag, the card changes to `♫ Harbour → Market`. That's the bridge `Harbour_To_Market`, a short piece composed to lead from one tune into the other. When it ends, the card flashes amber and the Market cue begins. The log on the right records each step: `RequestCue`, `TransitionScheduled`, `DecisionPoint`, `BridgeStarted` and `CueChanged`.
+  </Step>
+  <Step title="Get the guard's attention">
+    Walk up to the guard in the middle of the Market. His label says *Guard (arms 'suspicious')*. The hook shows **ARMED**, and at the next phrase the music switches to its sneaky variation. Walk away and it switches back.
+  </Step>
+  <Step title="Meet the bard">
+    Walk on to the Tavern and stand near the bard. The recorder joins from the next phrase. The tavern windows pulse on the beat.
+  </Step>
+  <Step title="Light the beacon">
+    Walk to the Lighthouse and press <kbd>E</kbd>. The beam starts sweeping and the glockenspiel motif joins at the next phrase.
+  </Step>
+  <Step title="Bring in the fog">
+    Go back to the Harbour, press <kbd>F</kbd> and watch the fog roll in. The accordion melody pulls back at the next fog checkpoint. Press <kbd>L</kbd> as well and the last phrase comes back a whole tone higher.
+  </Step>
+  <Step title="Cut across the square">
+    From the Harbour, click **Go to Tavern**. There's no bridge for this diagonal, so the default transition changes cue at the next decision point without one. Compare it with the composed bridges.
+  </Step>
+  <Step title="Play it on an MT-32">
+    Press <kbd>M</kbd>. The same cues now play on the MT-32, and an **MT-32 display** panel shows `~ Tavern ~`, or wherever you are. Each time a transition lands, the new location's name is sent to the LCD.
+  </Step>
+</Steps>
+
+## How it's built
+
+`Editor/DemoSceneMusic.cs` creates the same **Music System** as the [Adaptive Overworld](/demos/adaptive-overworld): a `MusicDirector` and `StingerPlayer`, a `MusicClock` and a `MusicEventBridge`. Here the player is the `Town Interactive Music` prefab, an `InteractiveMusicPlayer` on a `MidiPlayer`. The director's switch fade is set to 0.5 s. The town, the characters and the panels are in `Scripts/Music/TownController.cs`.
+
+### The song asset
+
+All the musical decisions are in one `InteractiveSong` asset, `Music/Town/Town Suite.asset`. It lists:
+
+- **Cues**: four looping location pieces (`Harbour`, `Market`, `Tavern`, `Lighthouse`) and eight bridges such as `Harbour_To_Market`. Each is a `.mid` file under `Music/Town`.
+- **Parts**: named groups of channels (`bass`, `chords`, `melody`, `harp`, `beam`, `bard`, `drums`) that hooks and commands can address.
+- **Hooks**: `fog`, `lift`, `suspicious`, `bard` and `beam`, with descriptions.
+- **Transitions**: one for each direction between neighbours, timed on the next decision point and using the matching bridge:
+
+```csharp Music/Editor/MusicDemoAssetBuilder.cs
+foreach (var (a, b) in Neighbours)
+{
+    song.Transitions.Add(new TransitionDefinition { from = a, to = b, timing = MusicTiming.NextDecisionPoint, bridge = $"{a}_To_{b}" });
+    song.Transitions.Add(new TransitionDefinition { from = b, to = a, timing = MusicTiming.NextDecisionPoint, bridge = $"{b}_To_{a}" });
+}
+song.DefaultTransition = new TransitionDefinition { timing = MusicTiming.NextDecisionPoint };
+```
+
+The decision points and hook checks are **markers inside the MIDI files**, so the composer decides where the music can change. The controller only says where the player wants to go.
+
+<Callout icon="lightbulb">
+  The asset also defines **commands** that this scene doesn't use, such as `QuietMelody`, `MarketBellTone` and `HomeAfterPhrase`. Open **Window > Sonority > Music Debugger** while the scene plays to trigger them, poke cues and arm hooks yourself.
+</Callout>
+
+### Requesting a cue
+
+When you come within 7 m of a location, the controller asks for its cue. That's the only call it makes to change the music:
+
+```csharp Scripts/Music/TownController.cs
+private void Request(int location)
+{
+    if (Locations[location] == town.CurrentCue && _pending == null) return;
+    _location = location;
+    if (town.RequestCue(Locations[location]))
+    {
+        _pending = Locations[location];
+        _log.Add("RequestCue", Locations[location], DemoUI.Amber);
+    }
+}
+```
+
+### Hooks from the world
+
+Hooks are plain integers. The controller sets them from the player's distance to the characters, and from key presses:
+
+```csharp Scripts/Music/TownController.cs
+var nearGuard = Vector3.Distance(pp, _guard.position) < 5f ? 1 : 0;
+if (town.GetHook("suspicious") != nearGuard && (nearGuard == 1 || town.CurrentCue == "Market")) town.SetHook("suspicious", nearGuard);
+var nearBard = Vector3.Distance(pp, _bard.position) < 5.5f ? 1 : 0;
+if (town.GetHook("bard") != nearBard) town.SetHook("bard", nearBard);
+
+// ...
+if (kb.fKey.wasPressedThisFrame) { _fog = !_fog; town.SetHook("fog", _fog ? 1 : 0); }
+if (kb.lKey.wasPressedThisFrame) town.SetHook("lift", town.GetHook("lift") == 0 ? 1 : 0);
+```
+
+### Showing where the music will land
+
+The player raises C# events for every step of a transition, and the log subscribes to them:
+
+```csharp Scripts/Music/TownController.cs
+town.CueChanged += OnCueChanged;
+town.DecisionPointReached += OnDecision;
+town.BridgeStarted += (a, b) => _log.Add("BridgeStarted", a + " / " + b, DemoUI.Cyan);
+town.TransitionScheduled += t => _log.Add("TransitionScheduled", t, DemoUI.VioletLight);
+town.HookFired += (h, v) => _log.Add("HookFired", h + " = " + v, DemoUI.Good);
+town.Notified += n => _log.Add("Notify", n, DemoUI.Muted);
+```
+
+The countdown and the cyan flag on the timeline come from asking the player when the next decision point falls on the DSP clock:
+
+```csharp Scripts/Music/TownController.cs
+var dsp = town.GetDspTimeOf(MusicTiming.NextDecisionPoint);
+var secs = dsp > 0 ? (float)(dsp - AudioSettings.dspTime) : -1f;
+```
+
+### The LCD
+
+Switching synths sets `town.MidiPlayer.Synthesizer`. When the MT-32 is active, each landed cue sends the location's name as a display message:
+
+```csharp Scripts/Music/TownController.cs
+private void SendLcd(string text)
+{
+    if (town.MidiPlayer.Synthesizer is MT32SynthesizerAsset) town.MidiPlayer.SendSysEx(MT32SysEx.DisplayMessage(("~ " + text + " ~").PadRight(20).Substring(0, 20)));
+}
+```
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="Adaptive music overview" icon="git-branch" href="/adaptive-music/overview">
+    How interactive, layered and stem music fit together in Sonority.
+  </Card>
+  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-mt32">
+    Room-by-room music with custom timbres and LCD messages.
+  </Card>
+  <Card title="Adaptive Overworld" icon="map" href="/demos/adaptive-overworld">
+    The layered approach: one song whose instruments fade in and out.
+  </Card>
+  <Card title="Stems & Stingers" icon="audio-waveform" href="/demos/stems-and-stingers">
+    Horizontal segment switching with recorded audio instead of MIDI.
+  </Card>
+</Columns>

@@ -1,0 +1,198 @@
+---
+title: "Adaptive Overworld"
+sidebarTitle: "Adaptive Overworld"
+description: "Layered MIDI music in the style of a 64-bit era adventure. Running brings in percussion, nearby enemies fade in danger layers, contact starts battle music with a stinger, and night adds an additive overlay state."
+icon: "map"
+---
+
+Roam a sunny field with a single piece of music under you. In this scene, one MIDI song is the whole score. A `LayeredMusicPlayer` groups its channels into five layers and fades them in and out as you play. Run and the pizzicato and drums come in. Walk toward an enemy and horns and tremolo strings swell. Touch one and the music jumps to its battle variant on the next bar, with a stinger. Win and a fanfare plays. Press <kbd>N</kbd> and night falls: a celesta and choir join, fireflies come out, and the lamps along the path keep pulsing on the beat.
+
+<Frame caption="The Adaptive Overworld during a battle. The music state, layer volumes and parameters are on the left. The right panel logs the gameplay events and the music's responses.">
+  <img src="/images/demos/adaptive-overworld.jpg" alt="Adaptive Overworld: a hero fighting a pink enemy on a green field, with layer meters and an event log" />
+</Frame>
+
+## What it demonstrates
+
+<Columns cols={2}>
+  <Card title="Layered MIDI" icon="layers" href="/adaptive-music/layered-midi">
+    One song, channels grouped into layers, and states and parameters that fade them, in the style of Ocarina-era console scores.
+  </Card>
+  <Card title="Stingers" icon="zap" href="/adaptive-music/stingers">
+    Short musical one-shots quantized to the beat or bar, with the music ducking under them.
+  </Card>
+  <Card title="Beat clock" icon="timer" href="/adaptive-music/beat-clock">
+    A `MusicClock` drives the lamps' pulse with no polling of MIDI events.
+  </Card>
+  <Card title="Music events" icon="radio-tower" href="/events/music-events">
+    A `MusicEventMap` turns gameplay events into music actions, and the music's state changes come back over the bus.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/Adaptive Overworld.unity` and press **Play**, or click **Adaptive Overworld** in the [demo hub](/demos/overview). The music starts in the **Explore** state with only the base and melody layers.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk |
+| <kbd>Shift</kbd> | Run. This raises the `speed` parameter, which brings in the riding layer |
+| <kbd>Space</kbd> | Jump |
+| <kbd>N</kbd> | Toggle night, an additive overlay state |
+| <kbd>F</kbd> / left click | Attack during a battle |
+| **Start a battle** button | Pull the nearest enemy in front of you and start a fight |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+## The score
+
+The song is *Wide Fields*, an original theme in D major at 120 bpm, with a battle variant in D minor. Both files have the same channel layout, so the layers work the same in both:
+
+| Layer | Channels | Instruments | Brought in by |
+| --- | --- | --- | --- |
+| `base` | 1, 2, 4 | Bass, strings, harp | Always on |
+| `melody` | 3 | Flute | Always on. It drops to 35% at night |
+| `riding` | 5, 10 | Pizzicato and drums | The `speed` parameter, from 2 to 6 m/s, or the Battle state |
+| `danger` | 6, 7 | Horns and tremolo strings | The `danger` parameter, from 0.2 to 0.8, or the Battle state |
+| `night` | 8, 9 | Celesta and choir | The additive Night state |
+
+The states live in a `MusicStateProfile` asset, `Music/Overworld/Overworld States.asset`:
+
+| State | Layers | Fade | Notes |
+| --- | --- | --- | --- |
+| **Explore** | base, melody | 2 s | The initial state |
+| **Riding** | base, melody, riding | 1 s | |
+| **EnemyNear** | base, melody 50%, riding 60%, danger | 2 beats | |
+| **Battle** | all four day layers | 0.25 s | Priority 10. Switches to the `battle` song on the next bar, at the same bar position |
+| **Night** | night, melody 35%, riding 0% | 4 s | **Additive**: it sits on top of whichever state is current |
+
+## Try this
+
+<Steps>
+  <Step title="Walk, then run">
+    Walk around and watch the **LAYERS** panel: only `base` and `melody` are playing. Hold <kbd>Shift</kbd>. Your speed goes into the `speed` parameter, and the `riding` meter rises as the pizzicato and drums come in. Let go and they fade out.
+  </Step>
+  <Step title="Approach an enemy">
+    Walk toward one of the red blobs. The `danger` parameter starts rising 13 m away and reaches its maximum at 3 m, and the horns and tremolo strings swell with it. Back away and they recede.
+  </Step>
+  <Step title="Start a fight">
+    Touch the enemy, or click **Start a battle**. The game raises `EnemyEngaged`, and the log shows the chain: the **Danger** stinger plays immediately, the state changes from `Explore` to `Battle`, and on the next bar the cue changes from `overworld` to `battle`. The lamps turn red.
+  </Step>
+  <Step title="Win it">
+    Press <kbd>F</kbd> or click while the enemy is close. Each enemy takes three hits. When it falls, `BattleEnded` with `Victory = true` sets the state back to `Explore` and plays the **VictoryFanfare** stinger on the next bar, with the music ducked 18 dB under it. To escape instead, run more than 18 m away: you get `Explore` without the fanfare.
+  </Step>
+  <Step title="Let night fall">
+    Press <kbd>N</kbd>. The sky darkens, and over four seconds the celesta and choir fade in, the melody drops back and the riding layer goes quiet. The music state still shows `Explore` (or whatever was active), with `overlay: Night` underneath. Fireflies appear and the lamps glow brighter on each beat.
+  </Step>
+  <Step title="Find the gems">
+    Pick up the cyan gems for the **ItemGet** stinger on the next beat. There's also one pink **secret** gem hidden in a far corner of the field. It plays **SecretFound** on the next bar.
+  </Step>
+</Steps>
+
+<Frame caption="Night is an additive state: the celesta and choir layer fades in over whatever state is current.">
+  <img src="/images/demos/adaptive-overworld-night.jpg" alt="The overworld at night, with glowing lamps and fireflies over a dark field" />
+</Frame>
+
+## How it's built
+
+`Editor/DemoSceneMusic.cs` builds the scene around the ready-made assets in `Assets/Sonority Demos/Music`. It creates a **Music System** GameObject with:
+
+- a `MusicDirector` with one player: the `Overworld Layered Music` prefab, a `LayeredMusicPlayer` on a `MidiPlayer`;
+- a `StingerPlayer` that ducks the Music bus under the four stingers;
+- a `MusicClock` that follows the director;
+- a `MusicEventBridge` that applies music requests from the event bus, such as `SetMusicStateRequest` and `SetMusicParameterRequest`, to the director. It also raises `MusicStateChanged`, `MusicCueChanged` and `MusicStingerPlayed` on the bus.
+
+The game logic is `Scripts/Music/OverworldController.cs`. It never calls the music system to change anything. It only raises events, and reads the player's state for the panels.
+
+### Gameplay raises its own events
+
+The game defines three events, `EnemyEngaged`, `BattleEnded` and `ItemFound`, in `OverworldEvents.cs`, and raises them when things happen:
+
+```csharp Scripts/Music/OverworldController.cs
+private void Engage(Enemy e)
+{
+    if (e == null || _battle != null) return;
+    _battle = e;
+    EventBus.Raise(new EnemyEngaged { Position = e.T.position, Enemy = _enemies.IndexOf(e) });
+}
+```
+
+### A MusicEventMap turns them into music
+
+The rules live on one `MusicEventMap` component. In the Inspector they're rows of dropdowns. The builder fills them in code:
+
+```csharp Editor/DemoSceneMusic.cs
+map.Bindings.Add(new EventMusicBinding { eventType = EventTypeReference.Of<EnemyEngaged>(), action = MusicEventAction.SetState, target = "Battle" });
+map.Bindings.Add(new EventMusicBinding { eventType = EventTypeReference.Of<EnemyEngaged>(), action = MusicEventAction.PlayStinger, stinger = Stinger("Danger") });
+map.Bindings.Add(new EventMusicBinding { eventType = EventTypeReference.Of<BattleEnded>(), action = MusicEventAction.SetState, target = "Explore" });
+map.Bindings.Add(new EventMusicBinding
+{
+    eventType = EventTypeReference.Of<BattleEnded>(), action = MusicEventAction.PlayStinger, stinger = Stinger("VictoryFanfare"),
+    filters = { new EventFieldFilter { member = "Victory", op = FilterOperator.Equal, value = "true" } },
+});
+```
+
+`ItemFound` has two more rows, filtered on `Secret`, for the ItemGet and SecretFound stingers.
+
+### Parameters and overlay states are requests
+
+The two continuous parameters are sent ten times a second as `SetMusicParameterRequest` events. Night is a `SetMusicStateRequest` that activates or deactivates the additive state:
+
+```csharp Scripts/Music/OverworldController.cs
+// Continuous parameters go through the bus too (throttled).
+_danger = _battle != null ? 1f : Mathf.Clamp01(1f - (nearest - 3f) / 10f);
+_paramTimer -= dt;
+if (_paramTimer <= 0f)
+{
+    _paramTimer = 0.1f;
+    EventBus.Raise(new SetMusicParameterRequest { Parameter = "danger", Value = _danger });
+    EventBus.Raise(new SetMusicParameterRequest { Parameter = "speed", Value = player.Running ? player.Speed : 0f });
+}
+```
+
+```csharp Scripts/Music/OverworldController.cs
+private void ToggleNight()
+{
+    _night = !_night;
+    EventBus.Raise(new SetMusicStateRequest { State = "Night", Mode = _night ? MusicStateMode.Activate : MusicStateMode.Deactivate });
+    // ...
+}
+```
+
+The profile maps each parameter to a layer with a curve. `danger` maps to the `danger` layer from 0.2 to 0.8, and `speed` maps to the `riding` layer from 2 to 6. Both use **Max** blending: the layer plays at whichever is larger, the state's volume or the curve's value.
+
+### Lamps on the beat
+
+The lamps read `MusicClock.BeatPulse`, which is 1 on each beat and falls to 0 before the next one. The downbeat gets a stronger flash:
+
+```csharp Scripts/Music/OverworldController.cs
+var pulse = clock != null ? clock.BeatPulse : 0f;
+var downbeat = clock != null && clock.Beat == 0 ? 1.6f : 1f;
+// ...
+foreach (var (light, mat) in _lamps)
+{
+    var k = pulse * pulse * downbeat;
+    light.intensity = lampBase * 2f + k * 4f;
+    light.color = c;
+    DemoMaterials.SetEmission(mat, c * (lampBase * 0.8f + k * 1.3f));
+}
+```
+
+The panels read the player directly with `music.CurrentStateName`, `music.GetLayerVolume(layer)`, `music.GetParameter(name)` and `music.IsStateActive("Night")`.
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="From iMUSE to Ocarina" icon="history" href="/adaptive-music/from-imuse-to-ocarina">
+    The history and design ideas behind layered and interactive scores.
+  </Card>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    The cookbook version of this scene: layers that build as enemies close in.
+  </Card>
+  <Card title="Stems & Stingers" icon="audio-waveform" href="/demos/stems-and-stingers">
+    The same states, layers and stingers, played from recorded AudioClip stems.
+  </Card>
+  <Card title="Harbour Town" icon="anchor" href="/demos/harbour-town">
+    The other approach: whole pieces that change at decision points, joined by composed bridges.
+  </Card>
+</Columns>

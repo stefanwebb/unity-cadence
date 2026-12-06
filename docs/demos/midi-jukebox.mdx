@@ -1,15 +1,183 @@
 ---
-title: "MIDI jukebox demo"
-description: "Play MIDI files through every synthesizer and switch between them live."
+title: "MIDI Jukebox"
+sidebarTitle: "MIDI Jukebox"
+description: "Original songs composed in C# with MidiBuilder, played on any of seven synthesizers and switched while they play. Includes transport, loop points, tempo, transpose, a 16-channel mixer, a piano roll and an MT-32 LCD."
 icon: "disc-3"
 ---
 
-The jukebox demo plays MIDI songs and lets you hot-swap the synthesizer to hear the same notes as a SoundFont, a DX7, an MT-32, an AdLib and a chip.
+The MIDI Jukebox plays one song on seven different synthesizers. Each song was composed in C# with `MidiBuilder` and written with one synth in mind, but all of them are General MIDI. Switch from the SoundFont sampler to DX7 FM, MT-32 LA, OPL3, OPL2, chip PSG or a plain sine while the song plays, and it carries on from the same beat. While it plays you can mute and solo channels, change the tempo and key, and watch every note go past on the piano roll.
 
-## On this page
+<Frame caption="The MIDI Jukebox playing Velvet Circuit on the DX7. The song list and synth buttons are on the left, the transport, piano roll and 16-channel mixer are in the middle, and the scope and spectrum are on the right.">
+  <img src="/images/demos/midi-jukebox.jpg" alt="MIDI Jukebox with a song list, a large piano roll of coloured notes, a 16-channel mixer and an oscilloscope" />
+</Frame>
 
-- What is in the scene
-- Controls
-- Adding your own songs and banks
+## What it demonstrates
 
-{/* TODO(phase2) */}
+<Columns cols={3}>
+  <Card title="MIDI player" icon="play" href="/midi/midi-player">
+    Transport, seeking, loop points, tempo scale, transpose and per-channel mute, solo and volume on one component.
+  </Card>
+  <Card title="MidiBuilder" icon="pencil-line" href="/midi/midi-builder">
+    Every song is C# code: tracks, melodies in note strings, chords, markers and loop points.
+  </Card>
+  <Card title="Choosing a synth" icon="audio-waveform" href="/synthesizers/choosing-a-synth">
+    Seven engines playing the same notes, so you can compare them directly.
+  </Card>
+  <Card title="Sequencer" icon="list-music" href="/midi/sequencer">
+    Sample-accurate playback on the audio thread, with controller chase when you seek.
+  </Card>
+  <Card title="SysEx and the LCD" icon="monitor-speaker" href="/synthesizers/la/sysex-and-display">
+    On the MT-32, the song title appears on the front-panel display, sent as a Roland SysEx message.
+  </Card>
+  <Card title="General MIDI" icon="piano" href="/midi/midi-in-5-minutes">
+    Programs, channels and the drum channel 10, the shared language that lets every synth play every song.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/MIDI Jukebox.unity` and press **Play**, or click **MIDI Jukebox** in the [demo hub](/demos/overview). It starts with *Velvet Circuit* on the DX7.
+
+### The songs
+
+| # | Song | Style | Written for |
+| --- | --- | --- | --- |
+| 01 | Nebula Drift | Ambient pads and celesta, 76 bpm | SoundFont |
+| 02 | Pixel Parade | Chiptune march, 140 bpm | Chip |
+| 03 | Velvet Circuit | FM funk: slap bass, e-piano, brass, 104 bpm | DX7 |
+| 04 | The Lighthouse Keeper | Adventure-game theme in 3/4, 92 bpm | MT-32 |
+| 05 | Overdrive Alley | AdLib-era rock, 150 bpm | OPL3 |
+| 06 | Wide Fields | Adaptive overworld theme, D major, 120 bpm (layered) | SoundFont |
+| 07 | Wide Fields (Battle) | The battle variant in D minor, same layers | SoundFont |
+| 08 | Harbour | Interactive town cue with hooks, 100 bpm | SoundFont |
+| 09 | Tavern | Interactive town cue: the bard part is a hook | SoundFont |
+| 10 | Dungeon | Layered dungeon piece with a tension layer | SoundFont |
+
+Songs 6 to 10 are the `.mid` files from the [adaptive music demos](/demos/adaptive-music). Here they play straight through, with every layer and hook part audible at once.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>←</kbd> / <kbd>→</kbd> | Seek back or forward one bar |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Previous or next song |
+| <kbd>1</kbd> to <kbd>7</kbd> | Synth: SoundFont, DX7, MT-32, OPL3, OPL2, Chip, Sine |
+| <kbd>+</kbd> / <kbd>-</kbd> | Transpose up or down a semitone (±12) |
+| Click a channel number | Solo that channel |
+| Click the seek bar | Jump to that point in the song |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+The panels also have **Stop**, **Loop**, **Tempo** (0.5x to 2x), **Transpose**, **Zoom** for the piano roll (4 to 32 beats), and a volume fader with **M** and **S** buttons on each channel strip.
+
+## Try this
+
+<Steps>
+  <Step title="Switch synths mid-song">
+    While *Velvet Circuit* plays, press <kbd>1</kbd> to <kbd>7</kbd> in turn. The song keeps its position while the slap bass and e-piano become samples, LA partials, OPL operators, chip pulses and finally sine waves. Click **Play on its own synth (★)** to go back to the DX7.
+  </Step>
+  <Step title="Solo the bass">
+    Click the number on channel **2** (Slap Bass) to solo it, then click it again to unsolo. Each strip shows its instrument name and an activity light. The piano roll dims the notes of any channel you can't hear.
+  </Step>
+  <Step title="Change tempo and key">
+    Drag **Tempo** to 1.5x, then press <kbd>+</kbd> three times. Both changes apply straight away, without re-rendering anything.
+  </Step>
+  <Step title="Look at the loop points">
+    Under the transport, a line reads something like `Loop points from loopStart/loopEnd markers: bar 1 → bar 17 · 1052 notes · 104 bpm · 4/4`. The seek bar marks the loop region, and the small ticks are the song's section markers. Leave **Loop** on and the counter next to the bar position counts each pass.
+  </Step>
+  <Step title="Hear the MT-32 sing its title">
+    Select *The Lighthouse Keeper* (song 04). The player switches to the MT-32, the song it was written for, and an **MT-32 display** panel appears with "Lighthouse Keeper" on its LCD. The title is sent to the synth as a SysEx display message, the way adventure games of the time wrote to the display.
+  </Step>
+  <Step title="Hear the adaptive pieces whole">
+    Play *Wide Fields* (song 06). In the [Adaptive Overworld](/demos/adaptive-overworld), its channels are layers that fade in and out with the gameplay. Here they all play at once. Solo channels 8 and 9 to hear the night layer's celesta and choir on their own.
+  </Step>
+</Steps>
+
+## How it's built
+
+The scene contains one `MidiPlayer` and the `JukeboxController` (`Scripts/Jukebox/JukeboxController.cs`). Songs come from `Scripts/Common/DemoSongs.cs`, and the builder saves each one as a `MidiFileAsset`.
+
+### Composing in code
+
+Every song is a `MidiBuilder` recipe. Here is the start of *Pixel Parade*. Positions are in beats, `s.Bar(n)` converts a zero-based bar number to beats, and channel 9 is drums:
+
+```csharp Scripts/Common/DemoSongs.cs
+var s = new MidiBuilder().Title("Pixel Parade").Tempo(140).TimeSignature(4, 4).KeySignature(0);
+s.Marker(0, "Intro").Marker(s.Bar(2), "A").Marker(s.Bar(10), "B").Loop(s.Bar(2), s.Bar(18)).LengthBars(18);
+
+var lead = s.Track("Square Lead", 0, GeneralMidiProgram.LeadSquare).Volume(0, 100);
+var harm = s.Track("Pulse Chords", 1, GeneralMidiProgram.LeadSawtooth).Volume(0, 70).Pan(0, 40);
+var bass = s.Track("Triangle Bass", 2, GeneralMidiProgram.SynthBass1).Volume(0, 110);
+var arp = s.Track("Arp", 3, GeneralMidiProgram.Glockenspiel).Volume(0, 64).Pan(0, 88);
+var dr = s.DrumTrack();
+
+lead.Melody(s.Bar(2),
+    "G4:0.5 C5:0.5 E5:0.5 G5:0.5 E5:1 C5:1 | D5:0.5 B4:0.5 D5:0.5 G5:0.5 F5:1 D5:1 | " +
+    // ...
+```
+
+### Switching synths
+
+Changing the synth takes one property assignment. The player rebuilds its synthesizer and carries on from the same position:
+
+```csharp Scripts/Jukebox/JukeboxController.cs
+private void SelectSynth(int index, bool toast = true)
+{
+    if (index < 0 || index >= _assets.synths.Count) return;
+    _synth = index;
+    var s = _assets.synths[index];
+    player.Synthesizer = s.gmAsset;
+    // ...
+    SendLcdTitle();
+}
+```
+
+### The MT-32 title
+
+When the MT-32 is active, the controller builds a display message with `MT32SysEx.DisplayMessage` and sends it through the player. It reads the LCD back from the running synth every frame:
+
+```csharp Scripts/Jukebox/JukeboxController.cs
+private void SendLcdTitle()
+{
+    if (_song < 0 || !(player.Synthesizer is MT32SynthesizerAsset)) return;
+    var title = _assets.songs[_song].title;
+    if (title.StartsWith("The ")) title = title.Substring(4);
+    player.SendSysEx(MT32SysEx.DisplayMessage(title.Length > 20 ? title.Substring(0, 20) : title));
+}
+
+// In Update:
+if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && player.Synthesizer is MT32SynthesizerAsset mt && mt.TryGetRunningInstance(out var synth))
+    _lcd.Text = synth.DisplayText;
+```
+
+### The mixer and the lights
+
+Each channel strip calls the player's channel methods directly. These are queued as engine commands for the audio thread:
+
+```csharp Scripts/Jukebox/JukeboxController.cs
+s.Volume.RegisterValueChangedCallback(e => player.SetChannelVolume(ch, e.newValue));
+// ...
+s.Mute = DemoUI.Button("M", () => player.SetChannelMute(ch, !player.IsChannelMuted(ch)), "sd-btn--small");
+s.Solo = DemoUI.Button("S", () => player.SetChannelSolo(ch, !player.IsChannelSoloed(ch)), "sd-btn--small");
+```
+
+The activity lights, instrument names, piano-roll highlights and voice count all come from one `MidiActivitySnapshot`. The controller fills it once per frame with `player.GetActivity(_snap)`. The snapshot is lock-free, so reading it never blocks the audio thread.
+
+Tempo, transpose and seeking are plain properties and methods: `player.TempoScale = v`, `player.Transpose = st`, `player.SeekBar(bar)` and `player.SeekTicks(ticks)`.
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="Compose a jingle in code" icon="pencil-line" href="/cookbook/compose-in-code">
+    Write your own song with `MidiBuilder` and play it on the FM synth.
+  </Card>
+  <Card title="Channel routing" icon="split" href="/midi/channel-routing">
+    Send different channels to different synths at the same time.
+  </Card>
+  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-mt32">
+    Custom timbres, LCD messages and room-by-room music.
+  </Card>
+  <Card title="Synth Playground" icon="keyboard-music" href="/demos/synth-playground">
+    Play each of these synths yourself and look inside them.
+  </Card>
+</Columns>

@@ -1,15 +1,243 @@
 ---
-title: "Synth playground demo"
-description: "Play each synthesizer from the keyboard and tweak patches live."
+title: "Synth Playground"
+sidebarTitle: "Synth Playground"
+description: "Play every Sonority synthesizer from your computer keyboard and look inside: DX7 algorithms and envelopes, the MT-32 LCD and partial meter, OPL operators, chip macros, the SoundFont drum map and the reference sine synth."
 icon: "keyboard-music"
 ---
 
-The synth playground lets you play every synthesizer live and hear how its parameters shape the sound.
+The Synth Playground turns your computer keyboard into a synthesizer keyboard for each of Sonority's six engines. Every engine has its own page that shows how it works while you play. The DX7 page shows the operator algorithm and envelopes. The MT-32 page has a big amber LCD and a 32-partial meter. The OPL and chip pages show their hardware channel limits, and the SoundFont page has a drum map. An oscilloscope and a spectrum show what you're hearing.
 
-## On this page
+<Frame caption="The Synth Playground on the DX7 page: the patch browser on the left, the algorithm diagram and six operator envelopes in the middle, the playable keyboard below, and the scope and spectrum on the right.">
+  <img src="/images/demos/synth-playground-dx7.jpg" alt="Synth Playground showing a DX7 patch list, an FM algorithm diagram, six operator envelope graphs and an on-screen piano keyboard" />
+</Frame>
 
-- What is in the scene
-- Controls
-- Things to try
+## What it demonstrates
 
-{/* TODO(phase2) */}
+<Columns cols={3}>
+  <Card title="SynthesizerSource" icon="audio-lines" href="/midi/synthesizer-source">
+    Play a synth live from code: note on and off, program changes, pitch bend, mod wheel, sustain and SysEx.
+  </Card>
+  <Card title="DX7-compatible FM" icon="atom" href="/synthesizers/fm/guide">
+    64 original patches, 32 algorithms, operator envelopes and live parameter edits.
+  </Card>
+  <Card title="MT-32-style LA" icon="monitor-speaker" href="/synthesizers/la/guide">
+    The LCD, SysEx display messages, a game-style `.syx` setup with custom timbres, and the 32-partial limit.
+  </Card>
+  <Card title="OPL / AdLib FM" icon="cpu" href="/synthesizers/opl/guide">
+    OPL2 and OPL3 chip modes, authentic and clean rendering, and operator waveforms and ADSR.
+  </Card>
+  <Card title="Chiptune PSG" icon="gamepad-2" href="/synthesizers/chip/guide">
+    Frame macros, hardware voice limits and console output filters.
+  </Card>
+  <Card title="SoundFont sampler" icon="library" href="/synthesizers/soundfont/guide">
+    The Sonority GM bank: 128 programs and 8 drum kits, every sample generated in code.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/Synth Playground.unity` and press **Play**, or click **Synth Playground** in the [demo hub](/demos/overview). It opens on the DX7. Click **▶ Demo phrase** to hear a short phrase written for the current engine, or start playing.
+
+## Controls
+
+Your computer keyboard works like a piano keyboard. The middle row of letters is the white keys: <kbd>A</kbd> is C, and the row continues up to <kbd>'</kbd>, which is F an octave and a half higher. The keys on the row above (<kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd>) are the black keys.
+
+| Input | Action |
+| --- | --- |
+| <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>T</kbd> <kbd>G</kbd> <kbd>Y</kbd> <kbd>H</kbd> <kbd>U</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>O</kbd> <kbd>L</kbd> <kbd>P</kbd> <kbd>;</kbd> <kbd>'</kbd> | Play notes, from C up to F an octave and a half higher |
+| Click or drag on the on-screen keyboard | Play notes. Clicking lower on a key plays it louder |
+| <kbd>Z</kbd> / <kbd>X</kbd> | Octave down or up (C1 to C7) |
+| <kbd>Space</kbd> (hold) | Sustain pedal |
+| <kbd>↑</kbd> / <kbd>↓</kbd> (hold) | Pitch bend up or down. It springs back when you let go |
+| Mouse wheel over the 3D view | Mod wheel |
+| <kbd>←</kbd> / <kbd>→</kbd> | Previous or next sound in the browser |
+| <kbd>1</kbd> to <kbd>6</kbd> | Engine: DX7, MT-32, OPL, Chip, SoundFont, Sine |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** slider (20 to 127). The output panel shows the number of synth voices, the peak level and the notes that are sounding. **Panic** silences everything.
+
+## The engines
+
+<Tabs>
+  <Tab title="DX7" icon="atom">
+    <Frame>
+      <img src="/images/demos/synth-playground-dx7.jpg" alt="DX7 page with an algorithm diagram and operator envelopes" />
+    </Frame>
+
+    A six-operator FM synth in the style of the DX7, with **64 original patches** in two 32-voice banks, *Sonority FM 1* and *Sonority FM 2*. Pick a patch and the page shows:
+
+    - The **algorithm diagram**. Amber operators are carriers, which you hear. Violet operators are modulators, and the orange loop is feedback.
+    - **Algorithm** (1 to 32), **Feedback** (0 to 7) and **LFO pitch** sliders.
+    - Each operator's frequency, its **envelope** drawn for a held note followed by its release, and an **output level** slider.
+
+    The sliders change the running synth the same way the hardware's front panel did. Turn a modulator's level down and the sound gets purer. Turn it up and the sound gets brighter and more metallic. Change the algorithm and some modulators become carriers, so you hear them directly.
+  </Tab>
+  <Tab title="MT-32" icon="monitor-speaker">
+    <Frame>
+      <img src="/images/demos/synth-playground-mt-32.jpg" alt="MT-32 page with a large amber LCD, part lights and a partial meter" />
+    </Frame>
+
+    An LA synth in the style of the Roland MT-32, played on **part 1, MIDI channel 2**, its standard mapping. The page shows:
+
+    - The **front-panel LCD**, drawn large, with a light for each of the 8 parts and the rhythm part. **Green / amber LCD** switches the backlight colour.
+    - **Display messages**: *Insert Disk 2*, *Loading...*, *Game saved.*, *Thank you for playing* and *Sonority LA Synth*, or type up to 20 characters of your own and click **Send**. Each one is a Roland SysEx message to address `20 00 00`.
+    - **Load MT32 Example Setup.syx** uploads a game-style setup. It sets Hall reverb and partial reserves, puts four custom timbres (*SpaceBass*, *GlassPad*, *Laser*, *Thunder*) on programs 125 to 128, and adds two sound effects to rhythm keys. **FX: Laser (key 86)** and **FX: Thunder (key 87)** play them. **All parameters reset** puts everything back.
+    - The **partial meter**. Each note uses 1 to 4 of the 32 partials. When you run out, notes get dropped, and the **Dropped notes** counter goes up.
+  </Tab>
+  <Tab title="OPL" icon="cpu">
+    <Frame>
+      <img src="/images/demos/synth-playground-opl.jpg" alt="OPL page with chip and rendering options, a channel meter and operator settings" />
+    </Frame>
+
+    Yamaha OPL-style FM, the sound of AdLib and Sound Blaster cards. The browser lists **128 General MIDI instruments** designed for the chip. Some are tagged `4-op` or `2x2`.
+
+    - **Chip** switches between **OPL2 (AdLib)**, with 9 channels, 4 waveforms and mono output, and **OPL3 (SB16)**, with 18 channels, 8 waveforms, 4-operator voices and stereo.
+    - **Rendering** switches between **Authentic 49.7 kHz**, the chip's native rate, and **Clean**.
+    - The **hardware channel meter** shows how many channels are in use. When they run out, the oldest note is stolen, which is a big part of the AdLib-era sound.
+    - Each operator shows its waveform, frequency multiple, level and ADSR envelope.
+  </Tab>
+  <Tab title="Chip" icon="gamepad-2">
+    <Frame>
+      <img src="/images/demos/synth-playground-chip.jpg" alt="Chip page with output options, a voice meter and four frame macro graphs" />
+    </Frame>
+
+    A programmable sound generator in the style of 8-bit consoles, with pulse, triangle, noise and wavetable voices. The browser lists leads, arpeggios, basses, pads and effects, each tagged with its waveform.
+
+    - **Output**: **Authentic** or **Clean**.
+    - **Voices**: **Unlimited** or **Hardware limits**, so a chord can steal voices the way it would on a real console.
+    - **Filter**: **None**, **NES**, **Famicom** or **Handheld** output filtering.
+    - The **frame macros** for **Volume**, **Arpeggio**, **Pitch** and **Duty cycle**, drawn as step graphs. Each step lasts 1/60 s. Green marks the loop and red marks the release.
+  </Tab>
+  <Tab title="SoundFont" icon="library">
+    <Frame>
+      <img src="/images/demos/synth-playground-soundfont.jpg" alt="SoundFont page with General MIDI programs and a drum map" />
+    </Frame>
+
+    The SoundFont 2 sampler playing the **Sonority GM** bank. Every sample in it was generated procedurally in code, and it's a real `.sf2` file that you can open in any SoundFont editor.
+
+    - The browser lists the **128 General MIDI programs**, grouped by family, followed by **8 drum kits** on channel 10: Standard, Room, Power, Electronic, Analog, Jazz, Brush and Orchestra.
+    - When you pick a kit, your keys play channel 10 instead. The **drum map** buttons play each General MIDI drum sound from key 35 to key 81.
+  </Tab>
+  <Tab title="Sine" icon="activity">
+    The reference `SineSynthesizer`: about 90 lines on top of `SynthesizerBase`, which handles sustain, RPNs, resets and voice bookkeeping. Compare its scope with the FM and LA engines. It has one partial and no harmonics, only the fundamental. If you want to write your own synth, start from this one.
+  </Tab>
+</Tabs>
+
+## Try this
+
+<Steps>
+  <Step title="Play a chord and bend it">
+    On the DX7, hold <kbd>A</kbd> <kbd>D</kbd> <kbd>G</kbd> (C, E and G), hold <kbd>Space</kbd> for sustain, then hold <kbd>↑</kbd> to bend the chord up. Scroll the mouse wheel over the 3D view to add vibrato from the mod wheel.
+  </Step>
+  <Step title="Reshape an FM patch">
+    Press <kbd>→</kbd> a few times to browse patches. Pick one with modulators, drag a violet operator's level down while you hold a note, and listen to the tone get purer. Then drag the **Algorithm** slider and watch the diagram redraw.
+  </Step>
+  <Step title="Be a 1990 adventure game">
+    Press <kbd>2</kbd> for the MT-32. Click **Insert Disk 2** and the LCD shows the message. Then click **Load MT32 Example Setup.syx**. A toast tells you how many SysEx messages were uploaded, and programs 125 to 128 in the browser change to `I-1 SpaceBass (custom)` and the other custom names. Play one, then click **FX: Thunder (key 87)**.
+  </Step>
+  <Step title="Run out of partials">
+    Still on the MT-32, hold as many keys as you can with a rich preset. Watch the partial meter fill to 32 and the **Dropped notes** counter climb. The real unit dropped notes the same way.
+  </Step>
+  <Step title="Go back to 1987">
+    Press <kbd>3</kbd> for the OPL and play a chord. Switch **Chip** to **OPL2 (AdLib)** and play it again. The channel meter drops from 18 cells to 9, 4-operator instruments fall back to 2 operators, and the stereo image collapses to mono.
+  </Step>
+  <Step title="Feel the hardware limits">
+    Press <kbd>4</kbd> for Chip, set **Voices** to **Hardware limits** and play a big chord. Notes steal from each other. Then try each **Filter** to hear how differently the same chip sounded through different consoles.
+  </Step>
+  <Step title="Play the drums">
+    Press <kbd>5</kbd> for SoundFont, scroll to the bottom of the browser and pick the **Electronic kit**. Now your keys play drums. Click **▶ Demo phrase** for a beat, or click the drum map buttons.
+  </Step>
+</Steps>
+
+## How it's built
+
+The scene has one `SynthesizerSource` on an `AudioSource`, routed to the Music bus. `SynthPlaygroundController` (`Scripts/Synth/SynthPlaygroundController.cs`) handles the keyboard, and each engine page is an `EnginePanel` subclass: `Dx7Panel`, `Mt32Panel`, `OplPanel`, `ChipPanel`, `SoundFontPanel` and `SinePanel`.
+
+### Loading an engine
+
+Switching engines assigns a different `SynthesizerAsset` to the source. If the asset is already loaded but its settings changed, for example the OPL chip mode, the source rebuilds it:
+
+```csharp Scripts/Synth/SynthPlaygroundController.cs
+public void LoadSynth(SynthesizerAsset asset)
+{
+    ReleaseAll();
+    if (source.Synthesizer == asset) source.Rebuild();
+    else source.Synthesizer = asset;
+    ApplyControllers();
+}
+```
+
+### Playing notes
+
+Every key press becomes a MIDI message on the active engine's channel. That's channel 1 for most engines and channel 2 for the MT-32:
+
+```csharp Scripts/Synth/SynthPlaygroundController.cs
+public void NoteOn(int note, int velocity) => source.NoteOn(_active.Channel, Mathf.Clamp(note, 0, 127), Mathf.Clamp(velocity, 1, 127));
+
+public void NoteOff(int note) => source.NoteOff(_active.Channel, Mathf.Clamp(note, 0, 127));
+
+public void Program(int program) => source.ProgramChange(_active.Channel, program & 127);
+```
+
+Pitch bend, the mod wheel and sustain are ordinary MIDI too:
+
+```csharp Scripts/Synth/SynthPlaygroundController.cs
+source.PitchBend(_active.Channel, Mathf.Clamp(Mathf.RoundToInt(8192 + _bend * 8191), 0, 16383));
+source.ControlChange(_active.Channel, MidiController.ModulationWheel, _mod);
+source.ControlChange(_active.Channel, MidiController.Sustain, down ? 127 : 0);
+```
+
+### Editing a DX7 patch live
+
+The DX7 sliders update a copy of the patch for the display, and queue the same change on the running synthesizer:
+
+```csharp Scripts/Synth/Dx7Panel.cs
+private void TweakOp(int op, DX7OperatorParam param, int value)
+{
+    if (_syncing || _patch == null) return;
+    _patch.SetParameter(DX7Parameters.OperatorParameter(op, param), value);
+    Synth?.QueueOperatorParameter(0, op, param, value);
+    Refresh();
+}
+```
+
+### Talking to the MT-32
+
+Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.sound/SoundBanks/MT32/MT32 Example Setup.syx`:
+
+```csharp Scripts/Synth/Mt32Panel.cs
+private void Show(string text)
+{
+    Host.Source.SendSysEx(MT32SysEx.DisplayMessage(text ?? ""));
+}
+
+private void LoadSetup()
+{
+    if (Host.Mt32Setup == null) return;
+    foreach (var m in Host.Mt32Setup.GetMessages()) Host.Source.SendSysEx(m);
+    // ...
+}
+```
+
+The page reads the LCD text, partial count, dropped notes and reverb settings back from the running `MT32Synthesizer` every frame, through properties like `DisplayText`, `ActivePartialCount` and `DroppedNoteCount`.
+
+### What you see is what you hear
+
+The scope and spectrum read the AudioListener mix, so they show exactly what's coming out of your speakers. The keyboard lights, the voice count and the **Sounding** readout come from a `MidiActivitySnapshot` that the controller fills each frame with `source.GetActivity(_snap)`.
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="How FM synthesis works" icon="atom" href="/synthesizers/fm/how-fm-works">
+    Carriers, modulators and algorithms explained from scratch.
+  </Card>
+  <Card title="LA synthesis and the MT-32" icon="monitor-speaker" href="/synthesizers/la/la-synthesis">
+    Why the MT-32 sounded the way it did, and what partials are.
+  </Card>
+  <Card title="Chip macros" icon="gamepad-2" href="/synthesizers/chip/macros">
+    Write your own volume, arpeggio, pitch and duty macros.
+  </Card>
+  <Card title="Custom synthesizers" icon="wrench" href="/synthesizers/custom-synthesizers">
+    Build your own engine, starting from the sine synth.
+  </Card>
+</Columns>

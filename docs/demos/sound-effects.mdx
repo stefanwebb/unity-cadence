@@ -1,15 +1,207 @@
 ---
-title: "Sound effects demo"
-description: "A walkable scene showing pooled sound events, buses and ducking, ambient zones, footsteps and occlusion."
+title: "Sound Effects Playground"
+sidebarTitle: "Sound Effects Playground"
+description: "Walk an arena full of sound: random containers, instance limits, cooldowns, voice stealing, doppler drones, an occluded MIDI radio, ambient zones, footsteps per surface, dialogue ducking and a live sfxr generator."
 icon: "volume-2"
 ---
 
-This demo scene in `Assets/Sonority Demos` shows the sound effects system end to end.
+The Sound Effects Playground puts the whole sound-effects system into one walkable arena. Each prop you can click shows one `SoundEvent` feature. Two drones orbit you with doppler, a radio plays MIDI behind a wall, and the forest and the machine room have their own ambience. Every footstep comes from the surface under your feet. Panels on both sides show the buses, the ambient zones and the 32-voice pool as they change.
 
-## On this page
+<Frame caption="The Sound Effects Playground: the bus mixer and ambience on the left, the voice pool and sfxr generator on the right, and the arena in the middle.">
+  <img src="/images/demos/sound-effects-playground.jpg" alt="Sound Effects Playground scene with a bus mixer, voice pool grid and sfxr generator around a neon arena" />
+</Frame>
 
-- What is in the scene
-- Controls
-- What to look at in the Inspector and Voice Monitor
+## What it demonstrates
 
-{/* TODO(phase2) */}
+<Columns cols={3}>
+  <Card title="Sound events" icon="file-audio" href="/sound-effects/sound-events">
+    Random containers, pitch variation, instance limits, cooldowns and priorities, all set on `SoundEvent` assets.
+  </Card>
+  <Card title="Voices and priorities" icon="layers" href="/sound-effects/voices-and-priorities">
+    A pool of 32 voices that fills up, steals the least important voice, and always has room for priority 100.
+  </Card>
+  <Card title="Buses and ducking" icon="sliders-horizontal" href="/sound-effects/buses-and-ducking">
+    Six buses with volume, mute and solo. The Voice bus ducks Music and Ambience whenever someone talks.
+  </Card>
+  <Card title="Emitters" icon="radio" href="/sound-effects/emitters">
+    Looping 3D drones with doppler, and physics crates that play impact sounds on collision.
+  </Card>
+  <Card title="Occlusion" icon="brick-wall" href="/sound-effects/occlusion">
+    A MIDI radio behind a wall gets quieter and duller until you walk around it.
+  </Card>
+  <Card title="Ambient zones" icon="trees" href="/sound-effects/ambient-zones">
+    A forest and a machine room with looping beds that fade in and one-shots that spawn around you.
+  </Card>
+  <Card title="Footsteps" icon="footprints" href="/sound-effects/footsteps">
+    Grass, stone, metal and wood floors, each with its own footstep and landing sounds.
+  </Card>
+  <Card title="sfxr generator" icon="wand-sparkles" href="/sound-effects/sfx-generator">
+    Generate retro effects at runtime from presets, then mutate, tweak and fire them in 3D.
+  </Card>
+  <Card title="Voice monitor" icon="activity" href="/sound-effects/voice-monitor">
+    A colour-coded view of the voice pool inside the scene, and the full Voice Monitor window in the Editor.
+  </Card>
+</Columns>
+
+## Open and play
+
+Open `Assets/Sonority Demos/Scenes/Sound Effects Playground.unity` and press **Play**, or click **Sound Effects Playground** in the [demo hub](/demos/overview). Headphones help a lot in this scene, because most of what it shows is 3D.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk |
+| <kbd>Shift</kbd> | Run |
+| <kbd>Space</kbd> | Jump. You hear a landing sound for the surface when you come down |
+| Left click on a prop | Play it: Crystals, Bell, Gong, Blip swarm, Alarm beacon or Crate dropper |
+| <kbd>T</kbd> | Talk. Dialogue on the Voice bus ducks the music and ambience |
+| <kbd>R</kbd> | Turn the radio behind the wall on or off |
+| <kbd>1</kbd> | Swarm: 40 low-priority blips |
+| <kbd>2</kbd> | Alarm: one priority-100 sound |
+| <kbd>G</kbd> | Generate a new sfxr sound from a random preset |
+| <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
+
+The panels also have **Stop all**, a **Drone speed** slider, and volume, **M** (mute) and **S** (solo) controls for each bus.
+
+## Try this
+
+<Steps>
+  <Step title="Click the crystals a few times">
+    The **Crystals** prop is a random container with six sfxr clips, set to **Random No Repeat**. It never plays the same clip twice in a row, and each play is shifted by up to ±2 semitones. The label above the prop shows which clip played and its pitch, for example `Crystal 3 +1.4 st`.
+  </Step>
+  <Step title="Ring the bell quickly">
+    The **Bell** allows at most 3 instances. Click it five times fast and watch its label: `instances 3 / 3 (oldest stolen)`. The fourth ring fades out the oldest one over 0.25 s instead of piling up.
+  </Step>
+  <Step title="Hit the gong twice">
+    The **Gong** has a 1.5 s cooldown. Click it again straight away and its label flashes `COOLDOWN - blocked!` in red, and no sound plays. Wait for `ready` and it rings again.
+  </Step>
+  <Step title="Fill the voice pool">
+    Press <kbd>1</kbd> for the swarm. It plays 40 blips at priority 10 in just over a second. Watch the **voice pool** grid on the right fill up, and the counter climb toward `32 / 32 voices in use`. Then press <kbd>2</kbd>. The priority-100 alarm always gets a voice, because the manager steals one of the quiet blips for it.
+  </Step>
+  <Step title="Talk over the music">
+    Press <kbd>T</kbd>. Your character types out a line in a speech bubble, and each letter plays an sfxr "babble" blip on the **Voice** bus. In the bus mixer, the Music row shows `-15 dB` and Ambience shows `-8 dB` while you talk. Both fade back afterwards.
+  </Step>
+  <Step title="Walk behind the wall">
+    The cyan **MIDI radio** plays *Overdrive Alley* on the OPL2 synth behind a wall. From the front it sounds quieter and muffled. Its label shows the occlusion amount and the current low-pass cutoff, which goes down to 700 Hz. Walk around the end of the wall and the filter opens up.
+  </Step>
+  <Step title="Visit the forest and the machine room">
+    In the forest (back left), wind and a stream fade in and birds chirp around you. In the machine room (back right), a hum fades in and clanks spawn nearby. The **ambience & footsteps** panel shows each zone's weight from 0 to 100%.
+  </Step>
+  <Step title="Walk on every floor">
+    Walk to the row of four tiles at the near edge of the arena and cross them. The **Surface underfoot** readout changes between Grass, Stone, Metal and Wood, and so does the footstep sound. Jump on the metal tile to hear the landing.
+  </Step>
+  <Step title="Drop the crates">
+    Click the **Crate dropper**. Four physics crates fall, and every impact plays a crate sound with random pitch. That's a `SoundEmitter` set to **Collision Enter**.
+  </Step>
+  <Step title="Design a sound">
+    In the **sfxr generator** panel, click a preset such as **Laser / Shoot**, then click **Mutate** a few times. Drag a slider and the sound plays again. Click **Fire in 3D** to hear it from a random spot near you. The line of text under the sliders is the sound's compact parameter string, which you can parse back with `SfxrParams.FromCompactString`.
+  </Step>
+</Steps>
+
+## How it's built
+
+The scene is built by `Editor/DemoSceneSfx.cs`. All the interaction is in `Scripts/Sfx/SfxPlaygroundController.cs`, and the generator panel is in `Scripts/Sfx/SfxrLab.cs`.
+
+### The props are sound events
+
+Each prop's behaviour comes from the settings on its `SoundEvent` asset, not from code. The builder sets them like this:
+
+```csharp Editor/DemoSceneSfx.cs
+var crystal = Event("Crystal (random container)", crystalClips, e =>
+{
+    e.bus = a.sfx; e.playbackMode = SoundPlaybackMode.RandomNoRepeat; e.semitones = new Vector2(-2f, 2f);
+    e.minDistance = 3f; e.maxDistance = 40f; e.priority = 60;
+});
+var bell = Event("Bell (max 3 instances)", new Object[] { Wav("Bell", DemoClipSynth.Bell(523f, 3f)) }, e =>
+{
+    e.bus = a.sfx; e.maxInstances = 3; e.stealPolicy = VoiceStealPolicy.Oldest; e.fadeOut = 0.25f;
+    e.pitch = new Vector2(0.98f, 1.02f); e.minDistance = 3f; e.maxDistance = 40f; e.priority = 60;
+});
+var gong = Event("Gong (cooldown)", new Object[] { Wav("Gong", DemoClipSynth.Gong()) }, e =>
+{
+    e.bus = a.sfx; e.cooldown = 1.5f; e.minDistance = 4f; e.maxDistance = 50f; e.priority = 65;
+});
+```
+
+The blips use `priority = 10`, and the alarm uses `priority = 100`. The clips themselves are generated too: sfxr presets for the crystals, blips and alarm, and `DemoClipSynth` for the bell, gong and drones.
+
+### Playing them takes one line
+
+When you click a prop, the controller calls `SoundManager.Play` with the event and a position. The gong checks its cooldown first, but only so the label can show that it was blocked. The manager would ignore the play request anyway.
+
+```csharp Scripts/Sfx/SfxPlaygroundController.cs
+case "gong":
+    if (gong.IsCoolingDown(Time.unscaledTime))
+    {
+        _gongFlash = 0.5f;
+        prop?.Pulse(0.5f, DemoUI.Bad);
+    }
+    else
+    {
+        mgr.Play(gong, pos);
+        prop?.Pulse();
+    }
+    break;
+```
+
+The swarm is a coroutine that plays 40 blips at random positions, each with a random volume:
+
+```csharp Scripts/Sfx/SfxPlaygroundController.cs
+for (var i = 0; i < 40; i++)
+{
+    var o = Random.insideUnitCircle * 7f;
+    SoundManager.Instance.Play(blip, c + new Vector3(o.x, Random.Range(0.5f, 3f), o.y), Random.Range(0.3f, 1f));
+    yield return new WaitForSeconds(0.03f);
+}
+```
+
+### Ducking is set on the bus
+
+Dialogue doesn't duck anything in code. The **Voice** bus has two ducking rules, created once with the shared assets:
+
+```csharp Editor/DemoAssetFactory.cs
+a.voice.DuckingRules.Add(new DuckingRule { target = a.music, duckDb = -15f, attack = 0.12f, hold = 0.35f, release = 0.9f });
+a.voice.DuckingRules.Add(new DuckingRule { target = a.ambience, duckDb = -8f, attack = 0.12f, hold = 0.35f, release = 0.9f });
+```
+
+The babble blips are a `SoundEvent` routed to `a.voice`, so playing them is enough to trigger both rules. The mixer panel reads `bus.CurrentDuckDb` every frame to show the dB values.
+
+### Crates, drones, radio and zones are components
+
+- **Crates** get a `Rigidbody` and a `SoundEmitter` with `Triggers = SoundEmitterTrigger.CollisionEnter` when they spawn.
+- **Drones** are spheres with an `Orbiter` and a `SoundEmitter` set to `Start`. They play looping sound events with `dopplerLevel` 2 and 1.
+- **The radio** is a `MidiPlayer` with **Spatialize** on, routed to the SFX bus, plus an `AudioOcclusion` that casts 3 rays, ducks occluded sound by 14 dB and filters it down to 700 Hz.
+- **The forest** is a sphere `AmbientZone` (radius 6.5 m, blend 5 m) with wind and stream beds and bird one-shots. **The machine room** is a box zone with a hum bed and clank one-shots.
+- **The player** has a `FootstepPlayer` with a 1.5 m stride and a `SurfaceSoundMap` that maps a physics material on each tile to footstep and landing sounds.
+
+### The live sfxr generator
+
+`SfxrLab` makes a `SfxrClipAsset` at runtime, fills it from a preset, renders it and plays the clip on the SFX bus:
+
+```csharp Scripts/Sfx/SfxrLab.cs
+public void PlayIn3D()
+{
+    if (SoundManager.Instance == null) return;
+    var pos = _worldPos != null ? _worldPos() : Vector3.zero;
+    var offset = UnityEngine.Random.insideUnitCircle * 6f;
+    SoundManager.Instance.PlayClip(_lab.Clip, pos + new Vector3(offset.x, 1f, offset.y), _bus);
+}
+```
+
+## Learn more
+
+<Columns cols={2}>
+  <Card title="Game audio mixing" icon="sliders-vertical" href="/sound-effects/game-audio-mixing">
+    Why buses, ducking and priorities matter, and how to plan them for your game.
+  </Card>
+  <Card title="Impact sounds from collisions" icon="hammer" href="/cookbook/collision-sounds">
+    The cookbook version of the crate dropper, with force scaling.
+  </Card>
+  <Card title="Duck music under dialogue" icon="mic-vocal" href="/cookbook/duck-music-for-dialogue">
+    Set up the same Voice-bus ducking in your own project.
+  </Card>
+  <Card title="Procedural pickup sounds" icon="coins" href="/cookbook/procedural-pickups">
+    Design sounds in the sfxr generator and vary them at runtime.
+  </Card>
+</Columns>
