@@ -135,8 +135,8 @@ namespace StefanWebb.Sound.Synths.SoundFont
         /// <summary>Sample interpolation quality. May be changed at any time.</summary>
         public SampleInterpolation Interpolation { get; set; } = SampleInterpolation.Hermite;
 
-        /// <summary>Linear gain applied to every voice before the effects (headroom for dense mixes). Default 0.5.</summary>
-        public float Gain { get; set; } = 0.5f;
+        /// <summary>Linear gain applied to every voice before the effects (headroom for dense mixes). Default 0.7.</summary>
+        public float Gain { get; set; } = 0.7f;
 
         /// <summary>
         /// Scale applied to each zone's static initialAttenuation generator. Default 0.4, matching the EMU
