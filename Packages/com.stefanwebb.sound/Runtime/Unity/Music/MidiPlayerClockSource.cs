@@ -20,7 +20,6 @@ namespace StefanWebb.Sound
         private long _lastTick;
         private double _estimate;
         private MidiSequence _seq;
-        private int _frame = -1;
 
         public MidiClockTracker(MidiPlayer player) => _player = player;
 
@@ -37,7 +36,6 @@ namespace StefanWebb.Sound
         public void Update()
         {
             if (_player == null) return;
-            var f = Time.frameCount;
             var engine = _player.Engine;
             if (engine == null) return;
             var seq = engine.CurrentSequence;
@@ -63,10 +61,13 @@ namespace StefanWebb.Sound
                 var tps = seq.TempoMap.BpmAt(_lastTick) / 60.0 * seq.TicksPerQuarterNote * engine.TempoScale;
                 est += elapsed * tps;
             }
-            if (seq == _seq && est < _estimate && _estimate - est < seq.TicksPerQuarterNote / 4.0 && f != _frame) est = _estimate;
+            // Hold small backward steps (the estimate overshot the next published block) on every call. This used
+            // to be skipped for a second call in the same frame (TryGetPosition and GetDspTimeOf both update), so
+            // a new audio block arriving mid-frame could move the position backwards across a beat boundary and
+            // make MusicClock raise that beat again.
+            if (seq == _seq && est < _estimate && _estimate - est < seq.TicksPerQuarterNote / 4.0) est = _estimate;
             _seq = seq;
             _estimate = est;
-            _frame = f;
         }
 
         public bool TryGetPosition(out MusicPosition position)
