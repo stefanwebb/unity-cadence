@@ -51,6 +51,8 @@ namespace StefanWebb.Sound.Synths.MT32
             new[] { 0.3f, 0.3f, 0.25f, 0.25f, 0.2f, 0.2f }, new[] { 0f, 0f, 0f, 0f, 0f, 0f },
         };
         private static readonly float[] InputAllPassMs = { 4.77f, 3.59f, 2.73f, 1.79f };
+        // Output gain per mode so that switching modes keeps a similar loudness.
+        private static readonly float[] ModeGain = { 1.0f, 1.45f, 0.85f, 0.95f };
 
         private MT32ReverbMode _mode = MT32ReverbMode.Room;
         private int _time = 5, _level = 3;
@@ -179,7 +181,7 @@ namespace StefanWebb.Sound.Synths.MT32
                 _erGains[i] = erG[i];
             }
             if (_tapDelay * 3 >= _tapL.Length) _tapDelay = (_tapL.Length - 1) / 3;
-            _wet = _level == 0 ? 0f : (float)Math.Pow(_level / 7.0, 1.3) * 0.9f;
+            _wet = _level == 0 ? 0f : (float)Math.Pow(_level / 7.0, 1.3) * 0.9f * ModeGain[m];
         }
 
         /// <summary>Clears all delay lines.</summary>
