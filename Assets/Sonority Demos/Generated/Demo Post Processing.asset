@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-2028694544224379532
+--- !u!114 &-6198919583565395962
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,11 +41,11 @@ MonoBehaviour:
   m_Name: Demo Post Processing
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 8301544768799018028}
-  - {fileID: 257458270852637312}
-  - {fileID: -2028694544224379532}
-  - {fileID: 1607895672182844862}
---- !u!114 &257458270852637312
+  - {fileID: 5464610146522034450}
+  - {fileID: 1801239595379603586}
+  - {fileID: -6198919583565395962}
+  - {fileID: 4522783823633534597}
+--- !u!114 &1801239595379603586
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -85,7 +85,7 @@ MonoBehaviour:
   maxNits:
     m_OverrideState: 1
     m_Value: 1000
---- !u!114 &1607895672182844862
+--- !u!114 &4522783823633534597
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -113,7 +113,7 @@ MonoBehaviour:
   saturation:
     m_OverrideState: 1
     m_Value: 12
---- !u!114 &8301544768799018028
+--- !u!114 &5464610146522034450
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

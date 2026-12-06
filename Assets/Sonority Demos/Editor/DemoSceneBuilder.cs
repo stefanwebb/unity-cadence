@@ -154,12 +154,8 @@ namespace Sonority.Demos.Editor
             Set(player, "playOnAwake", playOnAwake);
             Set(player, "loop", true);
             Set(player, "volume", volume);
-            Set(player, "spatialize", true);
-            if (bus != null)
-            {
-                var routing = go.AddComponent<SoundBusRouting>();
-                Set(routing, "bus", bus);
-            }
+            Set(player, "spatialize", false);
+            Set(player, "bus", bus);
             return player;
         }
 

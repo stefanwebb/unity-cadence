@@ -263,8 +263,7 @@ namespace Sonority.Demos.Editor
             Set(radio, "playOnAwake", true);
             Set(radio, "spatialize", true);
             Set(radio, "volume", 1.2f);
-            var routing = radioGo.AddComponent<SoundBusRouting>();
-            Set(routing, "bus", a.sfx);
+            Set(radio, "bus", a.sfx);
             var occ = radioGo.AddComponent<AudioOcclusion>();
             Set(occ, "occludedVolumeDb", -14f);
             Set(occ, "occludedCutoff", 700f);

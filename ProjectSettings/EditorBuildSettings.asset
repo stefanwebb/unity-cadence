@@ -14,5 +14,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Sonority Demos/Scenes/Event Bus Integration.unity
     guid: d6c64931935154accb2717cf8001ca30
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/MIDI Jukebox.unity
+    guid: 659154eacd99a4008ab66b3e1d4df377
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Synth Playground.unity
+    guid: 08a015016145448ebb35e0bdea66b00a
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

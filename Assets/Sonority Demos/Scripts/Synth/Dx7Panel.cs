@@ -170,7 +170,7 @@ namespace Sonority.Demos
                 var c = carrier ? DemoUI.Amber : DemoUI.VioletLight;
                 _opLabels[i].text = "OP" + (i + 1) + "  " + o.FrequencyLabel + (carrier ? "  ●" : "");
                 _opLabels[i].style.color = c;
-                _env[i].Clear();
+                _env[i].ClearCurves();
                 _env[i].TimeSpan = span;
                 _env[i].ReleaseTime = rel[i];
                 _env[i].AddCurve(curves[i], Gfx.A(c, 0.35f + 0.65f * o.OutputLevel / 99f));

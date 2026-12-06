@@ -247,7 +247,9 @@ namespace Sonority.Demos
         {
             source.GetActivity(_snap);
             var kb = Keyboard.current;
-            if (kb != null && _active != null)
+            var focused = shell.Root != null && shell.Root.panel != null ? shell.Root.panel.focusController.focusedElement as VisualElement : null;
+            var typing = focused != null && (focused is TextField || focused.GetFirstAncestorOfType<TextField>() != null);
+            if (kb != null && _active != null && !typing)
             {
                 var baseNote = (_octave + 1) * 12;
                 for (var i = 0; i < NoteKeys.Length; i++)

@@ -30,7 +30,7 @@ namespace Sonority.Demos
         }
 
         /// <summary>Removes all curves.</summary>
-        public void Clear()
+        public void ClearCurves()
         {
             _curves.Clear();
             MarkDirtyRepaint();
