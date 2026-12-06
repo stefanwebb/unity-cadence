@@ -696,13 +696,14 @@ namespace StefanWebb.Sound.Synths.MT32
         public bool IgnoreUniversalSysEx { get; set; } = true;
 
         /// <summary>
-        /// Handles a SysEx message (complete F0…F7): Roland MT-32 DT1/RQ1 for this unit's device ID.
-        /// Universal resets are ignored unless <see cref="IgnoreUniversalSysEx"/> is false.
+        /// Universal GM / GS / XG resets and master volume/balance are swallowed while
+        /// <see cref="IgnoreUniversalSysEx"/> is true; otherwise handled like other Sonority synths.
+        /// Roland MT-32 DT1/RQ1 messages for this unit's device ID are handled in <see cref="OnSysEx"/>.
         /// </summary>
-        public new void ProcessSysEx(ReadOnlySpan<byte> data)
+        protected override bool HandleUniversalSysEx(ReadOnlySpan<byte> data)
         {
-            if (IgnoreUniversalSysEx && IsUniversal(data)) return;
-            base.ProcessSysEx(data);
+            if (IgnoreUniversalSysEx && IsUniversal(data)) return true;
+            return base.HandleUniversalSysEx(data);
         }
 
         private static bool IsUniversal(ReadOnlySpan<byte> d)

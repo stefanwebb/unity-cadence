@@ -326,8 +326,6 @@ namespace StefanWebb.Sound.Synths.DX7
                 ch.LfoPhase = 0;
                 ch.LastPitch = -1f;
                 ch.NoteStackCount = 0;
-                Channels[c].Controllers[MidiController.MonoOn] = ModeSentinel;
-                Channels[c].Controllers[MidiController.PolyOn] = ModeSentinel;
                 Channels[c].Program = InitialPrograms[c] & 127;
                 SelectProgram(c);
             }
@@ -550,15 +548,10 @@ namespace StefanWebb.Sound.Synths.DX7
             _ch[channel].NoteStackCount = 0;
             foreach (var v in _voices)
                 if (v.Active && !v.FadingOut && v.Channel == channel && !v.Released && !v.IgnoreNoteOff) Release(v);
-
-            // CC 126 (Mono On) / CC 127 (Poly On) also arrive here. The base class stores their value
-            // in Controllers before calling us; a sentinel written after each check tells which one came.
-            var c = Channels[channel].Controllers;
-            if (c[MidiController.MonoOn] != ModeSentinel) { _ch[channel].Function.Mono = true; c[MidiController.MonoOn] = ModeSentinel; }
-            if (c[MidiController.PolyOn] != ModeSentinel) { _ch[channel].Function.Mono = false; c[MidiController.PolyOn] = ModeSentinel; }
         }
 
-        private const byte ModeSentinel = 0xFF;
+        /// <inheritdoc />
+        protected override void OnModeChange(int channel, bool mono) => _ch[channel].Function.Mono = mono;
 
         // ---- Voice allocation ----------------------------------------------------------------
 
