@@ -84,21 +84,15 @@ namespace StefanWebb.Sound.Synths.MT32
         }
 
         /// <summary>Copies the 20 visible characters into <paramref name="dest"/> (at least 20 long) and returns the snapshot's sequence number.</summary>
-        public int CopyTo(Span<char> dest)
-        {
-            var tmp = new char[Width];
-            var s = Snapshot(tmp);
-            tmp.AsSpan().CopyTo(dest);
-            return s;
-        }
+        public int CopyTo(Span<char> dest) => Snapshot(dest);
 
-        private int Snapshot(char[] dest)
+        private int Snapshot(Span<char> dest)
         {
             for (var attempt = 0; ; attempt++)
             {
                 var s1 = Volatile.Read(ref _seq);
                 if ((s1 & 1) != 0 && attempt < 1000) { Thread.SpinWait(4); continue; }
-                Array.Copy(_chars, dest, Width);
+                _chars.AsSpan().CopyTo(dest);
                 Thread.MemoryBarrier();
                 var s2 = Volatile.Read(ref _seq);
                 if (s1 == s2 || attempt >= 1000) return s2;

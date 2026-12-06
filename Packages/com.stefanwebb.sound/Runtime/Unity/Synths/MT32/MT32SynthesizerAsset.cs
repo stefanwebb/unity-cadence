@@ -65,6 +65,14 @@ namespace StefanWebb.Sound
         [Tooltip("Use the General MIDI direction for CC 10 (0 = left). The original MT-32 maps CC 10 straight onto its panpot, where 0 is right.")]
         public bool gmPanDirection;
 
+        /// <summary>Translate General MIDI program numbers to the closest MT-32 presets (for playing GM files).</summary>
+        [Tooltip("Treat program changes as General MIDI programs and translate them to the closest MT-32 preset. Useful for GM files (with the Alternate channel mapping); leave off for MT-32 music.")]
+        public bool translateGmPrograms;
+
+        /// <summary>Ignore GM/GS/XG reset and universal master volume SysEx, as the original MT-32 does.</summary>
+        [Tooltip("Ignore GM/GS/XG resets and universal master volume SysEx like the original MT-32, so a player's 'GM System On' cannot wipe uploaded timbres.")]
+        public bool ignoreUniversalSysEx = true;
+
         [NonSerialized] private readonly List<WeakReference<MT32Synthesizer>> _instances = new List<WeakReference<MT32Synthesizer>>();
 
         /// <inheritdoc />
@@ -86,6 +94,8 @@ namespace StefanWebb.Sound
                 DeviceId = (byte)Mathf.Clamp(deviceId, 0, 127),
                 AcceptAnyDeviceId = acceptAnyDeviceId,
                 GmPanDirection = gmPanDirection,
+                TranslateGmPrograms = translateGmPrograms,
+                IgnoreUniversalSysEx = ignoreUniversalSysEx,
             };
             if (startupSysEx != null)
                 foreach (var asset in startupSysEx)

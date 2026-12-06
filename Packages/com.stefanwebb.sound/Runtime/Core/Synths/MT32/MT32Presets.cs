@@ -32,6 +32,22 @@ namespace StefanWebb.Sound.Synths.MT32
             "Castanets", "Triangle", "Orche Hit", "Telephone", "Bird Tweet", "OneNoteJam", "WaterBells", "JungleTune",
         };
 
+        /// <summary>
+        /// Closest MT-32 preset (program number 0–127) for each General MIDI program 0–127, used when
+        /// <see cref="MT32Synthesizer.TranslateGmPrograms"/> is on.
+        /// </summary>
+        public static readonly byte[] GmToMT32 =
+        {
+            0, 1, 2, 7, 3, 4, 16, 19, 22, 101, 23, 97, 104, 103, 102, 105,          // pianos, chromatic percussion
+            8, 10, 11, 12, 14, 15, 87, 15, 59, 60, 61, 61, 62, 62, 62, 61,          // organs, guitars
+            64, 66, 67, 70, 68, 69, 28, 29, 52, 53, 54, 56, 49, 51, 57, 112,        // basses, strings
+            48, 49, 50, 50, 34, 34, 34, 122, 88, 90, 94, 89, 92, 95, 24, 25,        // ensemble, brass
+            78, 79, 80, 81, 84, 85, 86, 82, 74, 72, 76, 77, 110, 107, 108, 109,     // reeds, pipes
+            47, 44, 111, 75, 62, 39, 33, 28, 32, 36, 26, 34, 49, 35, 46, 33,        // synth lead, synth pad
+            41, 36, 100, 37, 38, 39, 40, 43, 63, 60, 105, 105, 45, 106, 52, 84,     // synth effects, ethnic
+            101, 126, 126, 120, 117, 113, 115, 119, 62, 111, 119, 124, 123, 116, 119, 114, // percussive, sound effects
+        };
+
         private static readonly object Lock = new object();
         private static byte[][] _bytes;
 

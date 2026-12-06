@@ -190,6 +190,8 @@ namespace StefanWebb.Sound.Tests.MT32
             Assert.Equal(100, s.MasterLevel);
             Assert.Equal(1, s.ChecksumErrorCount);
             Assert.Contains("checksum", s.DisplayText);
+            TestUtil.Render(s, 2.5); // the error notice times out back to the status line
+            Assert.Equal("12345678R   |Vol:100", s.DisplayText);
         }
 
         [Fact]
@@ -278,6 +280,21 @@ namespace StefanWebb.Sound.Tests.MT32
             Assert.StartsWith("Game ready 2", s.DisplayText);
             s.Reset();
             Assert.StartsWith("Game ready 2", s.DisplayText);
+        }
+
+        [Fact]
+        public void UniversalResets_AreIgnoredLikeTheOriginalUnit()
+        {
+            var gmOn = new byte[] { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 };
+            var s = Create();
+            Send(s, MT32SysEx.TimbreMemory(0, SineTimbre("Kept")));
+            Send(s, gmOn);
+            ((StefanWebb.Sound.Synthesis.ISynthesizer)s).ProcessSysEx(gmOn); // also through the interface
+            Assert.Equal("Kept", MT32Timbre.ReadName(s.Memory.GetMemoryTimbre(0)));
+
+            s.IgnoreUniversalSysEx = false;
+            ((StefanWebb.Sound.Synthesis.ISynthesizer)s).ProcessSysEx(gmOn);
+            Assert.Equal(MT32Presets.Names[0], MT32Timbre.ReadName(s.Memory.GetMemoryTimbre(0)));
         }
 
         private static string AfterPowerUp(MT32Synthesizer s)

@@ -300,6 +300,29 @@ namespace StefanWebb.Sound.Tests.MT32
         }
 
         [Fact]
+        public void GmProgramTranslation_MapsToClosestPreset()
+        {
+            Assert.Equal(128, MT32Presets.GmToMT32.Length);
+            foreach (var p in MT32Presets.GmToMT32) Assert.InRange(p, 0, 127);
+            var s = Create(x => { x.TranslateGmPrograms = true; x.ChannelMapping = MT32ChannelMapping.Alternate; });
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(0, 40)); // GM Violin
+            Assert.Equal("Violin 1", s.GetPartTimbreName(0));
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(0, 33)); // GM Electric Bass (finger)
+            Assert.Equal("Elec Bass1", s.GetPartTimbreName(0));
+            var m = Create();
+            m.ProcessMidiMessage(MidiMessage.ProgramChange(1, 40)); // untranslated: MT-32 preset 40
+            Assert.Equal("Echo Bell", m.GetPartTimbreName(0));
+        }
+
+        [Fact]
+        public void RhythmRetrigger_CutsThePreviousHit()
+        {
+            var s = Create();
+            for (var i = 0; i < 10; i++) Note(s, 9, 49); // crash x10
+            Assert.Equal(1, s.ActiveNoteCount);
+        }
+
+        [Fact]
         public void PcmBank_IsDeterministicAndLoopsAreSeamless()
         {
             var bank = MT32PcmBank.Shared;

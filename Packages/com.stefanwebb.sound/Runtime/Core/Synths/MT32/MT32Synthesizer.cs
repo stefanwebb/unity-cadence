@@ -54,7 +54,7 @@ namespace StefanWebb.Sound.Synths.MT32
     /// <see cref="DisplayChangeCount"/>, <see cref="GetPartActivity"/> and <see cref="TryDequeueReply"/>.
     /// </para>
     /// </summary>
-    public sealed class MT32Synthesizer : SynthesizerBase
+    public sealed class MT32Synthesizer : SynthesizerBase, ISynthesizer
     {
         /// <summary>Number of parts (8 melodic + rhythm).</summary>
         public const int PartCount = 9;
@@ -166,6 +166,13 @@ namespace StefanWebb.Sound.Synths.MT32
         /// the MT-32 panpot (0–14 from right to left), so 0 = right, as on the original unit.
         /// </summary>
         public bool GmPanDirection { get; set; }
+
+        /// <summary>
+        /// If true, program changes are General MIDI program numbers, translated to the closest MT-32
+        /// preset with <see cref="MT32Presets.GmToMT32"/> (handy for GM files; combine with the
+        /// alternate channel mapping). Default false: program n selects patch n, as on the MT-32.
+        /// </summary>
+        public bool TranslateGmPrograms { get; set; }
 
         /// <summary>
         /// SysEx messages (complete F0…F7) sent automatically after every reset, like the MT-32 setup a
@@ -446,6 +453,7 @@ namespace StefanWebb.Sound.Synths.MT32
         /// <inheritdoc />
         protected override void OnProgramChange(int channel, int program)
         {
+            if (TranslateGmPrograms) program = MT32Presets.GmToMT32[program & 127];
             for (var p = 0; p < RhythmPart; p++)
             {
                 if (_partChannel[p] != channel) continue;
@@ -474,6 +482,9 @@ namespace StefanWebb.Sound.Synths.MT32
                 PanGains(Math.Min(14, (int)rk[2]), out panL, out panR);
                 ownPan = true;
                 reverb = rk[3] != 0;
+                // Re-striking a drum cuts its previous hit (short fade), so fast repeats do not pile up partials.
+                foreach (var n in _notes)
+                    if (n.Active && n.Part == RhythmPart && n.Key == key) AbortNote(n);
             }
             else
             {
@@ -664,6 +675,33 @@ namespace StefanWebb.Sound.Synths.MT32
         }
 
         // ---- SysEx ----------------------------------------------------------------------------------
+
+        /// <summary>
+        /// If true (default), General MIDI / GS / XG resets and the universal master volume message are
+        /// ignored, as on the original MT-32, so a MIDI player's "GM System On" cannot wipe timbres
+        /// uploaded by MT-32 SysEx. Set false to let them reset the synth like other Sonority synths.
+        /// </summary>
+        public bool IgnoreUniversalSysEx { get; set; } = true;
+
+        /// <summary>
+        /// Handles a SysEx message (complete F0…F7): Roland MT-32 DT1/RQ1 for this unit's device ID.
+        /// Universal resets are ignored unless <see cref="IgnoreUniversalSysEx"/> is false.
+        /// </summary>
+        public new void ProcessSysEx(ReadOnlySpan<byte> data)
+        {
+            if (IgnoreUniversalSysEx && IsUniversal(data)) return;
+            base.ProcessSysEx(data);
+        }
+
+        private static bool IsUniversal(ReadOnlySpan<byte> d)
+        {
+            if (d.Length < 6) return false;
+            if (d[1] == 0x7E && d[3] == 0x09) return true;                                  // GM / GM2 system on/off
+            if (d[1] == 0x7F && d[3] == 0x04) return true;                                  // universal master volume/balance
+            if (d[1] == 0x41 && d.Length >= 11 && d[3] == 0x42 && d[5] == 0x40 && d[6] == 0x00 && d[7] == 0x7F) return true; // GS reset
+            if (d[1] == 0x43 && d.Length >= 9 && d[3] == 0x4C && d[4] == 0x00 && d[5] == 0x00 && d[6] == 0x7E) return true;  // XG system on
+            return false;
+        }
 
         /// <inheritdoc />
         protected override void OnSysEx(ReadOnlySpan<byte> data) => HandleSysEx(data);
