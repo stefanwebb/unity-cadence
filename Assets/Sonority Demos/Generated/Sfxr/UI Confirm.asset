@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9aba7e7ee3ebd4e5788a449a92a9836c, type: 3}
+  m_Name: UI Confirm
+  m_EditorClassIdentifier: StefanWebb.Sound::StefanWebb.Sound.SfxrClipAsset
+  parameters:
+    waveType: 0
+    attackTime: 0
+    sustainTime: 0.07854195
+    sustainPunch: 0.4256506
+    decayTime: 0.3687801
+    startFrequency: 0.7886095
+    minFrequency: 0
+    slide: 0
+    deltaSlide: 0
+    vibratoDepth: 0
+    vibratoSpeed: 0
+    arpeggioMod: 0
+    arpeggioSpeed: 0
+    squareDuty: 0.09529707
+    dutySweep: 0
+    repeatSpeed: 0
+    phaserOffset: 0
+    phaserSweep: 0
+    lowPassCutoff: 1
+    lowPassSweep: 0
+    lowPassResonance: 0
+    highPassCutoff: 0
+    highPassSweep: 0
+    volume: 0.3
+    seed: 499697144
+  sampleRate: 44100
+  generateOnLoad: 1

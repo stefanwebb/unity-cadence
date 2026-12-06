@@ -1,0 +1,29 @@
+{
+    "name": "Sonority.Demos.Tests",
+    "rootNamespace": "Sonority.Demos.Tests",
+    "references": [
+        "Sonority.Demos",
+        "StefanWebb.Sound",
+        "StefanWebb.Sound.Core",
+        "StefanWebb.Sound.Events",
+        "StefanWebb.Events",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
