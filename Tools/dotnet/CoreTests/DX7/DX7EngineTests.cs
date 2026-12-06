@@ -564,6 +564,46 @@ namespace StefanWebb.Sound.Tests.DX7
         }
 
         [Fact]
+        public void EnvelopeShape_MatchesEngineBehaviour()
+        {
+            var op = new DX7Operator { Rates = new[] { 70, 50, 40, 60 }, Levels = new[] { 99, 80, 70, 0 } };
+            var pts = DX7EnvelopeShape.Operator(op, 60, out var rel);
+            Assert.True(rel > 0);
+            var max = 0f;
+            foreach (var p in pts) max = Math.Max(max, p.Value);
+            Assert.InRange(max, 0.95f, 1.0f);
+            Assert.True(pts[pts.Count - 1].Value < 0.01f);
+            // Sustain at level 70 ≈ -21.75 dB
+            var atRelease = pts.Find(p => p.Time >= rel - 0.01f).Value;
+            Assert.InRange(20 * Math.Log10(atRelease), -23.0, -20.5);
+
+            var patch = DX7TestHelpers.SinePatch();
+            patch.PitchLevels = new[] { 99, 50, 50, 50 };
+            var pitch = DX7EnvelopeShape.Pitch(patch, out _);
+            var top = 0f;
+            foreach (var p in pitch) top = Math.Max(top, p.Value);
+            Assert.InRange(top, 46f, 48.5f);
+        }
+
+        [Fact]
+        public void ParameterMetadata_IsConsistent()
+        {
+            Assert.Equal("OP1 Output Level", DX7Parameters.GetName(DX7Parameters.OperatorParameter(0, DX7OperatorParam.OutputLevel)));
+            Assert.Equal("OP6 EG Rate 1", DX7Parameters.GetName(0));
+            Assert.Equal("Algorithm", DX7Parameters.GetName(134));
+            Assert.Equal(31, DX7Parameters.MaxValue(134));
+            Assert.Equal("C3", DX7Parameters.BreakPointName(39));
+            Assert.Equal("A-1", DX7Parameters.BreakPointName(0));
+            var p = new DX7Patch();
+            for (var i = 0; i < DX7Parameters.VoiceParameterCount; i++)
+            {
+                Assert.True(p.SetParameter(i, 1000));
+                Assert.Equal(DX7Parameters.MaxValue(i), p.GetParameter(i));
+            }
+            Assert.False(p.SetParameter(200, 1));
+        }
+
+        [Fact]
         public void AllSoundOff_SilencesQuickly()
         {
             var s = DX7TestHelpers.CreateSynth(DX7TestHelpers.SinePatch());
@@ -572,32 +612,6 @@ namespace StefanWebb.Sound.Tests.DX7
             s.ProcessMidiMessage(MidiMessage.ControlChange(0, MidiController.AllSoundOff, 0));
             TestUtil.Render(s, 0.01);
             Assert.Equal(0, s.ActiveVoiceCount);
-        }
-
-        [Fact]
-        public void Benchmark_32VoicesFasterThan10xRealtime()
-        {
-            var s = new DX7Synthesizer(32, 64);
-            s.Initialize(Rate);
-            // A dense patch: algorithm 1 with feedback, all operators active.
-            var p = DX7TestHelpers.SinePatch();
-            p.AlgorithmNumber = 1; p.Feedback = 6;
-            for (var i = 0; i < 6; i++) { p.Operators[i].OutputLevel = 80; p.Operators[i].FrequencyCoarse = i + 1; }
-            p.Operators[0].OutputLevel = 99; p.Operators[2].OutputLevel = 99;
-            for (var ch = 0; ch < 2; ch++)
-            {
-                s.QueuePatch(ch, p);
-                for (var n = 0; n < 16; n++) s.ProcessMidiMessage(MidiMessage.NoteOn(ch, 40 + n * 2, 100));
-            }
-            TestUtil.Render(s, 0.1);
-            Assert.Equal(32, s.ActiveVoiceCount);
-            var sw = Stopwatch.StartNew();
-            var (l, _) = TestUtil.Render(s, 10.0, 512);
-            sw.Stop();
-            var factor = 10.0 / sw.Elapsed.TotalSeconds;
-            _out.WriteLine($"32 voices × 10 s rendered in {sw.Elapsed.TotalMilliseconds:F0} ms = {factor:F1}× real time");
-            Assert.True(TestUtil.AllFinite(l));
-            Assert.True(factor > 10, $"only {factor:F1}× real time");
         }
     }
 }

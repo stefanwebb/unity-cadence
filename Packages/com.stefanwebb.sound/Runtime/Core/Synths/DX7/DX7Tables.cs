@@ -12,16 +12,16 @@ namespace StefanWebb.Sound.Synths.DX7
     /// </summary>
     public static class DX7Tables
     {
-        /// <summary>log2 of the sine table size.</summary>
-        public const int SineBits = 12;
+        /// <summary>log2 of the sine table size (16384 entries, nearest-sample lookup: ~-84 dB phase noise).</summary>
+        public const int SineBits = 14;
         /// <summary>Sine table size (one full cycle).</summary>
         public const int SineSize = 1 << SineBits;
         /// <summary>Shift from a 32-bit phase to a sine table index.</summary>
         public const int SineShift = 32 - SineBits;
-        /// <summary>Scale from the fractional phase bits to 0..1.</summary>
-        public const float SineFracScale = 1f / (1 << SineShift);
+        /// <summary>Half a table step in phase units; added before the shift to round to the nearest entry.</summary>
+        public const uint SineHalfStep = 1u << (SineShift - 1);
 
-        /// <summary>One sine cycle (plus one guard sample) for linear-interpolated lookup.</summary>
+        /// <summary>One sine cycle (plus one guard sample).</summary>
         public static readonly float[] Sine = new float[SineSize + 1];
 
         /// <summary>Attenuation resolution of <see cref="DbToGainTable"/>: entries per dB.</summary>

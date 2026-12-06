@@ -659,6 +659,8 @@ namespace StefanWebb.Sound.Synths.DX7
             {
                 v.NoteDb[o] = p.NoteAttenuationDb(o, v.PitchNote, v.Velocity);
                 v.RateScaleQ[o] = (float)DX7Tables.RateScalingQ(v.PitchNote, p.RateScaling[o]);
+                for (var st = 0; st < 4; st++)
+                    v.EgSpeed[o * 4 + st] = (float)DX7Tables.EgDbPerSecond(p.EgQ[o * 4 + st] + v.RateScaleQ[o]);
             }
             v.StaticDirty = false;
         }
@@ -802,7 +804,15 @@ namespace StefanWebb.Sound.Synths.DX7
             var biasDb = drum ? 0f : ch.EgBias * DX7Tables.AmpModRangeDb;
 
             var keySemis = v.Pitch + p.Transpose + (drum ? 0f : state.PitchOffsetSemitones + MasterTuneSemitones);
-            var keyHz = 440.0 * Math.Pow(2.0, (keySemis + pegSemis + pmSemis - 69.0) / 12.0);
+            var semis = (double)keySemis + pegSemis + pmSemis;
+            double keyHz;
+            if (semis == v.LastPitchSemis) keyHz = v.LastKeyHz;
+            else
+            {
+                keyHz = 440.0 * Math.Pow(2.0, (semis - 69.0) / 12.0);
+                v.LastPitchSemis = semis;
+                v.LastKeyHz = keyHz;
+            }
             var fixedMul = pegSemis != 0f || pmSemis != 0f ? Math.Pow(2.0, (pegSemis + pmSemis) / 12.0) : 1.0;
             var phaseScale = 4294967296.0 / sr;
             var nyquist = sr * 0.5;
@@ -958,8 +968,7 @@ namespace StefanWebb.Sound.Synths.DX7
             for (var guard = 0; guard < 4 && remaining > 0f; guard++)
             {
                 var target = p.EgTargetDb[o * 4 + stage];
-                var q = p.EgQ[o * 4 + stage] + v.RateScaleQ[o];
-                var speed = (float)DX7Tables.EgDbPerSecond(q);
+                var speed = v.EgSpeed[o * 4 + stage];
                 if (att > target)
                 {
                     // Rising: the hardware attack runs faster the quieter the level (exponential in dB).
@@ -1023,10 +1032,7 @@ namespace StefanWebb.Sound.Synths.DX7
             var ph = phase;
             for (var i = 0; i < n; i++)
             {
-                var idx = (int)(ph >> DX7Tables.SineShift);
-                var frac = (ph & ((1u << DX7Tables.SineShift) - 1)) * DX7Tables.SineFracScale;
-                var a = sine[idx];
-                output[i] = (a + (sine[idx + 1] - a) * frac) * g;
+                output[i] = sine[(int)((ph + DX7Tables.SineHalfStep) >> DX7Tables.SineShift)] * g;
                 g += dg;
                 ph += inc;
             }
@@ -1039,11 +1045,8 @@ namespace StefanWebb.Sound.Synths.DX7
             var ph = phase;
             for (var i = 0; i < n; i++)
             {
-                var p = ph + (uint)(long)(mod[i] * ModulationScale);
-                var idx = (int)(p >> DX7Tables.SineShift);
-                var frac = (p & ((1u << DX7Tables.SineShift) - 1)) * DX7Tables.SineFracScale;
-                var a = sine[idx];
-                output[i] = (a + (sine[idx + 1] - a) * frac) * g;
+                var p = ph + (uint)(long)(mod[i] * ModulationScale) + DX7Tables.SineHalfStep;
+                output[i] = sine[(int)(p >> DX7Tables.SineShift)] * g;
                 g += dg;
                 ph += inc;
             }
@@ -1058,11 +1061,8 @@ namespace StefanWebb.Sound.Synths.DX7
             var a2 = y2;
             for (var i = 0; i < n; i++)
             {
-                var p = ph + (uint)(long)((a1 + a2) * fbScale);
-                var idx = (int)(p >> DX7Tables.SineShift);
-                var frac = (p & ((1u << DX7Tables.SineShift) - 1)) * DX7Tables.SineFracScale;
-                var a = sine[idx];
-                var y = (a + (sine[idx + 1] - a) * frac) * g;
+                var p = ph + (uint)(long)((a1 + a2) * fbScale) + DX7Tables.SineHalfStep;
+                var y = sine[(int)(p >> DX7Tables.SineShift)] * g;
                 output[i] = y;
                 a2 = a1;
                 a1 = y;
@@ -1095,28 +1095,20 @@ namespace StefanWebb.Sound.Synths.DX7
             var o4 = _opOut[3];
             var a1 = v.Fb1;
             var a2 = v.Fb2;
-            const uint mask = (1u << DX7Tables.SineShift) - 1;
+            const uint half = DX7Tables.SineHalfStep;
+            const int shift = DX7Tables.SineShift;
             for (var i = 0; i < n; i++)
             {
-                var ph = p6 + (uint)(long)((a1 + a2) * fbScale);
-                var idx = (int)(ph >> DX7Tables.SineShift);
-                var s = sine[idx];
-                var y6 = (s + (sine[idx + 1] - s) * ((ph & mask) * DX7Tables.SineFracScale)) * g6;
+                var y6 = sine[(int)((p6 + (uint)(long)((a1 + a2) * fbScale) + half) >> shift)] * g6;
                 o6[i] = y6;
 
-                ph = p5 + (uint)(long)(y6 * ModulationScale);
-                idx = (int)(ph >> DX7Tables.SineShift);
-                s = sine[idx];
-                var y5 = (s + (sine[idx + 1] - s) * ((ph & mask) * DX7Tables.SineFracScale)) * g5;
+                var y5 = sine[(int)((p5 + (uint)(long)(y6 * ModulationScale) + half) >> shift)] * g5;
                 o5[i] = y5;
 
                 var last = y5;
                 if (lowest == 3)
                 {
-                    ph = p4 + (uint)(long)(y5 * ModulationScale);
-                    idx = (int)(ph >> DX7Tables.SineShift);
-                    s = sine[idx];
-                    var y4 = (s + (sine[idx + 1] - s) * ((ph & mask) * DX7Tables.SineFracScale)) * g4;
+                    var y4 = sine[(int)((p4 + (uint)(long)(y5 * ModulationScale) + half) >> shift)] * g4;
                     o4[i] = y4;
                     last = y4;
                     p4 += i4;

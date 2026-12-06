@@ -25,6 +25,8 @@ namespace StefanWebb.Sound.Synths.DX7
         public readonly float[] Gain = new float[6];
         public readonly float[] NoteDb = new float[6];
         public readonly float[] RateScaleQ = new float[6];
+        public readonly float[] EgSpeed = new float[24]; // dB per second, [op*4 + stage], includes rate scaling
+        public double LastPitchSemis = double.NaN, LastKeyHz;
         public float Fb1, Fb2;
         public bool StaticDirty;
 
