@@ -1,0 +1,318 @@
+---
+title: "Architecture"
+description: "How Sonority is put together: assemblies and the engine-free core, the audio thread and the main thread, how a MIDI note travels from a MidiPlayer to your speakers, and the synthesizer contract."
+icon: "blocks"
+---
+
+Sonority is built in layers. At the bottom is a pure C# core that knows nothing about Unity: DSP, MIDI, synthesizers and music logic. On top sits a thin Unity layer of components and assets. Around it are an optional event-bus integration and Editor tools. This page walks through those layers, the two threads they run on, and the contracts that hold them together.
+
+## Assemblies
+
+```mermaid
+flowchart TB
+  subgraph Editor["Editor only"]
+    ED["StefanWebb.Sound.Editor<br/><small>importers · inspectors · windows</small>"]
+  end
+  subgraph Optional["Compiles only with Zero-Alloc Events"]
+    EV["StefanWebb.Sound.Events<br/><small>requests · SoundOnEvent · notifications</small>"]
+    ZAE[("com.stefanwebb.events<br/>StefanWebb.Events")]
+  end
+  U["StefanWebb.Sound<br/><small>MonoBehaviours · ScriptableObjects · audio hosting</small>"]
+  C["StefanWebb.Sound.Core<br/><small>DSP · MIDI · synthesizers · music logic<br/>noEngineReferences</small>"]
+  ED --> U
+  ED --> C
+  EV --> U
+  EV --> C
+  EV --> ZAE
+  U --> C
+  classDef core fill:#2a1b6e,stroke:#a78bfa,color:#f4f0ff
+  classDef unity fill:#4c1fc2,stroke:#c4b5fd,color:#ffffff
+  classDef opt fill:#3d2a00,stroke:#ffb547,color:#ffe3b0
+  class C core
+  class U,ED unity
+  class EV,ZAE opt
+```
+
+| Assembly | Folder | Depends on | What lives there |
+| --- | --- | --- | --- |
+| `StefanWebb.Sound.Core` | `Runtime/Core` | nothing | DSP building blocks, MIDI messages and files, the sequencer, every synthesizer engine, adaptive music logic. **No `UnityEngine` reference.** |
+| `StefanWebb.Sound` | `Runtime/Unity` | Core | Components (`MidiPlayer`, `SynthesizerSource`, emitters, zones), assets (`SoundEvent`, `SoundBus`, `SynthesizerAsset`), the voice manager and audio-thread hosting. |
+| `StefanWebb.Sound.Events` | `Runtime/Events` | Core, Sound, `StefanWebb.Events` | Request events, `SoundOnEvent<TEvent>`, music notification events. Built only when `SONORITY_EVENTS` is defined. |
+| `StefanWebb.Sound.Editor` | `Editor` | Core, Sound | `.mid` and `.syx` importers, inspectors, the SFX generator, FM patch editor and voice monitor windows. |
+
+### Namespaces
+
+| Namespace | Contents |
+| --- | --- |
+| `StefanWebb.Sound` | Unity-facing types: components, assets, the voice manager. |
+| `StefanWebb.Sound.Midi` | `MidiMessage`, controllers, notes, SysEx helpers, MIDI files, the sequencer. |
+| `StefanWebb.Sound.Synthesis` | `ISynthesizer`, `SynthesizerBase`, `MidiChannelState`, the reference `SineSynthesizer`. |
+| `StefanWebb.Sound.Dsp` | `Biquad`, `OnePole`, `DcBlocker`, `DspMath`, `Reverb`, `Chorus`, `WavFile`. |
+| `StefanWebb.Sound.Synths.SoundFont` / `.DX7` / `.MT32` / `.OPL` / `.Chip` | One namespace per synthesizer engine. |
+| `StefanWebb.Sound.Music` | Interactive and layered MIDI, stems, stingers, musical time. |
+| `StefanWebb.Sound.Sfxr` | The procedural sound-effect generator. |
+| `StefanWebb.Sound.Events` | The event-bus integration. |
+| `StefanWebb.Sound.Editor` | Editor tooling. |
+
+## The engine-free core
+
+The `StefanWebb.Sound.Core` assembly is compiled with `noEngineReferences: true`, so the compiler itself guarantees that nothing in it can touch a Unity API. That buys three things:
+
+<Columns cols={3}>
+  <Card title="Testable" icon="flask-conical">
+    The core is unit-tested with plain `dotnet test`. Synth tests render real WAV files and check pitch, RMS, peaks, envelopes and clicks numerically, in seconds, without opening Unity.
+  </Card>
+  <Card title="Thread-safe by construction" icon="shield-check">
+    Unity APIs must never be called from the audio thread. Code that can't even see `UnityEngine` can't make that mistake.
+  </Card>
+  <Card title="Portable" icon="package">
+    Synths, MIDI files and the sequencer work in command-line tools, servers, build pipelines or other engines. Render a song to WAV in a console app if you like.
+  </Card>
+</Columns>
+
+## Two threads
+
+Unity runs your game on the **main thread** and mixes audio on a separate, high-priority **audio thread**. The audio thread wakes up every time the output device needs another buffer, typically 256 to 1024 sample frames, which is only 5 to 21 ms at 48 kHz. If it misses that deadline you hear a click or a dropout.
+
+<Columns cols={2}>
+  <Card title="Main thread" icon="gamepad-2">
+    Gameplay, MonoBehaviours, physics, the event bus. Plays sound events through pooled `AudioSource`s, starts and stops songs, changes music state, sends MIDI.
+  </Card>
+  <Card title="Audio thread" icon="audio-lines">
+    `OnAudioFilterRead` callbacks. Advances the sequencer, delivers MIDI to synthesizers at the exact sample and renders audio. Never touches Unity APIs.
+  </Card>
+</Columns>
+
+The two threads never share mutable state directly and never take locks. They talk through **lock-free queues**:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant G as Main thread (game)
+  participant Q1 as Command queue
+  participant A as Audio thread
+  participant Q2 as Notification queue
+  G->>Q1: enqueue "play song", "note on", "set layer"
+  Note over A: OnAudioFilterRead(data, channels)
+  A->>Q1: drain pending commands
+  A->>A: advance sequencer, render synths
+  A->>Q2: enqueue "marker hit", "beat 3", "display message"
+  Note over G: Update()
+  G->>Q2: drain notifications
+  G->>G: raise C# events / event-bus events
+```
+
+- **Main to audio:** commands such as "play this song", "seek", "mute channel 3" or a live `MidiMessage` are queued and applied at the start of (or, for sample accuracy, within) the next audio buffer. `MidiMessage` is a 3-byte immutable struct designed to be passed between threads by value.
+- **Audio to main:** things the music *did* (a marker was reached, a beat passed, the LA synth printed a display message) are queued on the audio thread and dispatched during `Update` on the main thread, where it's safe to touch GameObjects or raise events on the event bus.
+
+<Info>
+  Because notifications are delivered in the next `Update`, they arrive up to one frame plus one audio buffer after the sound was rendered, and the sound itself reaches the speakers one or more buffers later still. The [beat clock](/adaptive-music/beat-clock) accounts for this when you need tight sync.
+</Info>
+
+## How a MIDI note becomes sound
+
+Here's the full journey of a single note, from a `MidiPlayer` component to your speakers.
+
+```mermaid
+flowchart LR
+  subgraph Main["Main thread"]
+    MP["MidiPlayer<br/><small>Play(song)</small>"]
+  end
+  subgraph Audio["Audio thread · OnAudioFilterRead"]
+    SEQ["Sequencer<br/><small>tempo map · loops · mute/solo</small>"]
+    RT["Channel router<br/><small>ch 1-16 → synths</small>"]
+    SYN["ISynthesizer<br/><small>ProcessMidiMessage<br/>Render(left, right)</small>"]
+    BUF["Interleave into<br/>Unity's buffer"]
+  end
+  subgraph Unity["Unity audio engine"]
+    SRC["AudioSource<br/><small>3D position · spatial blend</small>"]
+    MIX["AudioMixer group<br/><small>Music bus · effects</small>"]
+    OUT(("Listener /<br/>speakers"))
+  end
+  MP -- "lock-free queue" --> SEQ
+  SEQ -- "MidiMessage @ sample offset" --> RT
+  RT --> SYN
+  SYN -- "adds stereo float" --> BUF
+  BUF --> SRC --> MIX --> OUT
+```
+
+<Steps>
+  <Step title="The player queues a command">
+    On the main thread, `MidiPlayer` hands the song and a "play" command to its audio-thread host through a lock-free queue. Nothing is parsed or allocated on the audio thread: MIDI files are parsed on the main thread, when they're imported or loaded.
+  </Step>
+  <Step title="Unity asks for audio">
+    Unity calls `OnAudioFilterRead(float[] data, int channels)` on the audio thread for the GameObject that hosts the synthesizer. The host drains its command queue first.
+  </Step>
+  <Step title="The sequencer finds this buffer's events">
+    The sequencer converts the buffer's time span into ticks using the tempo map, and collects every event that falls inside it, each tagged with its **sample offset** within the buffer. Loop points, mute, solo and fades are applied here.
+  </Step>
+  <Step title="Render, split at each event">
+    The host renders the synth up to the first event's offset, delivers the event with `ProcessMidiMessage`, renders up to the next event, and so on. That's what makes playback **sample-accurate**: a note that should start 300 samples into the buffer starts exactly there, not at the buffer boundary.
+  </Step>
+  <Step title="Route to one or more synths">
+    The channel router sends each message to the synthesizer(s) assigned to its channel. Because `ISynthesizer.Render` **adds** into the output spans instead of overwriting them, several synths can mix into one buffer with no extra copies.
+  </Step>
+  <Step title="Into Unity's mixer">
+    The rendered stereo is interleaved into Unity's `data` buffer. From there it's ordinary Unity audio: the `AudioSource` applies its 3D positioning, then the signal flows to the AudioMixer group you chose, through its effects, and out to the listener.
+  </Step>
+</Steps>
+
+The render loop at the heart of the host looks like this (simplified):
+
+```csharp Sample-accurate rendering (illustrative)
+// Called on the audio thread for every buffer. 'frames' = data.Length / channels.
+int position = 0;
+while (position < frames)
+{
+    // Offset of the next scheduled MIDI event inside this buffer, or 'frames' if none.
+    int next = sequencer.NextEventOffset(position, frames);
+
+    // Render up to the event. Render ADDS into the spans, so they're cleared once per buffer.
+    synth.Render(left.Slice(position, next - position), right.Slice(position, next - position));
+
+    // Deliver every event scheduled at exactly this sample.
+    while (sequencer.TryDequeueEventAt(next, out MidiMessage message))
+        synth.ProcessMidiMessage(message);
+
+    position = next;
+}
+```
+
+<Note>
+  The method names on `sequencer` above are placeholders to show the idea. The real sequencer API is documented in [The sequencer](/midi/sequencer).
+</Note>
+
+### Sound effects take a different path
+
+Sound effects don't need the audio thread at all. A `SoundEvent` picks a clip and randomizes it on the main thread, the voice manager hands it a pooled `AudioSource`, and Unity's own mixer does the rest. Synthesizers and MIDI only use `OnAudioFilterRead` because they generate audio sample by sample.
+
+```mermaid
+flowchart LR
+  REQ["Play request<br/><small>code · emitter · event bus</small>"] --> SE["SoundEvent<br/><small>cooldown · limits · clip pick · randomize</small>"]
+  SE --> VM["Voice manager<br/><small>allocate or steal a pooled AudioSource</small>"]
+  VM --> BUS["SoundBus<br/><small>volume · mute · ducking</small>"]
+  BUS --> MX["AudioMixer group"] --> L(("Listener"))
+```
+
+## The synthesizer contract
+
+Every synthesizer, whether it's the SoundFont sampler or the chiptune PSG, implements one small interface from `StefanWebb.Sound.Synthesis`. Anything that can consume MIDI is an `IMidiReceiver`; a synthesizer also renders audio.
+
+```csharp Runtime/Core/Synthesis/ISynthesizer.cs
+public interface IMidiReceiver
+{
+    /// <summary>Handles one short MIDI message.</summary>
+    void ProcessMidiMessage(MidiMessage message);
+
+    /// <summary>
+    /// Handles a System Exclusive message. <paramref name="data"/> holds the complete message
+    /// including the leading 0xF0 and trailing 0xF7.
+    /// </summary>
+    void ProcessSysEx(ReadOnlySpan<byte> data);
+}
+
+public interface ISynthesizer : IMidiReceiver
+{
+    string Name { get; }
+    int SampleRate { get; }
+
+    /// <summary>Prepares the synth to render at <paramref name="sampleRate"/> Hz. May allocate.</summary>
+    void Initialize(int sampleRate);
+
+    /// <summary>Silences every voice immediately and resets all channels to power-on defaults.</summary>
+    void Reset();
+
+    /// <summary>
+    /// Renders the next <c>left.Length</c> frames and ADDS them into the buffers (it does not clear
+    /// them first), so several synths can share one output.
+    /// </summary>
+    void Render(Span<float> left, Span<float> right);
+
+    int ActiveVoiceCount { get; }
+    float MasterVolume { get; set; }
+}
+```
+
+Three rules are baked into that contract:
+
+1. **One thread.** A synthesizer isn't thread-safe. All calls, MIDI and `Render`, come from the same thread, normally the audio thread. Hosts queue MIDI from other threads.
+2. **`Initialize` may allocate; nothing else may.** `ProcessMidiMessage`, `ProcessSysEx` and `Render` must not allocate managed memory, lock or block.
+3. **`Render` adds.** It mixes into the spans you pass, so stacking synths is free.
+
+### SynthesizerBase does the MIDI bookkeeping
+
+Writing a synth from scratch means handling a lot of MIDI detail that has nothing to do with sound. `SynthesizerBase` handles it once, for every engine, and reduces a synthesizer to "start a voice, stop a voice, render voices":
+
+<AccordionGroup>
+  <Accordion title="What the base class handles for you" icon="check-check" defaultOpen>
+    - Note On with velocity 0 becomes Note Off.
+    - The sustain pedal (CC 64): Note Offs that arrive while it's down are deferred until it's released, and re-striking a sustained note ends the old one first.
+    - RPN 0, 1 and 2 (pitch-bend range, fine and coarse tuning) with data entry, increment and decrement.
+    - CC 120 (all sound off), CC 121 (reset all controllers), CC 123 (all notes off) and the mode messages.
+    - GM System On, GS Reset and XG System On SysEx resets, and universal Master Volume SysEx.
+    - Per-channel state for all 16 channels in `MidiChannelState`: program, bank, the 128 controller values, pitch bend, channel pressure, held and sustained notes. Channel 10 (index 9) is marked as percussion.
+    - `MasterVolume`, applied after your voices are rendered.
+  </Accordion>
+  <Accordion title="What you implement" icon="pencil">
+    | Member | When it's called |
+    | --- | --- |
+    | `OnInitialize(int sampleRate)` | Once. Allocate voices and tables here. |
+    | `OnReset()` | Silence everything and restore power-on patch state. |
+    | `OnNoteOn(channel, note, velocity)` | Start a voice. Velocity is 1 to 127. |
+    | `OnNoteOff(channel, note, velocity)` | Release a voice. Sustain is already accounted for. |
+    | `RenderVoices(left, right)` | Mix all voices into the (already cleared) buffers. |
+    | `OnAllSoundOff(channel)` | Cut every voice on a channel immediately. |
+    | `OnControlChange`, `OnProgramChange`, `OnPitchChanged`, `OnChannelPressure`, `OnPolyPressure`, `OnNrpn`, `OnSysEx`, `OnAllNotesOff` | Optional overrides. |
+
+    Helpers such as `EffectivePitch(channel, note)` combine the note with the channel's pitch bend, tuning and the synth's master tune, and `MidiChannelState.Gain` and `GetPanGains` turn volume, expression and pan into gains.
+  </Accordion>
+</AccordionGroup>
+
+### SynthesizerAsset makes it Inspector-friendly
+
+Components never construct synths directly. They reference a `SynthesizerAsset`, a ScriptableObject that stores the synth's settings and builds a fresh instance per playback:
+
+```csharp Runtime/Unity/Synthesis/SynthesizerAsset.cs
+public abstract class SynthesizerAsset : ScriptableObject
+{
+    /// <summary>Creates a new, uninitialized synthesizer configured from this asset.</summary>
+    public abstract ISynthesizer CreateSynthesizer();
+}
+```
+
+`CreateSynthesizer` is called on the main thread, where it's fine to load banks and parse files. The host then calls `Initialize` with the output sample rate before the first render. Every built-in synth has a `SynthesizerAsset` subclass under **Create > Sonority > Synthesizers**, and so can yours: see [Custom synthesizers](/synthesizers/custom-synthesizers).
+
+## Real-time rules
+
+Everything that runs inside `Render`, `ProcessMidiMessage`, `ProcessSysEx` or `OnAudioFilterRead` follows these rules. If you write a custom synthesizer or audio filter, follow them too.
+
+| Rule | Why |
+| --- | --- |
+| **No managed allocations.** Preallocate voices, buffers and tables in `Initialize`. | Allocations eventually trigger the garbage collector, which can pause the audio thread long enough to drop a buffer. |
+| **No locks, no blocking, no waiting.** Use lock-free queues to talk between threads. | If the main thread holds a lock when the audio thread needs it, the audio thread waits behind a lower-priority thread (priority inversion) and misses its deadline. |
+| **No exceptions in the hot path.** Validate input on the main thread; clamp on the audio thread. | Throwing is slow, allocates, and an unhandled exception silences the filter. |
+| **No LINQ, no `foreach` over interfaces, no closures.** | They allocate enumerators and delegates behind your back. |
+| **No Unity APIs and no `Debug.Log`.** | Unity APIs aren't thread-safe and most throw off the main thread; logging allocates and locks. Queue a notification and log it in `Update`. |
+| **Flush denormals in feedback paths.** | Filters and reverbs decaying towards zero produce denormal floats, which can be 100 times slower on some CPUs. |
+| **Keep work bounded.** Cap polyphony and steal voices instead of growing. | The cost of a buffer must not depend on how many notes a song throws at you. |
+
+<Warning>
+  A synthesizer that breaks these rules usually still *works* in the Editor on a fast machine. It fails later, as crackles on a console, a phone or a busy scene. Profile with the Unity Profiler's **Audio** module and watch for GC allocations on the audio thread.
+</Warning>
+
+## Where to go next
+
+<Columns cols={2}>
+  <Card title="MIDI in 5 minutes" icon="piano" href="/midi/midi-in-5-minutes">
+    The protocol everything above speaks.
+  </Card>
+  <Card title="Custom synthesizers" icon="cpu" href="/synthesizers/custom-synthesizers">
+    Write your own `SynthesizerBase` engine and asset.
+  </Card>
+  <Card title="Event bus integration" icon="radio-tower" href="/events/overview">
+    How requests and notifications flow through Zero-Alloc Events.
+  </Card>
+  <Card title="API reference" icon="code" href="/api-reference/overview">
+    Every public type, by assembly and namespace.
+  </Card>
+</Columns>

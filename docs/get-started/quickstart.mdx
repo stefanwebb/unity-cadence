@@ -4,14 +4,74 @@ description: "Play your first sound effect, your first MIDI song and your first 
 icon: "zap"
 ---
 
-This quickstart takes you from an empty scene to three working sounds: a randomized sound effect fired from a script, a General MIDI song played through the built-in Sonority GM bank (no audio assets required), and a DX7-style FM patch played live from code.
+This quickstart takes you from an empty scene to three working sounds: a randomized sound effect fired from a script, a General MIDI song played through the built-in **Sonority GM** bank (no audio assets required), and a DX7-style FM patch played live from code.
 
-## On this page
+<Info>
+  **Before you start:** [install Sonority](/get-started/installation) in a Unity 6 project and open an empty scene with a camera (it carries the `AudioListener`). Have two or three short AudioClips handy for part 1, and any `.mid` file for part 2.
+</Info>
 
-- Creating a `SoundEvent` asset from a few AudioClips and playing it
-- Adding a `MidiPlayer`, assigning a `.mid` file and the SoundFont synthesizer
-- Routing the synth through an AudioMixer group
-- Sending notes to a synthesizer from a MonoBehaviour
-- Where to go next
+## Part 1: a sound effect
 
-{/* TODO(phase2) */}
+A `SoundEvent` asset wraps one or more clips with the rules that make them sound natural: which clip to pick, how much to vary pitch and volume, how often it may play.
+
+<Steps>
+  <Step title="Create a sound event" icon="file-audio">
+    In the Project window choose **Create > Sonority** and create a sound event. Drag your clips into its clip list and set the selection mode to **Shuffle** so the same clip never plays twice in a row.
+  </Step>
+  <Step title="Add some life" icon="shuffle">
+    Give it a small pitch range (a few percent either way) and a slight volume range. Variation is what stops repeated sounds from feeling mechanical.
+  </Step>
+  <Step title="Play it from a script" icon="code">
+    {/* TODO(phase2) */}
+  </Step>
+</Steps>
+
+## Part 2: a MIDI song with zero assets
+
+Sonority's SoundFont sampler falls back to **Sonority GM**, a procedurally generated General MIDI bank, when you haven't given it a SoundFont. So any `.mid` file plays immediately.
+
+<Steps>
+  <Step title="Import a MIDI file" icon="file-music">
+    Drag a `.mid` file into your project. It imports as a MIDI asset; select it to see its tracks and preview it in the Inspector.
+  </Step>
+  <Step title="Add a MidiPlayer" icon="circle-play">
+    Create an empty GameObject, add the `MidiPlayer` component, and assign your MIDI asset. Assign a SoundFont synthesizer asset (create one under **Create > Sonority > Synthesizers**) and leave its bank empty to use Sonority GM.
+  </Step>
+  <Step title="Press Play" icon="play">
+    {/* TODO(phase2) */}
+  </Step>
+</Steps>
+
+<Callout icon="lightbulb">
+  Swap the synthesizer asset for the FM, LA, OPL or chiptune synth and press Play again: the same notes, five very different eras of game music.
+</Callout>
+
+## Part 3: play a synth from code
+
+Synthesizers speak MIDI, so playing one from code means sending it `MidiMessage`s. `SynthesizerSource` hosts a synth on Unity's audio thread and accepts messages from the main thread.
+
+<Steps>
+  <Step title="Add a SynthesizerSource" icon="speaker">
+    Add `SynthesizerSource` to a GameObject and assign an FM synthesizer asset.
+  </Step>
+  <Step title="Send notes" icon="piano">
+    {/* TODO(phase2) */}
+  </Step>
+</Steps>
+
+## Where to next
+
+<Columns cols={2}>
+  <Card title="Sound effects" icon="volume-2" href="/sound-effects/overview">
+    Buses, ducking, voice limits, emitters and zones.
+  </Card>
+  <Card title="Event bus integration" icon="radio-tower" href="/events/overview">
+    Play sounds by raising events, without references.
+  </Card>
+  <Card title="Synthesizers" icon="audio-waveform" href="/synthesizers/overview">
+    Meet the five synths and pick one for your game.
+  </Card>
+  <Card title="Adaptive music" icon="git-branch" href="/adaptive-music/overview">
+    Make the score follow the player.
+  </Card>
+</Columns>
