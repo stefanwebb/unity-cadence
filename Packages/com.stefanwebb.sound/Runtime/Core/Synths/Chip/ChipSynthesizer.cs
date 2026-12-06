@@ -516,7 +516,10 @@ namespace StefanWebb.Sound.Synths.Chip
             // End of life checks.
             if (!inst.VolumeMacro.IsEmpty && v.Vol.Finished && volStep == 0) { End(v); return; }
             if (v.IsDrum && v.TickCount >= DrumMaxTicks && !v.Released) Release(v);
-            if (v.Released && !v.FadeActive && (inst.VolumeMacro.IsEmpty || inst.VolumeMacro.Release < 0 || v.Vol.Finished))
+            // Fade out after key-up unless the volume macro's own release section is still playing
+            // (a release tail that loops forever fades while it loops).
+            var vm = inst.VolumeMacro;
+            if (v.Released && !v.FadeActive && (vm.IsEmpty || vm.Release < 0 || v.Vol.Finished || vm.Loop > vm.Release))
             {
                 if (inst.ReleaseTicks <= 0) { End(v); return; }
                 v.FadeActive = true;
