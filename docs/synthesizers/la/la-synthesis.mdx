@@ -60,7 +60,7 @@ A **partial** is the smallest sound-making unit, essentially a complete little s
 
 ### Structures
 
-Partials work in **pairs**, and each pair's **structure** says how its two partials combine. A structure picks whether each partial is synthesized or PCM, and whether they are simply mixed or **ring-modulated** (multiplied together, producing metallic, bell-like sum and difference frequencies). The MT-32 offers thirteen structures: synth plus synth, synth plus PCM, PCM plus PCM, each with or without ring modulation.
+Partials work in **pairs**, and each pair's **structure** says how its two partials combine. A structure picks whether each partial is synthesized or PCM, and whether they are simply mixed or **ring-modulated** (multiplied together, producing metallic, bell-like sum and difference frequencies). There are thirteen structures. Twelve cover every combination of synth and PCM partials (synth plus synth, PCM plus synth, synth plus PCM, PCM plus PCM), each either simply mixed, mixed with the ring modulation of the pair, or ring modulation only. The thirteenth is a **stereo synth pair**: two synth partials, the first panned left and the second right, which gives wide pads and detuned leads without ring modulation. The full table is in the [LA guide](/synthesizers/la/guide).
 
 The classic LA recipe is a structure with a **PCM partial** supplying the attack and a **synth partial** supplying the body, exactly the picture above.
 
@@ -108,7 +108,7 @@ Story-driven adventure games, with their long scenes and cinematic ambitions, em
     The MT-32's preset timbres were only a starting point. Because the module's memory was writable over SysEx, a game would send dozens of custom timbres and a rhythm setup before the title screen. Every game could have its own palette of sounds, designed by its composer. Early units had a small receive buffer and could fail with an overflow if data arrived too quickly, so games learned to pace their uploads.
   </Step>
   <Step title="Messages on the LCD">
-    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages and raises them as events so you can show them in your UI.
+    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages, and you can mirror the display in your UI with the **MT-32 Display Readout** component (a UnityEvent with the new text) or by polling `MT32Display` from a script.
   </Step>
   <Step title="Per-scene mixing over SysEx">
     Reverb mode, partial reserves and part levels could all be changed on the fly, so a cave could get a long hall and a cramped room a short one, without any extra hardware.
@@ -176,7 +176,7 @@ Sonority's LA synthesizer is a model of the *architecture*, not a copy of the ha
 
 <Columns cols={2}>
   <Card title="Same building blocks" icon="blocks">
-    Partials with wave generator, pitch, filter and amplifier stages and their envelopes; structures with ring modulation; four-partial timbres; patches, eight melodic parts and a rhythm part.
+    Partials with wave generator, pitch, filter and amplifier stages and their envelopes; the thirteen structures (mixed, ring-modulated and the stereo synth pair); four-partial timbres; patches, eight melodic parts and a rhythm part.
   </Card>
   <Card title="Real limits" icon="gauge">
     A shared partial pool with per-part partial reserves, so voice stealing and polyphony behave the way scores written for this kind of hardware expect.
@@ -184,8 +184,8 @@ Sonority's LA synthesizer is a model of the *architecture*, not a copy of the ha
   <Card title="Roland-style SysEx" icon="binary">
     A Roland-style address map with checksummed DT1 messages, reverb modes (room, hall, plate, tap delay) and the 20-character display.
   </Card>
-  <Card title="Display messages as events" icon="bell-ring">
-    Text written to the display is raised as a notification on the main thread, ready to show in your UI. See [Music notifications](/events/music-events).
+  <Card title="Display messages in your UI" icon="monitor">
+    Text written to the display is mirrored on the main thread: wire the **MT-32 Display Readout** component's **On Text Changed** UnityEvent to a text label, or poll `MT32Display.Poll()` from a script. See [SysEx and the LCD display](/synthesizers/la/sysex-and-display#display-messages).
   </Card>
 </Columns>
 
@@ -202,8 +202,8 @@ Like every Sonority synth it derives from `SynthesizerBase`, renders allocation-
   <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
     The address map, setup files and display messages.
   </Card>
-  <Card title="Music notifications" icon="bell-ring" href="/events/music-events">
-    Subscribe to display messages and other music events.
+  <Card title="An MT-32 adventure game" icon="castle" href="/cookbook/adventure-game-mt32">
+    Upload a setup, greet the player on the LCD and mix each room over SysEx.
   </Card>
   <Card title="MIDI in 5 minutes" icon="graduation-cap" href="/midi/midi-in-5-minutes">
     Channels, General MIDI and SysEx from the ground up.
