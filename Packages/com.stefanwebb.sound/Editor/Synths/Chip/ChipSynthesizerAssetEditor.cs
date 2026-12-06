@@ -159,10 +159,15 @@ namespace StefanWebb.Sound.Editor
             }
         }
 
-        /// <summary>Draws a selectable list with add/duplicate/delete/move buttons. Returns the action taken (for index fix-ups).</summary>
-        private static int DrawList(SerializedProperty list, ref int selected, ref Vector2 scroll, float height, out int removedIndex, out int movedFrom, out int movedTo)
+        /// <summary>
+        /// Draws a selectable list with add/duplicate/delete/move buttons. Returns the action taken for index fix-ups:
+        /// 1 = an element was inserted at <paramref name="insertedAt"/> (old indices ≥ it moved up by one),
+        /// 2 = <paramref name="removedIndex"/> was deleted, 3 = <paramref name="movedFrom"/> and <paramref name="movedTo"/>
+        /// swapped places.
+        /// </summary>
+        private static int DrawList(SerializedProperty list, ref int selected, ref Vector2 scroll, float height, out int removedIndex, out int movedFrom, out int movedTo, out int insertedAt)
         {
-            removedIndex = -1; movedFrom = -1; movedTo = -1;
+            removedIndex = -1; movedFrom = -1; movedTo = -1; insertedAt = -1;
             var action = 0;
             scroll = EditorGUILayout.BeginScrollView(scroll, EditorStyles.helpBox, GUILayout.Height(height));
             for (var i = 0; i < list.arraySize; i++)
@@ -189,6 +194,7 @@ namespace StefanWebb.Sound.Editor
                 list.InsertArrayElementAtIndex(list.arraySize);
                 selected = list.arraySize - 1;
                 ResetInstrument(list.GetArrayElementAtIndex(selected));
+                insertedAt = selected;
                 action = 1;
             }
             using (new EditorGUI.DisabledScope(list.arraySize == 0))
@@ -199,6 +205,7 @@ namespace StefanWebb.Sound.Editor
                     selected++;
                     var name = list.GetArrayElementAtIndex(selected).FindPropertyRelative("Name");
                     name.stringValue += " Copy";
+                    insertedAt = selected; // the copy sits right after the original
                     action = 1;
                 }
                 if (GUILayout.Button("Delete", EditorStyles.miniButtonMid))
@@ -268,10 +275,12 @@ namespace StefanWebb.Sound.Editor
         {
             EditorGUILayout.LabelField($"Melodic instruments ({_instruments.arraySize})", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox("Bank 0 programs use the GM program map (Program Map tab). Bank select MSB ≥ 1 (CC 0) picks instrument N directly.", MessageType.None);
-            DrawList(_instruments, ref _selInstrument, ref _instrumentScroll, 170f, out _, out _, out _);
+            var action = DrawList(_instruments, ref _selInstrument, ref _instrumentScroll, 170f, out var removed, out var from, out var to, out var inserted);
+            // The program map stores instrument indices: keep every program on the same instrument.
+            if (action != 0) RemapIndices(_programMap, action, removed, from, to, inserted, _instruments.arraySize, 0);
             if (_instruments.arraySize == 0)
             {
-                EditorGUILayout.HelpBox("No instruments: the built-in Sonority Chip set will be used.", MessageType.Info);
+                EditorGUILayout.HelpBox("No instruments: the built-in Sonority Chip instruments will be used (this asset's program map and drum kit still apply).", MessageType.Info);
                 return;
             }
             EditorGUILayout.Space(4);
@@ -558,9 +567,15 @@ namespace StefanWebb.Sound.Editor
 
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField($"Drum sounds ({sounds.arraySize})", EditorStyles.boldLabel);
-            var action = DrawList(sounds, ref _selSound, ref _soundScroll, 130f, out var removed, out var from, out var to);
-            if (action == 2 && removed >= 0) FixKeyIndicesAfterRemove(keys, removed);
-            if (action == 3) FixKeyIndicesAfterMove(keys, from, to);
+            var action = DrawList(sounds, ref _selSound, ref _soundScroll, 130f, out var removed, out var from, out var to, out var inserted);
+            // Key map entries store drum sound indices (Sound; Layer with -1 = none).
+            if (action != 0)
+                for (var i = 0; i < keys.arraySize; i++)
+                {
+                    var k = keys.GetArrayElementAtIndex(i);
+                    RemapIndex(k.FindPropertyRelative("Sound"), action, removed, from, to, inserted, sounds.arraySize, 0);
+                    RemapIndex(k.FindPropertyRelative("Layer"), action, removed, from, to, inserted, sounds.arraySize, -1);
+                }
             if (sounds.arraySize > 0)
             {
                 var index = _selSound;
@@ -648,32 +663,39 @@ namespace StefanWebb.Sound.Editor
 
         private static int KeyAt(SerializedProperty keys, int i) => keys.GetArrayElementAtIndex(i).FindPropertyRelative("Key").intValue;
 
-        private static void FixKeyIndicesAfterRemove(SerializedProperty keys, int removed)
+        /// <summary>Applies a <see cref="DrawList"/> edit to every int element of <paramref name="indices"/>.</summary>
+        private static void RemapIndices(SerializedProperty indices, int action, int removed, int from, int to, int inserted, int newCount, int fallback)
         {
-            for (var i = 0; i < keys.arraySize; i++)
-            {
-                var k = keys.GetArrayElementAtIndex(i);
-                foreach (var field in new[] { "Sound", "Layer" })
-                {
-                    var p = k.FindPropertyRelative(field);
-                    if (p.intValue == removed) p.intValue = field == "Layer" ? -1 : 0;
-                    else if (p.intValue > removed) p.intValue--;
-                }
-            }
+            for (var i = 0; i < indices.arraySize; i++)
+                RemapIndex(indices.GetArrayElementAtIndex(i), action, removed, from, to, inserted, newCount, fallback);
         }
 
-        private static void FixKeyIndicesAfterMove(SerializedProperty keys, int from, int to)
+        /// <summary>
+        /// Keeps a stored list index pointing at the same element after a <see cref="DrawList"/> edit. An index to a
+        /// deleted element becomes <paramref name="fallback"/> (−1 = none) or, for fallback 0, the element that took
+        /// its place (clamped to the new list). Negative indices (none) are left alone.
+        /// </summary>
+        private static void RemapIndex(SerializedProperty p, int action, int removed, int from, int to, int inserted, int newCount, int fallback)
         {
-            for (var i = 0; i < keys.arraySize; i++)
+            var v = p.intValue;
+            if (v < 0) return;
+            switch (action)
             {
-                var k = keys.GetArrayElementAtIndex(i);
-                foreach (var field in new[] { "Sound", "Layer" })
-                {
-                    var p = k.FindPropertyRelative(field);
-                    if (p.intValue == from) p.intValue = to;
-                    else if (p.intValue == to) p.intValue = from;
-                }
+                case 1:
+                    if (inserted >= 0 && v >= inserted) v++;
+                    break;
+                case 2:
+                    if (removed < 0) return;
+                    if (v == removed) v = fallback < 0 ? -1 : Mathf.Clamp(removed, 0, Mathf.Max(0, newCount - 1));
+                    else if (v > removed) v--;
+                    break;
+                case 3:
+                    if (v == from) v = to;
+                    else if (v == to) v = from;
+                    break;
+                default: return;
             }
+            if (v != p.intValue) p.intValue = v;
         }
 
         // ---- Program map tab -------------------------------------------------------------------
@@ -683,7 +705,14 @@ namespace StefanWebb.Sound.Editor
             EditorGUILayout.HelpBox("Which instrument each General MIDI program plays (bank 0, when 'Use Gm Program Map' is on).", MessageType.None);
             if (_programMap.arraySize != 128) _programMap.arraySize = 128;
             var names = Names(_instruments, true);
-            if (names.Length == 0) { EditorGUILayout.HelpBox("Add instruments first.", MessageType.Info); return; }
+            if (names.Length == 0)
+            {
+                // The synth then uses the built-in instruments, but this map still applies to them.
+                EditorGUILayout.HelpBox("No instruments of your own: the map picks from the built-in Sonority Chip instruments.", MessageType.Info);
+                var builtIn = ChipBuiltInBank.CreateInstruments();
+                names = new string[builtIn.Count];
+                for (var i = 0; i < names.Length; i++) names[i] = $"{i:00}  {builtIn[i].Name}";
+            }
             for (var f = 0; f < 16; f++)
             {
                 FamilyFoldouts[f] = EditorGUILayout.Foldout(FamilyFoldouts[f], $"{f * 8:000}–{f * 8 + 7:000}  {ChipGmNames.Families[f]}", true);
