@@ -1,13 +1,16 @@
 ---
 title: "Music and MIDI notifications"
 sidebarTitle: "Music notifications"
-description: "Subscribe to markers, cue points, lyrics, beats, bars, loops and song changes raised by MIDI players, and control them with MIDI requests, all through the event bus on the main thread."
+description: "Subscribe to markers, lyrics, beats, bars, song changes, music states, cues and stingers raised by MIDI players and the adaptive music system, and drive them with requests, all through the event bus on the main thread."
 icon: "bell-ring"
 ---
 
 Sonority's music systems narrate what they're doing on the event bus. Gameplay can sync to beats and bars, react to markers placed in a MIDI file, show karaoke lyrics, or queue the next song when one finishes, all through ordinary event subscriptions delivered on the main thread.
 
-The connection is one component: a **MIDI Player Event Bridge** next to a `MidiPlayer`. It raises notification events for the player's song and handles [MIDI requests](/events/request-events#midi-requests) addressed to it.
+There are two bridges, one per layer of the music system:
+
+- A **MIDI Player Event Bridge** next to a `MidiPlayer` raises notifications for the player's song and handles [MIDI requests](/events/request-events#midi-requests) addressed to it. Most of this page is about it.
+- A **Music Event Bridge** next to the Music Director does the same for adaptive music: states, cues, beats, bars, markers and stingers. See [Adaptive music events](#adaptive-music-events).
 
 ## Setting up the bridge
 
@@ -31,7 +34,7 @@ The connection is one component: a **MIDI Player Event Bridge** next to a `MidiP
 | **Raise Markers** | `bool` | on | Raise `MidiMarkerReached`, `MidiCuePointReached` and `MidiLyricReached`. |
 | **Raise Beats** | `bool` | on | Raise `MidiBeat` and `MidiBarStarted`. These are frequent; turn them off if nothing listens. |
 | **Raise Playback Events** | `bool` | on | Raise `MidiSongStarted`, `MidiSongLooped`, `MidiSongChanged` and `MidiSongFinished`. |
-| **Handle Requests** | `bool` | on | Handle Play, Stop, Pause, Fade, Mute and Jump requests addressed to this player. Read when the component is enabled. |
+| **Handle Requests** | `bool` | on | Handle Play, Stop, Pause, Fade, Mute and Jump requests addressed to this player. Can be toggled at runtime (also from code with the `HandleRequests` property). |
 
 <Note>
   Beat and bar events also need the `MidiPlayer`'s own **Beat Events** option, which is on by default. If it's off, the sequencer doesn't generate beats at all, and neither the player's `OnBeat`/`OnBar` UnityEvents nor the bridge will fire.
@@ -212,12 +215,12 @@ The bridge also listens for six requests, so any script can control the music wi
 
 | Request | Does |
 | --- | --- |
-| `PlayMidiRequest` | Play the current song, play a new one, or switch seamlessly at the next beat, bar, marker or song end. |
+| `PlayMidiRequest` | Play the current song, play a new one, or switch seamlessly at the next beat, bar, marker, song end or a given tick (`TransitionTiming.AtTick` with `Tick`). |
 | `StopMidiRequest` | Stop, optionally cutting release tails. |
 | `PauseMidiRequest` | Pause or resume. |
 | `FadeMidiChannelRequest` | Fade a channel's volume multiplier, for example to bring in a layer. |
 | `MuteMidiChannelRequest` | Mute or unmute a channel. |
-| `JumpMidiRequest` | Jump to a named marker now or at a musical moment. |
+| `JumpMidiRequest` | Jump to a named marker now or at a musical moment (including `AtTick`). |
 
 A request with an empty `PlayerId` goes to every bridge in the scene.
 
@@ -249,9 +252,178 @@ sequenceDiagram
 
 ## Adaptive music events
 
-{/* TODO(phase2) */}
+The [adaptive music](/adaptive-music/overview) systems get their own bridge. A **Music Event Bridge** sits next to the [Music Director](/adaptive-music/overview#the-music-director): it forwards music **requests** raised on the bus to the director (and from there to whichever player is active), and raises **notifications** when the music changes state, changes cue, reaches a beat, a bar or a marker, or plays a stinger.
 
-The adaptive music systems (interactive and layered MIDI, stems, stingers and the beat clock) will add their own notifications, such as transitions and layer changes, here.
+```mermaid
+flowchart LR
+    G["Gameplay code"] -- "SetMusicStateRequest<br/>PlayStingerRequest..." --> B["EventBus"]
+    MAP["Music Event Map<br/>(designer rules)"] -- "calls" --> MD
+    B --> BR["Music Event Bridge"]
+    BR --> MD["Music Director"]
+    MD --> P["Active player<br/>(interactive, layered or stems)"]
+    MD -- "state, cue, marker, stinger" --> BR
+    CL["Music Clock"] -- "beat, bar" --> BR
+    BR -- "MusicStateChanged<br/>MusicBeat, MusicBar..." --> B
+    B --> H["Your handlers"]
+```
+
+### Setting up the music bridge
+
+<Steps>
+  <Step title="Add it to the director">
+    Select the GameObject with your `MusicDirector` and choose **Add Component > Sonority > Events > Music Event Bridge**. One bridge per director.
+  </Step>
+  <Step title="Choose what it does">
+    All three options are on by default. Turn off what you don't use; they're read when the component is enabled, so disable and re-enable it to apply a change at runtime.
+  </Step>
+</Steps>
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Handle Requests** | on | Forward the seven music requests below to the director. |
+| **Raise Notifications** | on | Raise `MusicStateChanged`, `MusicCueChanged`, `MusicMarker` and `MusicStingerPlayed`. |
+| **Raise Beats** | on | Raise `MusicBeat` and `MusicBar`. These need a [Music Clock](/adaptive-music/beat-clock); the bridge adds one to the GameObject if there isn't one, and points it at the director. |
+
+Unlike the MIDI requests, music requests have no player id: they go to the director, which applies them to its active player. Request types and notifications live in `StefanWebb.Sound.Events`.
+
+### Music requests
+
+| Request | Fields | Does |
+| --- | --- | --- |
+| `SetMusicStateRequest` | `State` (string), `Mode` (`MusicStateMode`) | `SetBase` (the default) sets the base state; `Activate` and `Deactivate` stack or remove an overlay state. |
+| `SetMusicParameterRequest` | `Parameter` (string), `Value` (float) | Sets a continuous parameter, like `danger`. |
+| `SetMusicHookRequest` | `Hook` (string), `Value` (int) | Arms (non-zero) or disarms (0) an interactive-music hook. |
+| `PlayCueRequest` | `Cue` (string) | Requests a cue, song or segment through the active player's transition rules. |
+| `PlayStingerRequest` | `Stinger` (`MusicStinger`), `StingerName` (string) | Plays a stinger aligned to the music: the asset, or a stinger from the director's **Stingers** list by name. |
+| `TriggerMusicCommandRequest` | `CommandId` (string) | Queues a named interactive-music command. |
+| `PlayMusicRequest` | `Stop` (bool), `FadeSeconds` (float), `Player` (string) | Starts the music, or stops it with a fade. With `Player`, first switches the director to the player with that name. |
+
+What a request means to each kind of player (a state name is a cue name for interactive MIDI, a parameter is a hook, and so on) is listed in [One API, three kinds of player](/adaptive-music/overview#one-api-three-kinds-of-player). Requests with an empty state, parameter, hook, cue or command name are ignored.
+
+```csharp CombatMusic.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class CombatMusic : MonoBehaviour
+{
+    public void OnEnemySpotted() =>
+        EventBus.Raise(new SetMusicStateRequest { State = "Battle", Mode = MusicStateMode.Activate });
+
+    public void OnThreatChanged(float threat01) =>
+        EventBus.Raise(new SetMusicParameterRequest { Parameter = "danger", Value = threat01 });
+
+    public void OnAllEnemiesDefeated()
+    {
+        EventBus.Raise(new SetMusicStateRequest { State = "Battle", Mode = MusicStateMode.Deactivate });
+        EventBus.Raise(new PlayStingerRequest { StingerName = "VictoryFanfare" });
+    }
+
+    public void OnEnterDungeon() =>
+        EventBus.Raise(new PlayMusicRequest { Player = "Dungeon Layered Music" });
+}
+```
+
+### Music notifications
+
+| Event | Fields | Raised when |
+| --- | --- | --- |
+| `MusicStateChanged` | `Previous`, `Current` (string, may be null) | The active player's current state changed. For interactive MIDI, the state is the cue. |
+| `MusicCueChanged` | `Previous`, `Current` (string, may be null) | The playing cue, song or segment changed. Bridges count as cues. For interactive MIDI and stems, `Current` is null when the music stops. |
+| `MusicBeat` | `Bar`, `Beat` (int), `Bpm` (float), `Position` (`MusicPosition`) | A beat started. Bars and beats are zero-based. |
+| `MusicBar` | `Bar` (int), `Position` (`MusicPosition`) | A bar started, just before the `MusicBeat` for its first beat. |
+| `MusicMarker` | `Name` (string) | A MIDI marker was reached (its full text), or a stem segment started (its name). |
+| `MusicStingerPlayed` | `Stinger` (`MusicStinger`), `DspTime` (double) | A stinger was scheduled; `DspTime` is when it starts on the `AudioSettings.dspTime` clock. |
+
+Notifications follow the director's **active** player, so switching players doesn't require resubscribing. They're raised on the main thread: state, cue and marker notifications in the players' `Update` (one frame plus one audio block after the moment, at most), beats and bars in the Music Clock's `Update`.
+
+```csharp RoomLights.cs
+using StefanWebb.Events;
+using StefanWebb.Sound.Events;
+using UnityEngine;
+
+public sealed class RoomLights : MonoBehaviour
+{
+    [SerializeField] private Light[] lights;
+    [SerializeField] private Color calm = Color.white, battle = Color.red;
+
+    private void OnEnable()
+    {
+        EventBus.SubscribeTo<MusicBar>(OnBar);
+        EventBus.SubscribeTo<MusicStateChanged>(OnState);
+    }
+
+    private void OnDisable()
+    {
+        EventBus.UnsubscribeFrom<MusicBar>(OnBar);
+        EventBus.UnsubscribeFrom<MusicStateChanged>(OnState);
+    }
+
+    // Flash on every downbeat.
+    private void OnBar(ref MusicBar e)
+    {
+        foreach (var l in lights) l.intensity = 2f;
+    }
+
+    private void OnState(ref MusicStateChanged e)
+    {
+        var c = e.Current == "Battle" ? battle : calm;
+        foreach (var l in lights) l.color = c;
+    }
+
+    private void Update()
+    {
+        foreach (var l in lights) l.intensity = Mathf.MoveTowards(l.intensity, 1f, Time.deltaTime * 4f);
+    }
+}
+```
+
+<Info>
+  `MusicMarker` is how a composer talks to gameplay without code changes: a marker named `boss-roar` in the score, or a `notify:` action in an [interactive marker script](/adaptive-music/interactive-midi#marker-syntax), reaches every subscriber at that moment in the music. (`notify:` text arrives through the interactive player's `Notified` event; the marker's full text arrives as `MusicMarker`.)
+</Info>
+
+### The Music Event Map
+
+Designers can wire game events to music without writing code, the same way the [Sound Event Map](/events/designer-event-sounds#mapping-many-events-in-one-table) wires them to sounds. **Add Component > Sonority > Events > Music Event Map** anywhere in the scene, and add rules:
+
+| Rule field | Description |
+| --- | --- |
+| **Event Type** | The game event, picked from a dropdown of every `IEvent` struct in the project. |
+| **Filters** | Conditions on the event's fields, all of which must match, like `Rare == true`. See [Filters](/events/designer-event-sounds#filters). |
+| **Action** | What to do to the music (below). |
+| **Target** | The state, parameter, hook, cue, command or stinger name. |
+| **Value** | The parameter or hook value, or the fade seconds for **Stop Music**. |
+| **Value Member** | For **Set Parameter From Event**: a `float`, `int` or `double` field or property of the event to read the value from. |
+| **Stinger** | For **Play Stinger**: the stinger asset (or leave it empty and put a library name in **Target**). |
+
+| Action | Does |
+| --- | --- |
+| **Set State** | Make **Target** the base state. |
+| **Activate State** · **Deactivate State** | Stack or remove the overlay state **Target**. |
+| **Set Parameter** | Set parameter **Target** to **Value**. |
+| **Set Parameter From Event** | Set parameter **Target** from the event's **Value Member**, like `PlayerHealthChanged.Danger`. |
+| **Set Hook** | Set hook **Target** to **Value** (rounded). |
+| **Request Cue** | Request cue, song or segment **Target**. |
+| **Play Stinger** | Play **Stinger** (or the library stinger named **Target**). |
+| **Trigger Command** | Trigger the interactive command **Target**. |
+| **Stop Music** | Stop the music, fading over **Value** seconds. |
+
+A typical map for an action game:
+
+| Event | Filter | Action | Target |
+| --- | --- | --- | --- |
+| `EnemySpotted` | | Activate State | `Battle` |
+| `EnemiesCleared` | | Deactivate State | `Battle` |
+| `EnemiesCleared` | | Play Stinger | `VictoryFanfare` |
+| `PlayerHealthChanged` | | Set Parameter From Event (`Danger`) | `danger` |
+| `ItemCollected` | `Rare == true` | Play Stinger | `ItemGet` |
+| `ZoneEntered` | `Zone == "Market"` | Request Cue | `Market` |
+
+The map acts on its **Director** field, or on `MusicDirector.Instance` if that's empty, and doesn't need a Music Event Bridge. Rules subscribe when the component is enabled, through typed, allocation-free subscriptions; after editing them at runtime, disable and re-enable the component. An event type that can't be found is skipped with a warning.
+
+<Warning>
+  A filter that can't be compiled (an unknown member, an unsupported type or an unparsable value) is logged as a warning and then **ignored**, so that rule runs without the condition. Check the Console after setting up a map.
+</Warning>
 
 ## Next steps
 
@@ -261,5 +433,11 @@ The adaptive music systems (interactive and layered MIDI, stems, stingers and th
   </Card>
   <Card title="The sequencer" icon="timer" href="/midi/sequencer">
     Timing, loop points, scheduled jumps and transitions.
+  </Card>
+  <Card title="Adaptive music overview" icon="compass" href="/adaptive-music/overview">
+    The Music Director and the players it drives.
+  </Card>
+  <Card title="Beat clock" icon="timer" href="/adaptive-music/beat-clock">
+    The Music Clock behind `MusicBeat` and `MusicBar`.
   </Card>
 </Columns>
