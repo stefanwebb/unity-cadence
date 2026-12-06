@@ -11,12 +11,20 @@ using Xunit;
 
 namespace StefanWebb.Sound.Tests.Music.Compositions
 {
+    /// <summary>The heavy offline renders run alone, so they do not skew timing-sensitive benchmarks of other areas.</summary>
+    [CollectionDefinition(Name, DisableParallelization = true)]
+    public sealed class MusicRenderCollection
+    {
+        public const string Name = "Music renders";
+    }
+
     /// <summary>
     /// Builds the original demo compositions, checks them, writes the .mid files into
     /// <c>Assets/Sonority Demos/Music</c> (only when their bytes change) and renders listening demos to
     /// Tools/out. Audio stems for the stem player are rendered into <c>Assets/Sonority Demos/Music/Stems</c>
     /// when they are missing or when the environment variable SONORITY_RENDER_STEMS=1 is set.
     /// </summary>
+    [Collection(MusicRenderCollection.Name)]
     public class DemoMusicTests
     {
         internal static string RepoRoot => Path.GetFullPath(Path.Combine(TestUtil.OutDir, "..", ".."));
