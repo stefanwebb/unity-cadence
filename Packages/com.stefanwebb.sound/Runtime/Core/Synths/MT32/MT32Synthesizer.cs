@@ -74,6 +74,7 @@ namespace StefanWebb.Sound.Synths.MT32
         private readonly MT32Memory _mem = new MT32Memory();
         private readonly MT32Lcd _lcd = new MT32Lcd();
         private readonly ConcurrentQueue<byte[]> _inbox = new ConcurrentQueue<byte[]>();
+        private readonly ConcurrentQueue<MidiMessage> _midiInbox = new ConcurrentQueue<MidiMessage>();
         private readonly int[] _partUsage = new int[PartCount];
         private readonly int[] _partChannel = new int[PartCount];
         private readonly float[] _partGain = new float[PartCount];
@@ -96,7 +97,6 @@ namespace StefanWebb.Sound.Synths.MT32
         private float[] _dryL, _dryR, _wetL, _wetR, _mixL, _mixR;
         private float _masterGain = 1f;
         private float _tuneSemis;
-        private bool _inReset;
         private int _sysExCount, _checksumErrors, _droppedNotes;
 
         // Settings (applied on every reset)
@@ -251,6 +251,12 @@ namespace StefanWebb.Sound.Synths.MT32
         }
 
         /// <summary>
+        /// Queues a short MIDI message to be processed at the start of the next render (after queued SysEx).
+        /// Thread-safe: lets UI or editor code audition notes on a synth that is running on the audio thread.
+        /// </summary>
+        public void EnqueueMidi(MidiMessage message) => _midiInbox.Enqueue(message);
+
+        /// <summary>
         /// Dequeues the next RQ1 reply (a complete DT1 message). Thread-safe for a single reader;
         /// allocates the returned array. Replies beyond the 64-message queue are dropped.
         /// </summary>
@@ -316,13 +322,9 @@ namespace StefanWebb.Sound.Synths.MT32
             _checksumErrors = 0;
             _droppedNotes = 0;
 
-            // Replay the start-up setup, as a game would after power-on.
-            _inReset = true;
-            try
-            {
-                foreach (var m in StartupMessages) if (m != null) HandleSysEx(m);
-            }
-            finally { _inReset = false; }
+            // Replay the start-up setup, as a game would after power-on. (Handled directly, so a reset
+            // message inside the setup only restores defaults and cannot recurse into this method.)
+            foreach (var m in StartupMessages) if (m != null) HandleSysEx(m);
         }
 
         /// <summary>Power-on state: memory defaults plus this instance's settings, voices silenced, LCD power-up.</summary>
@@ -777,6 +779,7 @@ namespace StefanWebb.Sound.Synths.MT32
         protected override void RenderVoices(Span<float> left, Span<float> right)
         {
             while (_inbox.TryDequeue(out var msg)) ProcessSysEx(msg);
+            while (_midiInbox.TryDequeue(out var midi)) ProcessMidiMessage(midi);
 
             var total = left.Length;
             var off = 0;
