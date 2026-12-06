@@ -427,31 +427,40 @@ namespace StefanWebb.Sound
         public void JumpToMarker(string markerName) => Engine?.JumpToMarker(markerName);
 
         /// <summary>
-        /// Switches to another song at a musical moment (next bar, next beat, next marker, song end...),
-        /// sample-accurately and seamlessly. Returns the transition id (or −1).
+        /// Switches to another song at a musical moment (next bar, next beat, next marker, song end, or
+        /// <paramref name="atTick"/> of the current song with <see cref="TransitionTiming.AtTick"/>),
+        /// sample-accurately and seamlessly, starting the new song at <paramref name="startTick"/>.
+        /// Returns the transition id, or −1 if the request was dropped (no engine, invalid song, AtTick without a
+        /// tick, or a full command queue; see <see cref="MidiPlaybackEngine.QueueSequence"/>).
         /// </summary>
-        public int QueueSong(MidiFileAsset next, TransitionTiming timing, long startTick = 0, string markerName = null)
+        public int QueueSong(MidiFileAsset next, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)
         {
             var seq = next != null ? next.Sequence : null;
             if (seq == null) return -1;
-            song = next;
-            return QueueSong(seq, timing, startTick, markerName);
+            var id = QueueSong(seq, timing, startTick, markerName, atTick);
+            if (id >= 0) song = next;
+            return id;
         }
 
-        /// <summary>Switches to another sequence at a musical moment. Returns the transition id (or −1).</summary>
-        public int QueueSong(MidiSequence next, TransitionTiming timing, long startTick = 0, string markerName = null)
+        /// <summary>
+        /// Switches to another sequence at a musical moment (see the <see cref="MidiFileAsset"/> overload).
+        /// If nothing is loaded yet it starts at once and returns 0. Returns the transition id, or −1 if dropped.
+        /// </summary>
+        public int QueueSong(MidiSequence next, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)
         {
             var engine = Engine;
             if (engine == null || next == null) return -1;
-            _sequence = next;
             if (engine.CurrentSequence == null)
             {
+                _sequence = next;
                 engine.Load(next);
                 engine.Seek(startTick);
                 engine.Play();
                 return 0;
             }
-            return engine.QueueSequence(next, timing, startTick, markerName);
+            var id = engine.QueueSequence(next, timing, startTick, markerName, atTick);
+            if (id >= 0) _sequence = next;
+            return id;
         }
 
         // ---- Channels --------------------------------------------------------------------------

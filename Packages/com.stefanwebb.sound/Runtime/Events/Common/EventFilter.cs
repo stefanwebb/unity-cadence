@@ -17,16 +17,33 @@ namespace StefanWebb.Sound.Events
 
         /// <summary>
         /// Compiles a filter. Returns null (and logs a warning with <paramref name="context"/>) if the member
-        /// doesn't exist, its type isn't supported, or the value can't be parsed.
+        /// doesn't exist, its type isn't supported, or the value can't be parsed; also null, without a warning, for
+        /// an empty filter (no member). Callers that must not run unfiltered when a filter is broken should use
+        /// <see cref="TryCompile"/>, as the event → sound bindings do.
         /// </summary>
         public static EventFilter<TEvent> Compile(EventFieldFilter filter, UnityEngine.Object context = null)
         {
-            if (filter == null || string.IsNullOrEmpty(filter.member)) return null;
+            if (TryCompile(filter, out var compiled, out var error)) return compiled;
+            Debug.LogWarning($"[Sonority] {error}", context);
+            return null;
+        }
+
+        /// <summary>
+        /// Compiles a filter without logging. Returns true with <paramref name="compiled"/> set, or true with a null
+        /// <paramref name="compiled"/> for an empty filter (no member: it matches everything). Returns false, with a
+        /// human-readable <paramref name="error"/> naming the event type and member, if the member doesn't exist, its
+        /// type isn't supported, or the value can't be parsed.
+        /// </summary>
+        public static bool TryCompile(EventFieldFilter filter, out EventFilter<TEvent> compiled, out string error)
+        {
+            compiled = null;
+            error = null;
+            if (filter == null || string.IsNullOrEmpty(filter.member)) return true;
             var member = EventMembers.FindMember(typeof(TEvent), filter.member);
             if (member == null)
             {
-                Debug.LogWarning($"[Sonority] Event '{typeof(TEvent).Name}' has no public field or property '{filter.member}'; filter ignored.", context);
-                return null;
+                error = $"Event '{typeof(TEvent).Name}' has no public field or property '{filter.member}'.";
+                return false;
             }
             var mt = EventMembers.GetMemberType(member);
             var name = member.Name;
@@ -36,45 +53,53 @@ namespace StefanWebb.Sound.Events
             {
                 if (mt == typeof(int) || mt == typeof(long) || mt == typeof(short) || mt == typeof(byte) || mt == typeof(uint) || mt == typeof(float) || mt == typeof(double))
                 {
-                    if (!double.TryParse(text, NumberStyles.Float, inv, out var number)) return Fail(filter, "a number", context);
+                    if (!double.TryParse(text, NumberStyles.Float, inv, out var number)) return Fail(filter, "a number", out error);
                     var t = typeof(NumberFilter<,>).MakeGenericType(typeof(TEvent), mt);
-                    return (EventFilter<TEvent>)Activator.CreateInstance(t, name, filter.op, number);
+                    compiled = (EventFilter<TEvent>)Activator.CreateInstance(t, name, filter.op, number);
+                    return true;
                 }
                 if (mt == typeof(bool))
                 {
-                    if (!bool.TryParse(text, out var b)) return Fail(filter, "true or false", context);
-                    return new BoolFilter(EventMembers.CreateReader<TEvent, bool>(name), filter.op, b);
+                    if (!bool.TryParse(text, out var b)) return Fail(filter, "true or false", out error);
+                    compiled = new BoolFilter(EventMembers.CreateReader<TEvent, bool>(name), filter.op, b);
+                    return true;
                 }
                 if (mt == typeof(string))
-                    return new StringFilter(EventMembers.CreateReader<TEvent, string>(name), filter.op, text);
+                {
+                    compiled = new StringFilter(EventMembers.CreateReader<TEvent, string>(name), filter.op, text);
+                    return true;
+                }
                 if (mt.IsEnum)
                 {
                     object parsed;
                     try { parsed = Enum.Parse(mt, text, true); }
-                    catch (ArgumentException) { return Fail(filter, "a value of " + mt.Name, context); }
+                    catch (ArgumentException) { return Fail(filter, "a value of " + mt.Name, out error); }
                     var t = typeof(EnumFilter<,>).MakeGenericType(typeof(TEvent), mt);
-                    return (EventFilter<TEvent>)Activator.CreateInstance(t, name, filter.op, Convert.ToInt64(parsed, inv));
+                    compiled = (EventFilter<TEvent>)Activator.CreateInstance(t, name, filter.op, Convert.ToInt64(parsed, inv));
+                    return true;
                 }
                 if (typeof(UnityEngine.Object).IsAssignableFrom(mt))
                 {
                     var t = typeof(ObjectFilter<,>).MakeGenericType(typeof(TEvent), mt);
-                    return (EventFilter<TEvent>)Activator.CreateInstance(t, name, filter.op, filter.objectValue);
+                    compiled = (EventFilter<TEvent>)Activator.CreateInstance(t, name, filter.op, filter.objectValue);
+                    return true;
                 }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[Sonority] Could not compile filter on '{typeof(TEvent).Name}.{filter.member}': {ex.Message}", context);
-                return null;
+                compiled = null;
+                error = $"Could not compile the filter on '{typeof(TEvent).Name}.{filter.member}': {ex.Message}";
+                return false;
             }
-            Debug.LogWarning($"[Sonority] Filter on '{typeof(TEvent).Name}.{filter.member}': member type {mt.Name} is not supported " +
-                             "(use int, float, double, bool, enum, string or an object reference).", context);
-            return null;
+            error = $"Filter on '{typeof(TEvent).Name}.{filter.member}': member type {mt.Name} is not supported " +
+                    "(use int, float, double, bool, enum, string or an object reference).";
+            return false;
         }
 
-        private static EventFilter<TEvent> Fail(EventFieldFilter f, string expected, UnityEngine.Object context)
+        private static bool Fail(EventFieldFilter f, string expected, out string error)
         {
-            Debug.LogWarning($"[Sonority] Filter on '{typeof(TEvent).Name}.{f.member}': '{f.value}' is not {expected}; filter ignored.", context);
-            return null;
+            error = $"Filter on '{typeof(TEvent).Name}.{f.member}': '{f.value}' is not {expected}.";
+            return false;
         }
 
         internal static bool Compare(double a, FilterOperator op, double b)

@@ -34,13 +34,18 @@ namespace StefanWebb.Sound.Events
         /// <summary>Pitch multiplier.</summary>
         [Range(0.1f, 3f)] public float pitch = 1f;
 
-        /// <summary>All filters must match for the sound to play.</summary>
-        [Tooltip("Conditions on the event's fields; all must match.")]
+        /// <summary>
+        /// All filters must match for the sound to play. A filter with an empty member is ignored; a filter that is
+        /// invalid (unknown member, unsupported type, unparsable value) disables the whole binding.
+        /// </summary>
+        [Tooltip("Conditions on the event's fields; all must match. An invalid filter disables the binding (an error is logged).")]
         public List<EventFieldFilter> filters = new List<EventFieldFilter>();
 
         /// <summary>
         /// Subscribes this binding to the event bus. <paramref name="owner"/> is used for the transform-based
         /// position modes (null: they fall back to 2D). Returns null (with a warning) if the event type is invalid.
+        /// If a filter cannot be compiled the binding is <b>disabled</b>: an error naming the event type and member
+        /// is logged once and null is returned, so the sound never plays unfiltered.
         /// Dispose the result to unsubscribe.
         /// </summary>
         public IDisposable Subscribe(Transform owner, UnityEngine.Object context = null)
@@ -55,7 +60,9 @@ namespace StefanWebb.Sound.Events
             try
             {
                 var relayType = typeof(EventSoundRelay<>).MakeGenericType(t);
-                return (IDisposable)Activator.CreateInstance(relayType, this, owner, context);
+                var relay = (IEventSoundRelay)Activator.CreateInstance(relayType, this, owner, context);
+                if (relay.IsSubscribed) return relay;
+                return null; // a filter failed to compile; the relay logged the error and did not subscribe
             }
             catch (Exception ex)
             {
@@ -65,12 +72,17 @@ namespace StefanWebb.Sound.Events
         }
     }
 
+    internal interface IEventSoundRelay : IDisposable
+    {
+        bool IsSubscribed { get; }
+    }
+
     /// <summary>
     /// Subscribes one <see cref="EventSoundBinding"/> to <typeparamref name="TEvent"/> through a typed <c>ref</c>
     /// handler (created once with MakeGenericType), so raising the event never boxes it.
     /// </summary>
     [Preserve]
-    internal sealed class EventSoundRelay<TEvent> : IDisposable where TEvent : struct, IEvent
+    internal sealed class EventSoundRelay<TEvent> : IEventSoundRelay where TEvent : struct, IEvent
     {
         private readonly EventSoundBinding _binding;
         private readonly Transform _owner;
@@ -87,13 +99,22 @@ namespace StefanWebb.Sound.Events
             if (binding.filters != null)
                 foreach (var f in binding.filters)
                 {
-                    var compiled = EventFilter<TEvent>.Compile(f, context);
+                    if (!EventFilter<TEvent>.TryCompile(f, out var compiled, out var error))
+                    {
+                        var sound = binding.sound != null ? binding.sound.name : "(no sound)";
+                        Debug.LogError($"[Sonority] Event sound binding '{typeof(TEvent).Name}' → '{sound}' is DISABLED because its filter on " +
+                                       $"member '{f.member}' is invalid: {error} Fix the filter (or remove it) to enable the binding.", context);
+                        _filters = Array.Empty<EventFilter<TEvent>>();
+                        return; // not subscribed: never fire unfiltered
+                    }
                     if (compiled != null) list.Add(compiled);
                 }
             _filters = list.ToArray();
             _handler = OnEvent;
             _subscription = EventBus.SubscribeTo(_handler);
         }
+
+        public bool IsSubscribed => _subscription != null;
 
         private void OnEvent(ref TEvent e)
         {
