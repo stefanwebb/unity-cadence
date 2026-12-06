@@ -395,11 +395,11 @@ namespace StefanWebb.Sound.Editor
             GUILayout.Space(4);
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(330)))
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(300)))
                 {
                     GUILayout.Label($"Voice {_voice + 1}", _header);
                     EditorGUI.BeginChangeCheck();
-                    var name = EditorGUILayout.TextField("Name", p.Name);
+                    var name = EditorGUILayout.DelayedTextField(new GUIContent("Name", "Up to 10 characters; press Enter to apply"), p.Name);
                     if (EditorGUI.EndChangeCheck()) Edit("Rename Voice", x => x.Name = name);
                     Param("Algorithm", DX7Parameters.Algorithm, 1);
                     Param("Feedback", DX7Parameters.Feedback);
@@ -420,20 +420,20 @@ namespace StefanWebb.Sound.Editor
                 }
 
                 GUILayout.Space(10);
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(300)))
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(280)))
                 {
                     GUILayout.Label($"Algorithm {p.AlgorithmNumber}", _header);
-                    var r = GUILayoutUtility.GetRect(300, 200);
+                    var r = GUILayoutUtility.GetRect(280, 200);
                     DX7EditorGui.DrawAlgorithm(r, p.Algorithm, p.Feedback, _operatorMask);
                     var legend = new GUIStyle(EditorStyles.miniLabel);
                     GUILayout.Label("Blue = carrier, orange = modulator, red = feedback loop", legend);
                 }
 
                 GUILayout.Space(10);
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(330)))
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(380)))
                 {
                     GUILayout.Label("Pitch EG", _header);
-                    var r = GUILayoutUtility.GetRect(320, 90);
+                    var r = GUILayoutUtility.GetRect(370, 90);
                     var pitch = DX7EnvelopeShape.Pitch(p, out var rel);
                     var range = 1f;
                     foreach (var pt in pitch) range = Mathf.Max(range, Mathf.Abs(pt.Value));
@@ -445,7 +445,7 @@ namespace StefanWebb.Sound.Editor
                         using (new EditorGUILayout.VerticalScope())
                             for (var i = 0; i < 4; i++) Param("Rate " + (i + 1), DX7Parameters.PitchRate1 + i);
                         using (new EditorGUILayout.VerticalScope())
-                            for (var i = 0; i < 4; i++) Param("Level " + (i + 1), DX7Parameters.PitchLevel1 + i, 0, $"{DX7Tables.PitchEgSemitones(p.PitchLevels[i]):+0.0;-0.0;0}");
+                            for (var i = 0; i < 4; i++) Param("Level " + (i + 1), DX7Parameters.PitchLevel1 + i, 0, $"{DX7Tables.PitchEgSemitones(p.PitchLevels[i]):+0.0;-0.0;0}", 36);
                     }
                     EditorGUIUtility.labelWidth = old;
                 }
@@ -508,7 +508,7 @@ namespace StefanWebb.Sound.Editor
             Param("AMS", P(DX7OperatorParam.AmpModSensitivity));
             Param("Rate Scl", P(DX7OperatorParam.RateScaling));
             GUILayout.Space(3);
-            Param("Break Pt", P(DX7OperatorParam.BreakPoint), 0, DX7Parameters.BreakPointName(o.BreakPoint));
+            Param("Break Pt", P(DX7OperatorParam.BreakPoint), 0, DX7Parameters.BreakPointName(o.BreakPoint), 28);
             Param("L Depth", P(DX7OperatorParam.LeftDepth));
             Param("R Depth", P(DX7OperatorParam.RightDepth));
             Popup("L Curve", P(DX7OperatorParam.LeftCurve), CurveNames);
@@ -536,7 +536,7 @@ namespace StefanWebb.Sound.Editor
         // ---- Parameter controls --------------------------------------------------------------
 
         /// <summary>An integer slider for VCED parameter <paramref name="number"/>; <paramref name="offset"/> shifts the displayed value.</summary>
-        private void Param(string label, int number, int offset = 0, string suffix = null)
+        private void Param(string label, int number, int offset = 0, string suffix = null, float suffixWidth = 52f)
         {
             var p = CurrentPatch;
             var max = DX7Parameters.MaxValue(number);
@@ -550,7 +550,7 @@ namespace StefanWebb.Sound.Editor
                     var v = shown - offset;
                     Edit(DX7Parameters.GetName(number), x => x.SetParameter(number, v));
                 }
-                if (suffix != null) GUILayout.Label(suffix, EditorStyles.miniLabel, GUILayout.Width(52));
+                if (suffix != null) GUILayout.Label(suffix, EditorStyles.miniLabel, GUILayout.Width(suffixWidth));
             }
         }
 

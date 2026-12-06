@@ -145,6 +145,65 @@ namespace StefanWebb.Sound.Tests.DX7
         }
 
         [Fact]
+        public void GmEnsembleDemo_MixesWithoutClipping()
+        {
+            // A small GM arrangement: piano, bass, strings, brass stabs, lead and drums (8 bars at 120 bpm).
+            var s = new DX7Synthesizer { GeneralMidiMapping = true };
+            s.Initialize(Rate);
+            void Pc(int ch, int prog) => s.ProcessMidiMessage(MidiMessage.ProgramChange(ch, prog));
+            Pc(0, 4); Pc(1, 33); Pc(2, 48); Pc(3, 61); Pc(4, 80);
+            int[][] chords = { new[] { 60, 64, 67 }, new[] { 57, 60, 64 }, new[] { 53, 57, 60 }, new[] { 55, 59, 62 } };
+            int[] bass = { 36, 33, 29, 31 };
+            int[] melody = { 72, 74, 76, 79, 77, 76, 74, 72 };
+            var beat = Rate / 2;
+            var events = new System.Collections.Generic.SortedDictionary<int, System.Collections.Generic.List<MidiMessage>>();
+            void At(int frame, MidiMessage m)
+            {
+                if (!events.TryGetValue(frame, out var l)) events[frame] = l = new System.Collections.Generic.List<MidiMessage>();
+                l.Add(m);
+            }
+            for (var bar = 0; bar < 8; bar++)
+            {
+                var c = chords[bar % 4];
+                var t0 = bar * 4 * beat;
+                foreach (var n in c) { At(t0, MidiMessage.NoteOn(0, n, 90)); At(t0 + 4 * beat - 100, MidiMessage.NoteOff(0, n)); }
+                foreach (var n in c) { At(t0, MidiMessage.NoteOn(2, n - 12, 70)); At(t0 + 4 * beat - 100, MidiMessage.NoteOff(2, n - 12)); }
+                for (var q = 0; q < 4; q++)
+                {
+                    At(t0 + q * beat, MidiMessage.NoteOn(1, bass[bar % 4], 100));
+                    At(t0 + q * beat + beat / 2, MidiMessage.NoteOff(1, bass[bar % 4]));
+                    At(t0 + q * beat, MidiMessage.NoteOn(9, q % 2 == 0 ? 36 : 38, 110));
+                    At(t0 + q * beat + beat / 2, MidiMessage.NoteOn(9, 42, 80));
+                }
+                if (bar % 2 == 1) foreach (var n in c) { At(t0 + 3 * beat, MidiMessage.NoteOn(3, n, 100)); At(t0 + 3 * beat + beat / 2, MidiMessage.NoteOff(3, n)); }
+                if (bar >= 4)
+                {
+                    var m = melody[(bar - 4) * 2 % 8];
+                    At(t0, MidiMessage.NoteOn(4, m, 100)); At(t0 + 2 * beat, MidiMessage.NoteOff(4, m));
+                    var m2 = melody[((bar - 4) * 2 + 1) % 8];
+                    At(t0 + 2 * beat, MidiMessage.NoteOn(4, m2, 100)); At(t0 + 4 * beat - 50, MidiMessage.NoteOff(4, m2));
+                }
+            }
+            var total = 8 * 4 * beat + 2 * Rate;
+            var l = new float[total];
+            var r = new float[total];
+            var pos = 0;
+            foreach (var kv in events)
+            {
+                if (kv.Key > pos) { s.Render(l.AsSpan(pos, kv.Key - pos), r.AsSpan(pos, kv.Key - pos)); pos = kv.Key; }
+                foreach (var m in kv.Value) s.ProcessMidiMessage(m);
+            }
+            s.Render(l.AsSpan(pos), r.AsSpan(pos));
+            Assert.True(TestUtil.AllFinite(l) && TestUtil.AllFinite(r));
+            var peak = Math.Max(TestUtil.Peak(l), TestUtil.Peak(r));
+            var rms = TestUtil.Rms(l);
+            _out.WriteLine($"GM ensemble: peak {peak:F3}, rms {rms:F3}");
+            Assert.True(peak < 1f, $"peak {peak}");
+            Assert.True(rms > 0.02);
+            TestUtil.SaveWav("dx7-gm-ensemble", l, r, Rate);
+        }
+
+        [Fact]
         public void RenderDemoOfAllPatches()
         {
             // A short phrase per patch: a chord for sustained sounds, a little melody for the rest.
