@@ -1,0 +1,16 @@
+{
+    "name": "StefanWebb.Sound",
+    "rootNamespace": "StefanWebb.Sound",
+    "references": [
+        "StefanWebb.Sound.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,19 @@
+{
+    "name": "StefanWebb.Sound.Editor",
+    "rootNamespace": "StefanWebb.Sound.Editor",
+    "references": [
+        "StefanWebb.Sound.Core",
+        "StefanWebb.Sound"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
