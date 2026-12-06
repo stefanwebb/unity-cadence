@@ -27,7 +27,9 @@ namespace StefanWebb.Sound.Synths.SoundFont
     /// can override programs of a larger GM bank that follows it. Program lookup follows GS conventions:
     /// bank select MSB picks the bank (latched at the next program change), the percussion channel (10, or
     /// any channel switched to a drum part by GS SysEx) uses bank 128 with the program choosing the kit,
-    /// and missing presets fall back to bank 0, then to any bank, then to the first preset.
+    /// and missing presets fall back to bank 0, then to any bank, then to the first preset. Drum keys are also
+    /// resolved per key: a percussion key the chosen kit has no zone for plays the kit of the next bank that has one
+    /// (so a small custom kit over a GM bank only replaces the keys it defines).
     /// </para>
     /// <para>
     /// Real-time safety: no allocations or locks in <see cref="SynthesizerBase.Render"/> or MIDI handling.
@@ -68,6 +70,7 @@ namespace StefanWebb.Sound.Synths.SoundFont
         private readonly CompiledSoundFont[] _channelBankFile = new CompiledSoundFont[ChannelCount];
         private readonly int[] _channelBank = new int[ChannelCount];
         private readonly bool[] _channelResolved = new bool[ChannelCount];
+        private readonly bool[] _channelIsDrum = new bool[ChannelCount];
         private readonly bool[] _channelResolvedPercussion = new bool[ChannelCount];
         private readonly bool[] _channelDirty = new bool[ChannelCount];
         private readonly byte[][] _polyPressure = new byte[ChannelCount][];
@@ -305,6 +308,9 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var preset = ResolveChannel(channel);
             if (preset == null) return;
             var bank = _channelBankFile[channel];
+            // Per-key drum fallback: a kit key the chosen bank has no zone for plays the next bank's kit.
+            if (_channelIsDrum[channel] && _banks.Length > 1 && !HasKeyZone(preset, note))
+                FindDrumKeyFallback(channel, note, bank, ref preset, ref bank);
             var noteId = ++_noteCounter;
             var regions = preset.Regions;
             for (var i = 0; i < regions.Length; i++)
@@ -421,9 +427,38 @@ namespace StefanWebb.Sound.Synths.SoundFont
             }
             _channelPreset[channel] = found;
             _channelBankFile[channel] = foundIn;
+            _channelIsDrum[channel] = percussion;
             _channelResolved[channel] = true;
             _channelResolvedPercussion[channel] = ch.IsPercussion;
             return found;
+        }
+
+        private static bool HasKeyZone(CompiledPreset preset, int note)
+        {
+            var regions = preset.Regions;
+            for (var i = 0; i < regions.Length; i++)
+                if (note >= regions[i].KeyLo && note <= regions[i].KeyHi && regions[i].Playable) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// For a percussion key the channel's kit leaves empty: the kit of the first other bank (in bank order) that
+        /// has a zone for the key (its kit for the same program, else its standard kit, else its first kit).
+        /// Allocation-free (dictionary lookups only).
+        /// </summary>
+        private void FindDrumKeyFallback(int channel, int note, CompiledSoundFont current, ref CompiledPreset preset, ref CompiledSoundFont bank)
+        {
+            var program = Channels[channel].Program & 127;
+            for (var b = 0; b < _banks.Length; b++)
+            {
+                var sf = _banks[b];
+                if (sf == current) continue;
+                var p = sf.Find(128, program) ?? sf.Find(128, 0) ?? sf.FirstPercussion;
+                if (p == null || !HasKeyZone(p, note)) continue;
+                preset = p;
+                bank = sf;
+                return;
+            }
         }
 
         private bool TryFind(int bank, int program, ref CompiledPreset found, ref CompiledSoundFont foundIn)

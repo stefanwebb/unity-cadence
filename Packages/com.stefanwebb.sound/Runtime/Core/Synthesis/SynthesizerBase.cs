@@ -131,31 +131,48 @@ namespace StefanWebb.Sound.Synthesis
         public void ProcessSysEx(ReadOnlySpan<byte> data)
         {
             if (data.Length < 4) return;
+            HandleUniversalSysEx(data);
+            OnSysEx(data);
+        }
+
+        /// <summary>
+        /// Handles the universal messages every Sonority synth understands: GM System On / GM2 On, GS Reset and
+        /// XG System On (each calls <see cref="Reset"/>), and the universal real-time Master Volume message.
+        /// Called by <see cref="ProcessSysEx"/> for every message (at least 4 bytes) before
+        /// <see cref="OnSysEx"/>. Override to ignore some of them (call the base method for the rest).
+        /// </summary>
+        /// <returns>True if the message was recognised and handled here.</returns>
+        protected virtual bool HandleUniversalSysEx(ReadOnlySpan<byte> data)
+        {
+            if (data.Length < 4) return false;
 
             // GM System On: F0 7E <dev> 09 01 F7 ; GM2: 09 03
             if (data[1] == 0x7E && data.Length >= 6 && data[3] == 0x09 && (data[4] == 0x01 || data[4] == 0x03))
             {
                 Reset();
+                return true;
             }
             // GS Reset: F0 41 <dev> 42 12 40 00 7F 00 41 F7
-            else if (data[1] == 0x41 && data.Length >= 11 && data[3] == 0x42 && data[4] == 0x12
-                     && data[5] == 0x40 && data[6] == 0x00 && data[7] == 0x7F)
+            if (data[1] == 0x41 && data.Length >= 11 && data[3] == 0x42 && data[4] == 0x12
+                && data[5] == 0x40 && data[6] == 0x00 && data[7] == 0x7F)
             {
                 Reset();
+                return true;
             }
             // XG System On: F0 43 1n 4C 00 00 7E 00 F7
-            else if (data[1] == 0x43 && data.Length >= 9 && data[3] == 0x4C && data[4] == 0x00
-                     && data[5] == 0x00 && data[6] == 0x7E)
+            if (data[1] == 0x43 && data.Length >= 9 && data[3] == 0x4C && data[4] == 0x00
+                && data[5] == 0x00 && data[6] == 0x7E)
             {
                 Reset();
+                return true;
             }
             // Master volume (universal real-time): F0 7F <dev> 04 01 lsb msb F7
-            else if (data[1] == 0x7F && data.Length >= 8 && data[3] == 0x04 && data[4] == 0x01)
+            if (data[1] == 0x7F && data.Length >= 8 && data[3] == 0x04 && data[4] == 0x01)
             {
                 MasterVolume = (data[5] | (data[6] << 7)) / 16383f;
+                return true;
             }
-
-            OnSysEx(data);
+            return false;
         }
 
         private void HandleControlChange(MidiChannelState ch, int cc, int value)
@@ -206,6 +223,8 @@ namespace StefanWebb.Sound.Synthesis
                         OnNoteOff(ch.Index, n, 0);
                     }
                     OnAllNotesOff(ch.Index);
+                    if (cc == MidiController.MonoOn) OnModeChange(ch.Index, true);
+                    else if (cc == MidiController.PolyOn) OnModeChange(ch.Index, false);
                     return;
             }
 
@@ -293,7 +312,7 @@ namespace StefanWebb.Sound.Synthesis
         protected virtual void OnPolyPressure(int channel, int note, int pressure) { }
         protected virtual void OnNrpn(int channel, int paramMsb, int paramLsb, int valueMsb, int valueLsb) { }
 
-        /// <summary>Every SysEx message, after the base class has handled the universal ones.</summary>
+        /// <summary>Every SysEx message, after <see cref="HandleUniversalSysEx"/> has handled the universal ones.</summary>
         protected virtual void OnSysEx(ReadOnlySpan<byte> data) { }
 
         /// <summary>CC 120: cut every voice on the channel immediately (no release).</summary>
@@ -301,6 +320,13 @@ namespace StefanWebb.Sound.Synthesis
 
         /// <summary>CC 123: Note Offs have already been sent for held notes; release anything else still gated.</summary>
         protected virtual void OnAllNotesOff(int channel) { }
+
+        /// <summary>
+        /// CC 126 (Mono On, <paramref name="mono"/> = true) or CC 127 (Poly On, false) arrived on a channel. Called
+        /// after the implied all-notes-off (held notes released, then <see cref="OnAllNotesOff"/>). The default
+        /// does nothing; synths with a mono mode override it.
+        /// </summary>
+        protected virtual void OnModeChange(int channel, bool mono) { }
 
         // ---- Helpers --------------------------------------------------------------------------
 

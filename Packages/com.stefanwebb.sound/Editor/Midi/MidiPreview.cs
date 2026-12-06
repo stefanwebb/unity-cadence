@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using StefanWebb.Sound.Midi;
 using StefanWebb.Sound.Synthesis;
+using StefanWebb.Sound.Synths.SoundFont;
 using UnityEditor;
 using UnityEngine;
 
@@ -12,7 +13,8 @@ namespace StefanWebb.Sound.Editor
 {
     /// <summary>
     /// Edit-mode preview of MIDI songs: renders the song offline on a worker thread through a
-    /// <see cref="SynthesizerAsset"/> (the Sine synth if none is chosen), turns the result into an
+    /// <see cref="SynthesizerAsset"/> (the built-in General MIDI SoundFont synth if none is chosen, like
+    /// <see cref="MidiPlayer"/>), turns the result into an
     /// <see cref="AudioClip"/> and plays it on a hidden GameObject. One preview plays at a time.
     /// </summary>
     internal static class MidiPreview
@@ -33,7 +35,7 @@ namespace StefanWebb.Sound.Editor
         private static bool _hooked;
         private static string _error;
 
-        /// <summary>The synthesizer used for previews (remembered per user). Null = Sine.</summary>
+        /// <summary>The synthesizer used for previews (remembered per user). Null = the built-in General MIDI SoundFont synth.</summary>
         public static SynthesizerAsset PreviewSynth
         {
             get
@@ -96,15 +98,15 @@ namespace StefanWebb.Sound.Editor
                 return;
             }
 
-            ISynthesizer synth;
+            ISynthesizer synth = null; // null = the default GM synth, created on the worker (its bank may still need generating)
             try
             {
-                synth = synthAsset != null ? synthAsset.CreateSynthesizer() : new SineSynthesizer();
+                if (synthAsset != null) synth = synthAsset.CreateSynthesizer();
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                synth = new SineSynthesizer();
+                synth = null;
             }
 
             var options = new OfflineRenderOptions
@@ -123,7 +125,7 @@ namespace StefanWebb.Sound.Editor
             _clipSynth = synthAsset;
             _clipAsset = asset;
             _clipBytes = asset.Bytes;
-            _task = Task.Run(() => MidiOfflineRenderer.Render(seq, synth, options));
+            _task = Task.Run(() => MidiOfflineRenderer.Render(seq, synth ?? new SoundFontSynthesizer(ProceduralGeneralMidiBank.Shared), options));
         }
 
         /// <summary>Stops playback and cancels rendering.</summary>
@@ -207,7 +209,7 @@ namespace StefanWebb.Sound.Editor
                 {
                     EditorGUI.BeginChangeCheck();
                     var synth = (SynthesizerAsset)EditorGUILayout.ObjectField(
-                        new GUIContent("Synthesizer", "Synthesizer used to render previews (empty = Sine)."),
+                        new GUIContent("Synthesizer", "Synthesizer used to render previews (empty = the built-in General MIDI SoundFont synth)."),
                         MidiPreview.PreviewSynth, typeof(SynthesizerAsset), false);
                     if (EditorGUI.EndChangeCheck()) MidiPreview.PreviewSynth = synth;
                 }
@@ -233,6 +235,14 @@ namespace StefanWebb.Sound.Editor
                         if (GUILayout.Button(new GUIContent("▶ Preview", "Render the song offline and play it in the editor.")))
                             MidiPreview.Play(asset, synthOverride);
                     }
+                }
+                using (new EditorGUI.DisabledScope(MidiPreview.IsRendering(asset)))
+                {
+                    EditorGUI.BeginChangeCheck();
+                    var max = EditorGUILayout.DelayedFloatField(
+                        new GUIContent("Max Length (s)", "Longest preview that is rendered, in seconds (5–1200; remembered per user)."),
+                        MidiPreview.MaxSeconds);
+                    if (EditorGUI.EndChangeCheck()) MidiPreview.MaxSeconds = max;
                 }
                 if (!string.IsNullOrEmpty(MidiPreview.LastError)) EditorGUILayout.HelpBox(MidiPreview.LastError, MessageType.Error);
                 if (asset.DurationSeconds > MidiPreview.MaxSeconds)

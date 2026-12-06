@@ -391,7 +391,10 @@ namespace StefanWebb.Sound.Midi
             if (was == SequencerState.Playing || was == SequencerState.Paused) Emit(SequencerEventType.Stopped, 0, 0);
         }
 
-        /// <summary>Moves to a tick: releases sounding notes and chases controllers so the synth matches the song state there.</summary>
+        /// <summary>
+        /// Moves to a tick: releases sounding notes and chases controllers so the synth matches the song state there
+        /// (controllers, programs, bend and RPNs the song only sets later return to their power-on defaults).
+        /// </summary>
         public void Seek(long tick)
         {
             if (_seq == null) return;
@@ -446,11 +449,22 @@ namespace StefanWebb.Sound.Midi
             AddTransition(atTick, toTick, null, false, releaseNotes, 0);
 
         /// <summary>
-        /// Schedules a jump at the next beat, bar or marker (or at song end, or immediately). For
-        /// <see cref="TransitionTiming.NextMarker"/>, <paramref name="markerName"/> optionally restricts the
-        /// marker. Returns the id, or −1 if no such position exists or the table is full.
+        /// Schedules a jump at the next beat, bar or marker (or at song end, at <paramref name="atTick"/>, or
+        /// immediately). For <see cref="TransitionTiming.NextMarker"/>, <paramref name="markerName"/> optionally
+        /// restricts the marker; <paramref name="atTick"/> is used only with <see cref="TransitionTiming.AtTick"/>.
+        /// Same parameter order as <see cref="MidiPlaybackEngine.ScheduleJump(TransitionTiming,long,string,long,bool)"/>.
+        /// Returns the id, or −1 if no such position exists (including <see cref="TransitionTiming.AtTick"/>
+        /// with a negative tick) or the table is full.
         /// </summary>
-        public int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, bool releaseNotes = true, long atTick = -1) =>
+        public int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, long atTick = -1, bool releaseNotes = true) =>
+            ScheduleTransition(timing, toTick, null, markerName, releaseNotes, atTick, 0);
+
+        /// <summary>
+        /// Old parameter order (releaseNotes before atTick) of
+        /// <see cref="ScheduleJump(TransitionTiming,long,string,long,bool)"/>, kept for existing callers.
+        /// </summary>
+        [Obsolete("Use ScheduleJump(timing, toTick, markerName, atTick, releaseNotes), which matches MidiPlaybackEngine.ScheduleJump.")]
+        public int ScheduleJump(TransitionTiming timing, long toTick, string markerName, bool releaseNotes, long atTick = -1) =>
             ScheduleTransition(timing, toTick, null, markerName, releaseNotes, atTick, 0);
 
         /// <summary>
@@ -1187,12 +1201,14 @@ namespace StefanWebb.Sound.Midi
         /// <summary>
         /// Brings the synth to the song state just before <paramref name="tick"/>: sends SysEx not yet sent,
         /// then for each channel bank/program, controllers, RPN 0–2, pitch bend and channel pressure that
-        /// differ from what was last sent. With <paramref name="resetUnset"/>, state the song does not set
-        /// before the tick returns to defaults.
+        /// differ from what was last sent. State the song sets somewhere, but not before the tick, returns to
+        /// its power-on default (so seeking backwards undoes later changes); with <paramref name="resetUnset"/>,
+        /// all state the song does not set before the tick returns to defaults.
         /// </summary>
         private void Chase(long tick, bool resetUnset)
         {
             if (_seq == null) return;
+            var ever = _seq.EverSet;
             var end = _seq.IndexOfTick(tick);
             _target.Clear();
             for (var i = 0; i < end; i++)
@@ -1211,9 +1227,9 @@ namespace StefanWebb.Sound.Midi
             {
                 var b = ch << 7;
                 // Bank + program.
-                var msb = Pick(_target.BankMsb[ch], _defaults.BankMsb[ch], resetUnset);
-                var lsb = Pick(_target.BankLsb[ch], _defaults.BankLsb[ch], resetUnset);
-                var prg = Pick(_target.Program[ch], _defaults.Program[ch], resetUnset);
+                var msb = Pick(_target.BankMsb[ch], _defaults.BankMsb[ch], resetUnset || ever.BankMsb[ch] >= 0);
+                var lsb = Pick(_target.BankLsb[ch], _defaults.BankLsb[ch], resetUnset || ever.BankLsb[ch] >= 0);
+                var prg = Pick(_target.Program[ch], _defaults.Program[ch], resetUnset || ever.Program[ch] >= 0);
                 var bankChanged = false;
                 if (msb >= 0 && msb != _out.BankMsb[ch]) { SendChannel(MidiMessage.ControlChange(ch, 0, msb), false, 0); bankChanged = true; }
                 if (lsb >= 0 && lsb != _out.BankLsb[ch]) { SendChannel(MidiMessage.ControlChange(ch, 32, lsb), false, 0); bankChanged = true; }
@@ -1224,7 +1240,7 @@ namespace StefanWebb.Sound.Midi
                 for (var cc = 1; cc < 120; cc++)
                 {
                     if (!ChannelStateTable.IsChased(cc)) continue;
-                    var v = Pick(_target.CC[b | cc], _defaults.CC[b | cc], resetUnset);
+                    var v = Pick(_target.CC[b | cc], _defaults.CC[b | cc], resetUnset || ever.CC[b | cc] >= 0);
                     if (v >= 0 && v != _out.CC[b | cc]) SendChannel(MidiMessage.ControlChange(ch, cc, v), false, 0);
                 }
 
@@ -1232,7 +1248,7 @@ namespace StefanWebb.Sound.Midi
                 var rpnSent = false;
                 for (var r = 0; r < 3; r++)
                 {
-                    var v = Pick(_target.Rpn[ch * 3 + r], _defaults.Rpn[ch * 3 + r], resetUnset);
+                    var v = Pick(_target.Rpn[ch * 3 + r], _defaults.Rpn[ch * 3 + r], resetUnset || ever.Rpn[ch * 3 + r] >= 0);
                     if (v < 0 || v == _out.Rpn[ch * 3 + r]) continue;
                     SendChannel(MidiMessage.ControlChange(ch, MidiController.RpnMsb, 0), false, 0);
                     SendChannel(MidiMessage.ControlChange(ch, MidiController.RpnLsb, r), false, 0);
@@ -1247,9 +1263,9 @@ namespace StefanWebb.Sound.Midi
                     SendChannel(MidiMessage.ControlChange(ch, MidiController.RpnLsb, sel & 127), false, 0);
                 }
 
-                var bend = Pick(_target.Bend[ch], _defaults.Bend[ch], resetUnset);
+                var bend = Pick(_target.Bend[ch], _defaults.Bend[ch], resetUnset || ever.Bend[ch] >= 0);
                 if (bend >= 0 && bend != _out.Bend[ch]) SendChannel(MidiMessage.PitchBend(ch, bend), false, 0);
-                var pressure = Pick(_target.Pressure[ch], _defaults.Pressure[ch], resetUnset);
+                var pressure = Pick(_target.Pressure[ch], _defaults.Pressure[ch], resetUnset || ever.Pressure[ch] >= 0);
                 if (pressure >= 0 && pressure != _out.Pressure[ch]) SendChannel(MidiMessage.ChannelPressure(ch, pressure), false, 0);
             }
         }
@@ -1257,7 +1273,7 @@ namespace StefanWebb.Sound.Midi
         private static int Pick(short target, short fallback, bool useFallback) => target >= 0 ? target : useFallback ? fallback : -1;
 
         /// <summary>Per-channel MIDI state (−1 = unknown) used for chasing.</summary>
-        private sealed class ChannelStateTable
+        internal sealed class ChannelStateTable
         {
             public readonly short[] CC = new short[16 * 128];
             public readonly short[] Program = new short[16];

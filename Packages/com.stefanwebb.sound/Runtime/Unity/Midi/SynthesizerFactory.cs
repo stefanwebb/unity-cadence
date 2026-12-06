@@ -2,6 +2,7 @@
 
 using System;
 using StefanWebb.Sound.Synthesis;
+using StefanWebb.Sound.Synths.SoundFont;
 using UnityEngine;
 
 namespace StefanWebb.Sound
@@ -10,24 +11,44 @@ namespace StefanWebb.Sound
     internal static class SynthesizerFactory
     {
         /// <summary>
-        /// Creates (but does not initialize) the asset's synthesizer. Falls back to a
-        /// <see cref="SineSynthesizer"/> if the asset is null or throws, logging why.
+        /// Creates (but does not initialize) the asset's synthesizer. With no asset, or if the asset fails, the
+        /// default General MIDI synth is used (<see cref="CreateDefault"/>), logging why in the failure case.
         /// </summary>
         public static ISynthesizer Create(SynthesizerAsset asset, UnityEngine.Object context)
         {
-            if (asset == null) return new SineSynthesizer();
+            if (asset == null) return CreateDefault(context);
             try
             {
                 var synth = asset.CreateSynthesizer();
                 if (synth != null) return synth;
-                Debug.LogWarning($"[Sonority] {asset.name} returned no synthesizer; using the Sine synth.", context);
+                Debug.LogWarning($"[Sonority] {asset.name} returned no synthesizer; using the built-in General MIDI synth.", context);
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[Sonority] Could not create a synthesizer from {asset.name}: {ex.Message}. Using the Sine synth.", context);
+                Debug.LogError($"[Sonority] Could not create a synthesizer from {asset.name}: {ex.Message}. Using the built-in General MIDI synth.", context);
                 Debug.LogException(ex, context);
             }
-            return new SineSynthesizer();
+            return CreateDefault(context);
+        }
+
+        /// <summary>
+        /// The synth used when none is assigned: a <see cref="SoundFontSynthesizer"/> playing the built-in procedural
+        /// "Sonority GM" bank, so any General MIDI song plays real instruments with no setup. The bank is generated once
+        /// per session (about a second of CPU): the first call blocks until it is ready unless
+        /// <see cref="SoundFontSynthesizerAsset.PreloadProceduralBankAsync"/> ran earlier (e.g. during a loading screen).
+        /// Falls back to a <see cref="SineSynthesizer"/> only if the bank cannot be created.
+        /// </summary>
+        public static ISynthesizer CreateDefault(UnityEngine.Object context = null)
+        {
+            try
+            {
+                return new SoundFontSynthesizer(ProceduralGeneralMidiBank.Shared);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[Sonority] Could not create the built-in General MIDI synth ({ex.Message}); using the Sine synth.", context);
+                return new SineSynthesizer();
+            }
         }
     }
 }

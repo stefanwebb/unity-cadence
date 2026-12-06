@@ -75,7 +75,7 @@ namespace StefanWebb.Sound.Editor
         [MenuItem("Assets/Create/Sonority/Sfxr Clip (Random Preset)", priority = 1103)]
         public static void CreateRandomSfxr()
         {
-            var preset = (SfxrPreset)Random.Range(0, SfxrPresets.Count - 1);
+            var preset = (SfxrPreset)Random.Range(0, SfxrPresets.Count); // int max is exclusive
             var asset = ScriptableObject.CreateInstance<SfxrClipAsset>();
             asset.parameters = SfxrPresets.Create(preset, Random.Range(0, int.MaxValue));
             var path = AssetDatabase.GenerateUniqueAssetPath(SelectedFolder() + "/" + SfxrPresets.DisplayName(preset).Replace(" / ", " ") + ".asset");
