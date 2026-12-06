@@ -459,12 +459,13 @@ Plays a `MidiSequence` into an `IMidiReceiver` with sample-accurate timing: loop
 | **Transport** | |
 | `void Load(MidiSequence sequence)` | Loads (null unloads), stops, releases notes, cancels scheduled jumps. |
 | `void Play()` · `void Pause()` · `void Resume()` · `void Stop(bool immediate = false)` | Play from the top resets unset controllers; pause releases notes; stop rewinds (immediate adds All Sound Off). |
-| `void Seek(long tick)` · `void SeekSeconds(double seconds)` · `void SeekBar(int bar, int beat = 0)` | Seek with chase. |
+| `void Seek(long tick)` · `void SeekSeconds(double seconds)` · `void SeekBar(int bar, int beat = 0)` | Seek with chase: notes are released and the synth is brought to the song state at the tick. Controllers, programs, bend and RPNs the song only sets **later** return to their power-on (GM) defaults, so seeking backwards undoes later changes. Jumps, loops and song changes chase the same way. |
 | **Jumps and song changes** | |
 | `void JumpTo(long toTick, bool releaseNotes = true)` · `bool JumpToMarker(string name, bool releaseNotes = true)` | Jump now (inside a callback: at that event). |
 | `int ScheduleJump(long atTick, long toTick, bool releaseNotes = true)` | One-shot jump at a tick. Returns an id, or −1 if the table is full. |
-| `int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, bool releaseNotes = true, long atTick = -1)` | Jump at the next beat, bar, marker, song end, tick, or now. −1 if impossible or full. |
-| `int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` | Seamless song change keeping the synth; cancels other pending transitions. |
+| `int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, long atTick = -1, bool releaseNotes = true)` | Jump at the next beat, bar, marker, song end, `atTick` (with `TransitionTiming.AtTick`), or now. Same parameter order as `MidiPlaybackEngine.ScheduleJump`. −1 if the position doesn't exist (including `AtTick` with a negative tick) or the table is full. |
+| `[Obsolete] int ScheduleJump(TransitionTiming timing, long toTick, string markerName, bool releaseNotes, long atTick = -1)` | The old parameter order (`releaseNotes` before `atTick`), kept for existing callers. |
+| `int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` | Seamless song change keeping the synth: at the transition, due note-offs are sent, sounding notes released, other pending transitions cancelled, and the new song is chased to `startTick` (controllers it doesn't set return to defaults). Loop settings stay; the loop counter restarts. −1 if the position doesn't exist or the table is full. |
 | `bool CancelJump(int id)` · `void ClearScheduledJumps()` · `int PendingTransitionCount` · `long GetTransitionTick(int id)` | Manage pending transitions (`GetTransitionTick`: −2 = at song end, −1 = not pending). |
 | **Channels** | |
 | `void SetChannelVolume(int channel, float gain)` | Linear multiplier 0–1 on top of the song's CC 7, immediately. |
@@ -490,7 +491,7 @@ Plays a `MidiSequence` into an `IMidiReceiver` with sample-accurate timing: loop
 | `NextBeat` | The next time-signature beat strictly after the current position. |
 | `NextBar` | The next bar line strictly after the current position. |
 | `NextMarker` | The next marker or cue point (optionally with a given name). |
-| `AtTick` | An explicit tick. |
+| `AtTick` | An explicit tick of the current song, passed as `atTick` (or `Tick` on `PlayMidiRequest`/`JumpMidiRequest`). A negative tick drops the request (−1). |
 | `SongEnd` | When the song reaches its end, instead of looping or finishing. |
 
 ## SequencerEvent
@@ -551,11 +552,11 @@ A complete MIDI playback engine: a `MidiSequencer` driving one or more synthesiz
 | `void Load(MidiSequence)` · `void Load(MidiFile)` · `void Play()` · `void Play(MidiSequence)` · `void Pause()` · `void Resume()` · `void Stop(bool immediate = false)` | Transport. `Load(MidiFile)` compiles on the calling thread. |
 | `void Seek(long tick)` · `void SeekSeconds(double)` · `void SeekBar(int bar, int beat = 0)` | Seek with chase. |
 | `void SetLoop(bool enabled, int count = -1)` · `bool LoopEnabled` · `void SetLoopRegion(long, long)` · `void ClearLoopRegion()` · `void SetUseSongLoopPoints(bool)` | Looping. |
-| `double TempoScale` · `int Transpose` · `void SetEmitBeatEvents(bool)` | Feel. |
+| `double TempoScale` · `int Transpose` · `void SetEmitBeatEvents(bool)` | Feel. `TempoScale` is clamped to 0.01–100 by the sequencer and `Transpose` to ±127, wider than `MidiPlayer`'s 0.25–4 and ±24; values set here are not kept when a `MidiPlayer` rebuilds its engine. |
 | `void JumpTo(long tick, bool releaseNotes = true)` · `void JumpToMarker(string name, bool releaseNotes = true)` | Jump at the start of the next block. |
-| `int ScheduleJump(long atTick, long toTick, bool releaseNotes = true)` | Sample-accurate jump; returns its id. |
-| `int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, long atTick = -1, bool releaseNotes = true)` | Resolved on the audio thread; silently dropped if the position doesn't exist. Note the parameter order differs from `MidiSequencer.ScheduleJump`. |
-| `int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` | Seamless song change. Throws `ArgumentNullException` for null. |
+| `int ScheduleJump(long atTick, long toTick, bool releaseNotes = true)` | Sample-accurate jump. Returns its id, or −1 if dropped at once (negative `atTick`, or the command queue is full because nothing is rendering). |
+| `int ScheduleJump(TransitionTiming timing, long toTick, string markerName = null, long atTick = -1, bool releaseNotes = true)` | Resolved on the audio thread when the command runs. Returns its id, or −1 if dropped at once (`AtTick` with a negative tick, or a full command queue). A returned id can still be dropped on the audio thread if the position doesn't exist (no further marker) or `MidiSequencer.MaxTransitions` are pending; `MidiSequencer.GetTransitionTick(id)` tells whether it's pending. Same parameter order as `MidiSequencer.ScheduleJump`. |
+| `int QueueSequence(MidiSequence sequence, TransitionTiming timing, long startTick = 0, string markerName = null, long atTick = -1)` | Seamless song change (`atTick` only with `AtTick`). Returns the transition id, or −1 if dropped at once, with the same caveats as `ScheduleJump`. Throws `ArgumentNullException` for null. |
 | `void CancelJump(int id)` · `void ClearScheduledJumps()` | Cancel pending transitions. |
 | `void Invoke(Action<MidiSequencer> action)` | Runs `action` on the audio thread at the next block. The delegate must not allocate or block. |
 | `void SetChannelVolume(int, float)` · `void FadeChannel(int, float, double)` · `void FadeChannelBeats(int, float, double)` · `void FadeChannels(int mask, float, double)` · `float GetChannelVolume(int)` | Channel volume. |

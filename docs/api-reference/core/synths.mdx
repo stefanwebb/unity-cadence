@@ -8,9 +8,9 @@ Each synthesizer engine lives in its own namespace in the engine-free core and i
 
 | Namespace | Engine | Unity asset |
 | --- | --- | --- |
-| `StefanWebb.Sound.Synths.SoundFont` | SF2 parser, sampler, Sonority GM generator | See [MIDI & synth assets](/api-reference/unity/midi-and-synths) |
-| `StefanWebb.Sound.Synths.DX7` | FM engine, voice and bank formats | See [MIDI & synth assets](/api-reference/unity/midi-and-synths) |
-| `StefanWebb.Sound.Synths.MT32` | LA engine, address map | See [MIDI & synth assets](/api-reference/unity/midi-and-synths) |
+| [`StefanWebb.Sound.Synths.SoundFont`](#soundfont-engine) | SF2/DLS model, reader and writer, sampler, Sonority GM generator | [`SoundFontSynthesizerAsset`](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset), [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset), [`WaveSoundBankAsset`](/api-reference/unity/midi-and-synths#wavesoundbankasset) |
+| [`StefanWebb.Sound.Synths.DX7`](#dx7-engine) | FM engine, voice and bank formats, built-in banks | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) |
+| [`StefanWebb.Sound.Synths.MT32`](#mt-32-engine) | LA engine, timbres, address map, SysEx, LCD | [`MT32SynthesizerAsset`](/api-reference/unity/midi-and-synths#mt32synthesizerasset), [`MT32Display`](/api-reference/unity/midi-and-synths#mt32display) |
 | [`StefanWebb.Sound.Synths.OPL`](#opl-engine) | OPL2/OPL3-style FM engine, register-level chip, SBI/IBK/OP2/WOPL banks | `OPLSynthesizerAsset`, `OPLBankAsset` |
 | [`StefanWebb.Sound.Synths.Chip`](#chiptune-engine) | PSG engine, instruments, macros, drum kits | `ChipSynthesizerAsset` |
 
@@ -18,15 +18,474 @@ All engines follow the [synthesizer contract](/api-reference/core/synthesis#isyn
 
 ## SoundFont engine
 
-{/* TODO(phase2) */}
+```csharp
+using StefanWebb.Sound.Synths.SoundFont;
+```
+
+A real-time SoundFont 2 sampler, an SF2 and DLS object model with reader, builder and writer, and *Sonority GM*, a complete General MIDI bank generated in code. This sampler with the procedural bank is the default synth of `MidiPlayer`, `SynthesizerSource` and stingers when no synthesizer asset is assigned. Guides: [Wavetable synthesis](/synthesizers/soundfont/wavetable-synthesis), [SoundFont guide](/synthesizers/soundfont/guide), [Sonority GM](/synthesizers/soundfont/sonority-gm).
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`SoundFontSynthesizer`](#soundfontsynthesizer) | sealed class | The GM/GS sampler: layered zones, envelopes, LFOs, filter, modulators, reverb and chorus buses. |
+| [`ProceduralGeneralMidiBank`](#proceduralgeneralmidibank) | static class | Generates the original *Sonority GM* bank (128 programs, 8 drum kits). |
+| [`SoundFontFile`](#soundfontfile) | sealed class | The bank object model: presets, instruments, samples, sample data. |
+| [`SoundFontReader`](#soundfontreader) · [`DlsReader`](#dlsreader) · [`SoundFontWriter`](#soundfontwriter) | classes | Parse `.sf2` (2.01–2.04) and `.dls` (Level 1/2); write `.sf2`. |
+| [`SoundFontBuilder`](#soundfontbuilder) | sealed class | Build a bank in code from sample data. |
+| [Model types](#soundfont-model-types) | classes, structs, enums | `Preset`, `PresetZone`, `Instrument`, `InstrumentZone`, `Zone`, `SampleHeader`, `SampleType`, `SoundFontInfo`, `Generator`, `GeneratorType`, `Generators`, `Modulator`, `ModulatorSource`, `ModulatorController`, `ModulatorCurve`, `SampleInterpolation`, `SoundFontException`. |
+
+### SoundFontSynthesizer
+
+```csharp
+public sealed partial class SoundFontSynthesizer : SynthesizerBase
+```
+
+A real-time SoundFont 2 sampler with General MIDI / GS bank handling: layered key/velocity zones, DAHDSR volume and modulation envelopes, two LFOs, a resonant low-pass filter, the SF2 default modulators plus custom ones, exclusive classes, voice stealing and reverb/chorus send buses. No allocations or locks in `Render` or MIDI handling; voices update their parameters every 32 samples.
+
+**Bank and preset lookup.** Banks are searched in the order given, so a small bank can override programs of a larger GM bank that follows it. Bank select MSB picks the bank (latched at the next program change). The percussion channel (10, or any channel switched to a drum part by the GS "use for rhythm part" SysEx) uses bank 128 with the program choosing the kit. Missing presets fall back to bank 0, then to any bank, then to the first preset. **Drum keys are resolved per key**: a percussion key the chosen kit has no zone for plays the kit of the next bank that has one, so a small custom kit layered over a GM bank only replaces the keys it defines.
+
+```csharp
+var synth = new SoundFontSynthesizer(ProceduralGeneralMidiBank.Shared);
+synth.Initialize(48000);
+synth.ProcessMidiMessage(MidiMessage.ProgramChange(0, 40)); // violin
+synth.ProcessMidiMessage(MidiMessage.NoteOn(0, 64, 100));
+synth.Render(left, right); // adds into the spans
+```
+
+<ResponseField name="SoundFontSynthesizer(SoundFontFile soundFont, int polyphony = DefaultPolyphony)" type="constructor">
+  A sampler for one bank. `DefaultPolyphony` is 128.
+</ResponseField>
+
+<ResponseField name="SoundFontSynthesizer(IReadOnlyList<SoundFontFile> soundFonts, int polyphony = DefaultPolyphony)" type="constructor">
+  A sampler that searches several banks in order (for example a custom bank layered over a GM bank). Builds each bank's shared playback data if that hasn't happened yet, so prefer the main thread or call `SoundFontFile.Prepare()` ahead of time.
+</ResponseField>
+
+| Member | Type | Default | Description |
+| --- | --- | --- | --- |
+| `Name` | `string` | | `"SoundFont Sampler"`. |
+| `SoundFonts` | `IReadOnlyList<SoundFontFile>` | | The banks, in search order. |
+| `Polyphony` | `int` | 128 | Maximum simultaneous voices. |
+| `Interpolation` | `SampleInterpolation` | `Hermite` | `None` (nearest, gritty), `Linear` or `Hermite` (4-point, best). May change at any time. |
+| `Gain` | `float` | 0.7 | Linear gain on every voice before the effects (headroom for dense mixes). |
+| `AttenuationScale` | `float` | 0.4 | Scale on each zone's static `initialAttenuation`, matching the EMU hardware most banks were voiced on; 1.0 is the literal spec value. |
+| `UseSoundControllers` | `bool` | true | Sonority's extra default modulators for the GS/XG sound controllers: CC 71 resonance, CC 74 brightness, CC 73 attack, CC 72 release (neutral at 64). |
+| `ReverbLevel` · `ReverbRoomSize` · `ReverbDamping` · `ReverbWidth` | `float` | 0.6 · 0.65 · 0.45 · 1 | Reverb bus level (0 disables processing), tail length, high-frequency damping and stereo width (0–1). |
+| `ChorusLevel` · `ChorusRateHz` · `ChorusDepthMs` | `float` | 1.2 · 0.5 · 3 | Chorus bus level (0 disables processing), LFO rate and depth. |
+| `ActiveVoiceCount` | `int` | | Voices sounding. |
+| `string GetChannelPresetName(int channel)` | method | | The preset a channel currently plays (`""` if none), for UIs. Main or audio thread. |
+
+`MasterVolume` and `MasterTuneSemitones` come from [`SynthesizerBase`](/api-reference/core/synthesis#synthesizerbase).
+
+### ProceduralGeneralMidiBank
+
+```csharp
+public static partial class ProceduralGeneralMidiBank
+```
+
+Generates *Sonority GM*, a complete General MIDI SoundFont, entirely in code from original synthesized samples (no recorded or third-party audio): all 128 GM programs on bank 0 plus GS-style drum kits on bank 128 (Standard, Room, Power, Electronic, Analog, Jazz, Brush, Orchestra) covering keys 27–87. Instruments are multi-sampled about every octave at 22.05 kHz (32 kHz for bright percussion), 16-bit. Generation is deterministic and takes about a second.
+
+| Member | Description |
+| --- | --- |
+| `const string BankName` | `"Sonority GM"` (written to INAM). |
+| `const int SampleRate` · `const int HighSampleRate` | 22050 and 32000. |
+| `static SoundFontFile Shared` | The bank, generated on first access and cached for the process. Thread-safe. Shared by every synth: **never modify it**. |
+| `static bool IsSharedCreated` | True once `Shared` exists. |
+| `static SoundFontFile Create()` | Generates a new, independent copy (sample data quantized to 16 bits). |
+| `static byte[] CreateSf2Bytes()` | Generates the bank and serializes it as `.sf2` bytes. |
+
+<Callout icon="lightbulb">
+  In Unity, `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` builds `Shared` on a worker thread so the first default synth doesn't block. See [SoundFontSynthesizerAsset](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset).
+</Callout>
+
+### SoundFontFile
+
+```csharp
+public sealed class SoundFontFile
+```
+
+The object model of an SF2 bank: presets → preset zones → instruments → instrument zones → samples, plus the sample data. Produced by `SoundFontReader`, `DlsReader`, `SoundFontBuilder` or `ProceduralGeneralMidiBank`; written by `SoundFontWriter`.
+
+| Member | Description |
+| --- | --- |
+| `SoundFontInfo Info` | INFO fields (version, name, engine, copyright...). |
+| `List<Preset> Presets` · `List<Instrument> Instruments` · `List<SampleHeader> Samples` | In file order. |
+| `float[] SampleData` | Every sample point normalized to −1…1, including the zero padding between samples. |
+| `bool Is24Bit` | The bank carries 24-bit data (an `sm24` chunk); the writer emits it too. |
+| `Preset FindPreset(int bank, int program)` | Exact lookup, or null. |
+| `long SampleMemoryBytes` | Playback memory (4 bytes per point). |
+| `void Prepare()` | Builds the pre-resolved playback data now (e.g. on a loading screen) instead of on the first note. |
+| `void InvalidatePlaybackCache()` | Discards the playback data after you edit a bank that has been played. |
+| `static int CountRegions(Preset preset)` | Regions (resolved preset × instrument zones) a preset can play. |
+
+### SoundFontReader
+
+`public sealed class SoundFontReader` parses SoundFont 2.01–2.04 files (RIFF `sfbk`: INFO, `sdta` with optional 24-bit `sm24`, and the nine `pdta` sub-chunks). Compressed SF3 samples aren't supported.
+
+| Member | Description |
+| --- | --- |
+| `static SoundFontFile Read(byte[] data)` · `Read(Stream stream)` · `ReadFile(string path)` | Parse; throws `SoundFontException` if malformed. |
+| `static bool IsSoundFont(byte[] data)` | Quick RIFF/`sfbk` signature check. |
+| `SoundFontFile Parse(byte[] data)` · `List<string> Warnings` | Instance parse that collects non-fatal issues. |
+
+### DlsReader
+
+`public sealed class DlsReader` reads Downloadable Sounds (DLS Level 1 and 2) collections into the same `SoundFontFile` model: each DLS instrument becomes an instrument plus a preset (bank 128 for drum instruments), regions become zones, waves become samples, and articulations map to SF2 generators and modulators. Malformed files throw `SoundFontException`.
+
+| Member | Description |
+| --- | --- |
+| `static SoundFontFile Read(byte[] data)` · `ReadFile(string path)` | Parse DLS. |
+| `static bool IsDls(byte[] data)` | Quick RIFF/`DLS ` signature check. |
+| `SoundFontFile Parse(byte[] d)` · `List<string> Warnings` | Instance parse with warnings. |
+
+### SoundFontWriter
+
+`public static class SoundFontWriter` serializes a `SoundFontFile` to a valid SF2 (16-bit PCM, plus `sm24` and version 2.04 when `Is24Bit`): `byte[] Write(SoundFontFile sf)`, `void Write(SoundFontFile sf, Stream stream)`, `void WriteFile(SoundFontFile sf, string path)`.
+
+### SoundFontBuilder
+
+`public sealed class SoundFontBuilder` builds a bank in code: it appends sample data (with the 46 zero points the spec requires after each sample, `SamplePadding`) and creates instruments and presets. The [wave soundbank asset](/api-reference/unity/midi-and-synths#wavesoundbankasset) uses it.
+
+| Member | Description |
+| --- | --- |
+| `SoundFontBuilder(string name)` | A builder for a bank with this INAM name. |
+| `SoundFontInfo Info` · `int SamplePoints` | INFO fields; points added so far. |
+| `SampleHeader AddSample(string name, float[] data, int sampleRate, int rootKey = 60, int pitchCorrectionCents = 0, …)` | Appends a mono sample; loop points are relative to its first point (−1 = no loop). |
+| `void LinkStereo(SampleHeader left, SampleHeader right)` | Links a stereo pair. |
+| `Instrument AddInstrument(string name)` · `InstrumentZone AddZone(Instrument instrument, SampleHeader sample, int keyLo = 0, int keyHi = 127, int velLo = 0, int velHi = 127)` | Instruments and zones. |
+| `static InstrumentZone GlobalZone(Instrument)` · `static PresetZone GlobalZone(Preset)` | The global zone, created if needed. |
+| `Preset AddPreset(string name, int bank, int program, params Instrument[] instruments)` | A preset with one full-range zone per instrument. |
+| `SoundFontFile Build()` | Finishes the bank; the builder can't be used afterwards. |
+
+```csharp
+var b = new SoundFontBuilder("My Bank");
+var wave = new float[22050];
+for (var i = 0; i < wave.Length; i++) wave[i] = Mathf.Sin(2f * Mathf.PI * 261.63f * i / 22050f) * 0.5f;
+var sample = b.AddSample("Sine C4", wave, 22050, rootKey: 60);
+var inst = b.AddInstrument("Sine");
+var zone = b.AddZone(inst, sample);
+zone.SetGenerator(GeneratorType.ReleaseVolEnv, -1200);   // 0.5 s release (timecents)
+b.AddPreset("Sine", 0, 80, inst);
+SoundFontFile bank = b.Build();
+var synth = new SoundFontSynthesizer(new[] { bank, ProceduralGeneralMidiBank.Shared });
+```
+
+### SoundFont model types
+
+<AccordionGroup>
+  <Accordion title="Presets, instruments, zones and samples">
+    | Type | Members |
+    | --- | --- |
+    | `Preset` | `Name`, `Program` (0–127), `Bank` (128 = percussion), `Library`/`Genre`/`Morphology` (kept for round-tripping), `GlobalZone`, `Zones`. |
+    | `Instrument` | `Name`, `GlobalZone`, `Zones`. |
+    | `Zone` | Base of both zone kinds: `Generators`, `Modulators`, `TryGetGenerator`, `SetGenerator(type, short|int)`, `RemoveGenerator`, `SetKeyRange`, `SetVelocityRange`, `GetKeyRange`, `GetVelocityRange`. |
+    | `PresetZone : Zone` | `Instrument` (null for a global zone); generators are additive offsets. |
+    | `InstrumentZone : Zone` | `Sample` (null for a global zone); generators are absolute. |
+    | `SampleHeader` | `Name`, `Start`, `End` (exclusive), `LoopStart`, `LoopEnd` (exclusive), `SampleRate`, `OriginalPitch` (255 = unpitched), `PitchCorrection` (cents), `SampleLink`, `Type`, `Length`. |
+    | `SampleType` | Flags: `Mono` 1, `Right` 2, `Left` 4, `Linked` 8, `Rom` 0x8000. |
+    | `SoundFontInfo` | `VersionMajor`/`VersionMinor`, `SoundEngine`, `Name`, `RomName`, `RomVersionMajor`/`Minor`, `CreationDate`, `Engineers`, `Product`, `Copyright`, `Comments`, `Software`, `GetFields()`. |
+    | `SoundFontException` | Thrown for malformed or unsupported data. |
+  </Accordion>
+  <Accordion title="Generators and modulators">
+    | Type | Members |
+    | --- | --- |
+    | `GeneratorType` | The 61 SF2.04 generator operators (file encoding values), e.g. `InitialFilterFc`, `AttackVolEnv`, `ReleaseVolEnv`, `SampleModes`, `ExclusiveClass`, `OverridingRootKey`. |
+    | `Generator` (struct) | `Type`, `Amount`, `RangeLo`/`RangeHi`, `UAmount`, `static Range(type, lo, hi)`. |
+    | `Generators` (static) | `Count` (61), `GetDefault`, `Clamp`, `IsValidAtPresetLevel`, `IsRange`. |
+    | `Modulator` (struct) | `Source`, `Destination`, `Amount`, `AmountSource`, `Transform`, `IsIdenticalTo`, `static CreateDefaults()` (the ten SF2.04 defaults), `static CreateSoundControllerDefaults()` (Sonority's CC 71–74 extras). |
+    | `ModulatorSource` (static) | Encode/decode the 16-bit source word: `General(...)`, `Midi(cc, ...)`, `Index`, `IsMidiController`, `IsNegative`, `IsBipolar`, `Curve`. |
+    | `ModulatorController` | `None`, `NoteOnVelocity`, `NoteOnKey`, `PolyPressure`, `ChannelPressure`, `PitchWheel`, `PitchWheelSensitivity`, `Link`. |
+    | `ModulatorCurve` | `Linear`, `Concave`, `Convex`, `Switch`. |
+    | `SampleInterpolation` | `None` 0, `Linear` 1, `Hermite` 2. |
+  </Accordion>
+</AccordionGroup>
 
 ## DX7 engine
 
-{/* TODO(phase2) */}
+```csharp
+using StefanWebb.Sound.Synths.DX7;
+```
+
+A DX7-compatible six-operator FM engine: 32 algorithms, the DX7 voice and bank SysEx formats, live patch editing, and two original 32-voice banks. Guides: [How FM works](/synthesizers/fm/how-fm-works), [DX7 guide](/synthesizers/fm/guide), [.syx banks](/synthesizers/fm/syx-banks).
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`DX7Synthesizer`](#dx7synthesizer) | sealed class | The 16-part multitimbral synth: banks, GM mapping, FM drum kit, live edits. |
+| [`DX7Patch`](#dx7patch-and-dx7operator) · `DX7Operator` | sealed classes | A voice: six operators plus global parameters, as raw DX7 values. |
+| [`DX7Bank`](#dx7bank) | sealed class | 32 voices; `.syx` decoding and encoding. |
+| [`DX7BuiltInBanks`](#dx7builtinbanks) | static class | *Sonority FM 1* and *Sonority FM 2*, 64 original patches. |
+| [`DX7GmMap`](#dx7gmmap) | static class | GM program and drum-key mapping onto the built-in patches. |
+| [`DX7SysEx`](#dx7sysex) | static class | Bulk dumps, single-voice dumps and parameter changes. |
+| [`DX7FunctionSettings`](#dx7functionsettings) | sealed class | Per-channel controller routing, mono mode and portamento. |
+| [Helpers and enums](#dx7-helpers-and-enums) | | `DX7Parameters`, `DX7Algorithms`, `DX7Tables`, `DX7EnvelopeShape` (+ `Point`), `DX7OperatorParam`, `DX7ScalingCurve`, `DX7LfoWave`, `DX7ControllerAssign`. |
+
+### DX7Synthesizer
+
+```csharp
+public sealed class DX7Synthesizer : SynthesizerBase
+```
+
+Each MIDI channel has its own edit buffer (current patch), selected by Program Change from the loaded 32-voice banks: programs 0–31 play bank 0, 32–63 bank 1 and so on (wrapping around the loaded banks), and Bank Select (CC 0, or CC 32 when CC 0 is 0) adds four banks per step. Pitch bend uses the channel's RPN 0 range; mod wheel, breath, foot and channel aftertouch are routed by the channel's `DX7FunctionSettings`; CC 65 + CC 5 enable portamento; CC 126/127 switch mono/poly. DX7 SysEx received through `ProcessSysEx` is applied directly: voice dumps and parameter changes edit the edit buffer of the channel matching their device channel, and a 32-voice bulk dump replaces the first bank.
+
+**GM mapping and user banks.** With `GeneralMidiMapping` on, channel 10 (and other percussion channels) plays an FM drum kit, and GM program numbers map to the closest built-in patch **only while no user banks are loaded**. Once banks are passed to `SetBanks` or a 32-voice bulk dump arrives, `UserBanksLoaded` becomes true and melodic program changes select from those banks by number, so your banks are always heard. The drum kit stays.
+
+```csharp
+var dx7 = new DX7Synthesizer { GeneralMidiMapping = true };
+dx7.Initialize(48000);
+dx7.SetBanks(DX7Bank.LoadAll(System.IO.File.ReadAllBytes("MyBank.syx"), "My Bank")); // programs now come from here
+dx7.QueueOperatorParameter(0, 0, DX7OperatorParam.OutputLevel, 90);                // OP1 a little quieter on channel 1
+dx7.ProcessMidiMessage(MidiMessage.NoteOn(0, 60, 100));
+```
+
+<ResponseField name="DX7Synthesizer(int polyphonyPerChannel = 16, int maxVoices = 64)" type="constructor">
+  `polyphonyPerChannel` limits the voices one channel may use; `maxVoices` is the pool shared by all channels.
+</ResponseField>
+
+| Member | Description |
+| --- | --- |
+| `string Name` | `"DX7 FM"`. |
+| `int PolyphonyPerChannel` · `int MaxVoices` | Voice limits. |
+| `bool GeneralMidiMapping` | See above. Set before playback; takes effect at the next Program Change or Reset. |
+| `bool UserBanksLoaded` | True once user banks are loaded: a non-empty `SetBanks` (after the swap was applied on the audio thread) or a received bulk dump. |
+| `bool VintageMode` | 12-bit floating-point DAC quantization, a gentle output low-pass and a faint noise floor. |
+| `int[] InitialPrograms` | Program per channel at power-on / Reset. |
+| `IReadOnlyList<DX7Bank> Banks` | The banks programs come from (the built-in banks unless `SetBanks` was called). |
+| `void SetBanks(IList<DX7Bank> banks)` | Replaces the banks (null or empty = built-in). Compiles patches on the calling thread; the swap is queued to the audio thread. |
+| `bool QueueParameter(int channel, int parameter, int value)` | Voice parameter (VCED 0–155) into a channel's edit buffer, heard on sounding notes. <Badge color="gray">Any thread</Badge> |
+| `bool QueueOperatorParameter(int channel, int op, DX7OperatorParam parameter, int value)` | Operator parameter, `op` 0 = OP1 … 5 = OP6. <Badge color="gray">Any thread</Badge> |
+| `bool QueueFunctionParameter(int channel, int parameter, int value)` | Function parameter 64–77. <Badge color="gray">Any thread</Badge> |
+| `bool QueuePatch(int channel, DX7Patch patch)` | A whole patch (copied now). <Badge color="gray">Any thread</Badge> |
+| `bool QueueProgram(int channel, int program)` | Program selection without MIDI. <Badge color="gray">Any thread</Badge> |
+| `bool SetMonoMode(int channel, bool mono)` | Mono or poly (queued). <Badge color="gray">Any thread</Badge> |
+| `DX7Patch GetChannelPatch(int channel)` | A copy of the edit buffer. Call from the audio thread or while not rendering. |
+| `DX7FunctionSettings GetFunctionSettings(int channel)` | Read-only view of a channel's function settings. |
+| `void GetChannelProgram(int channel, out int bank, out int voice, out bool builtIn)` | The bank and voice selected on a channel. |
+| `const int SubBlock` | 16: envelopes, LFO and pitch update every 16 samples. |
+
+The `Queue…` methods return false if the lock-free command queue is full.
+
+### DX7Patch and DX7Operator
+
+`public sealed class DX7Patch` is a complete voice whose fields hold raw DX7 values with the same ranges as the single-voice (VCED) SysEx format, so a patch round-trips bit-exactly. `new DX7Patch()` is the INIT VOICE (algorithm 1, only OP1 audible).
+
+| Member | Description |
+| --- | --- |
+| `DX7Operator[] Operators` | Six operators, index 0 = OP1. `OperatorCount` = 6. |
+| `PitchRates` · `PitchLevels` | Pitch EG rates and levels (0–99; level 50 = no change). |
+| `Algorithm` (0–31) · `AlgorithmNumber` (1–32) · `Feedback` (0–7) · `OscillatorSync` | Algorithm and feedback. |
+| `LfoSpeed` · `LfoDelay` · `LfoPitchModDepth` · `LfoAmpModDepth` · `LfoSync` · `LfoWave` · `PitchModSensitivity` | The LFO. |
+| `Transpose` (0–48, 24 = none) · `Name` · `NameBytes` | Transpose and the 10-character name. |
+| `GetParameter(int number)` · `SetParameter(int number, int value)` | By VCED number 0–154 (allocation-free; clamps). |
+| `Clone()` · `CopyFrom(DX7Patch)` · `Clamp()` · `ContentEquals(DX7Patch)` · `static SanitizeName(string)` | Utilities. |
+
+`public sealed class DX7Operator`: `Rates[4]`, `Levels[4]`, `BreakPoint` (39 = C3), `LeftDepth`, `RightDepth`, `LeftCurve`, `RightCurve`, `RateScaling` (0–7), `AmpModSensitivity` (0–3), `VelocitySensitivity` (0–7), `OutputLevel` (0–99), `FixedFrequency`, `FrequencyCoarse`, `FrequencyFine`, `Detune` (0–14, 7 = centre), plus `Ratio`, `FixedHz`, `FrequencyLabel` and `CopyFrom`.
+
+### DX7Bank
+
+`public sealed class DX7Bank`: 32 voices (one cartridge / one bulk dump).
+
+| Member | Description |
+| --- | --- |
+| `DX7Bank(string name = "Init")` | 32 INIT VOICEs. |
+| `string Name` · `DX7Patch[] Voices` · `this[int]` · `int Count` | Name (not stored in SysEx) and voices. |
+| `bool ChecksumValid` | False if decoded from data with a missing or wrong checksum (values were clamped). |
+| `DX7Bank Clone()` · `byte[] ToSysEx(int deviceChannel = 0)` | Deep copy; a 4104-byte bulk dump. |
+| `static DX7Bank FromSysEx(ReadOnlySpan<byte> data, string name = "Bank")` | One bulk dump (or raw 4096-byte VMEM), or null. |
+| `static List<DX7Bank> LoadAll(byte[] fileData, string name = "Bank")` | Every bank in a `.syx` file; single-voice dumps are collected into extra banks of up to 32. |
+
+### DX7BuiltInBanks
+
+`public static partial class DX7BuiltInBanks`: the two original banks shipped with Sonority, embedded as bulk dumps (also in `SoundBanks/DX7/Sonority FM 1.syx` and `Sonority FM 2.syx`). `Names` = `{ "Sonority FM 1", "Sonority FM 2" }`, `Count`, `GetSysEx(int index)` (a copy of the 4104 bytes), `Create(int index)`, `CreateAll()`. See the [patch list](/synthesizers/fm/patch-list).
+
+### DX7GmMap
+
+`public static partial class DX7GmMap` maps GM programs and channel-10 drum keys onto built-in patches: `GetMelodic(int program, out int bank, out int voice)` and `TryGetDrum(int key, out int bank, out int voice, out int pitchNote)` (keys 35–81; false for keys without a drum sound).
+
+### DX7SysEx
+
+`public static class DX7SysEx` encodes and decodes the DX7 formats. Constants: `YamahaId` (0x43), `PackedVoiceSize` (128), `UnpackedVoiceSize` (155), `BankSize` (32), `BulkDataSize` (4096), `BulkDumpSize` (4104), `SingleVoiceDumpSize` (163).
+
+| Member | Description |
+| --- | --- |
+| `Checksum(ReadOnlySpan<byte>)` | Two's complement of the 7-bit sum. |
+| `Pack` · `Unpack` · `ToUnpacked` · `FromUnpacked` | 128-byte packed and 155-byte unpacked voice data (allocation-free). |
+| `CreateBulkDump(IReadOnlyList<DX7Patch>, int deviceChannel = 0)` · `IsBulkDump` · `TryParseBulkDump(msg, DX7Patch[] voices, out bool checksumValid)` | 32-voice bulk dumps. |
+| `CreateSingleVoiceDump(DX7Patch, int deviceChannel = 0)` · `IsSingleVoiceDump` · `TryParseSingleVoiceDump` | Single-voice dumps. |
+| `CreateVoiceParameterChange` · `CreateFunctionParameterChange` · `CreateParameterChange(deviceChannel, group, parameter, value)` · `TryParseParameterChange` | Parameter-change messages. |
+| `DeviceChannel(ReadOnlySpan<byte>)` | Low nibble of byte 2. |
+
+### DX7FunctionSettings
+
+`public sealed class DX7FunctionSettings`: the per-channel "function" parameters that aren't part of a voice. Fields: `Mono`, `PortamentoTime` (0–99), `PortamentoFingered`, `ModWheelRange` (99) / `ModWheelAssign` (`Pitch`), `FootRange` / `FootAssign`, `BreathRange` / `BreathAssign`, `AftertouchRange` (50) / `AftertouchAssign` (`Pitch`). Methods: `CopyFrom`, `Reset`, `Apply(int parameter, int value)` (function parameters 64–77; pitch-bend range is forwarded to the channel state).
+
+### DX7 helpers and enums
+
+| Type | Summary |
+| --- | --- |
+| `DX7Parameters` | VCED numbering and ranges: constants for the global parameters (`Algorithm` 134 … `Name` 145) and function parameters (`FunctionMonoMode` 64 … `FunctionAftertouchAssign` 77), `OperatorParameter(op, param)`, `MaxValue`, `GetName`, `CurveName`, `BreakPointName`, `LfoWaveName`. |
+| `DX7Algorithms` | The 32 algorithm graphs: `ModulatorMask`, `CarrierMask`, `IsCarrier`, `CarrierCount`, `FeedbackTarget`, `FeedbackSource`, `Modulators`. |
+| `DX7Tables` | The engine's lookup tables and unit conversions (levels to dB, EG rates, LFO speed, detune, portamento...). |
+| `DX7EnvelopeShape` | Simulates operator and pitch envelopes for drawing: `Operator(...)`, `Pitch(...)` return `List<DX7EnvelopeShape.Point>` (`Time`, `Value`, `Stage`). Allocates. |
+| `DX7OperatorParam` | Offsets in a 21-parameter operator block: `Rate1`–`Rate4`, `Level1`–`Level4`, `BreakPoint`, `LeftDepth`, `RightDepth`, `LeftCurve`, `RightCurve`, `RateScaling`, `AmpModSensitivity`, `VelocitySensitivity`, `OutputLevel`, `OscillatorMode`, `FrequencyCoarse`, `FrequencyFine`, `Detune`. |
+| `DX7ScalingCurve` | `NegativeLinear`, `NegativeExponential`, `PositiveExponential`, `PositiveLinear`. |
+| `DX7LfoWave` | `Triangle`, `SawDown`, `SawUp`, `Square`, `Sine`, `SampleAndHold`. |
+| `DX7ControllerAssign` | Flags: `None`, `Pitch` 1, `Amplitude` 2, `EgBias` 4. |
 
 ## MT-32 engine
 
-{/* TODO(phase2) */}
+```csharp
+using StefanWebb.Sound.Synths.MT32;
+```
+
+An MT-32-style Linear Arithmetic engine: 8 melodic parts plus a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures, a 32-partial limit with partial reserve, the MT-32 SysEx address map, four reverb modes and a 20-character LCD. All sounds (128 presets, rhythm timbres and the PCM bank) are original designs; no ROM data. Guides: [LA synthesis](/synthesizers/la/la-synthesis), [MT-32 guide](/synthesizers/la/guide), [SysEx and the display](/synthesizers/la/sysex-and-display), [Address map](/synthesizers/la/address-map).
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`MT32Synthesizer`](#mt32synthesizer) | sealed class | The synth, its SysEx queue, LCD and part state. |
+| [`MT32Timbre`](#mt32timbre-and-mt32partialparams) · `MT32PartialParams` | sealed classes | Timbres (246 bytes) and partials (58 bytes) with fluent setters. |
+| [`MT32Structure`](#mt32structure) · `MT32PairMix` | static class · enum | The 13 partial-pair structures. |
+| [`MT32SysEx`](#mt32sysex) | static class | DT1/RQ1 builders, display messages, setup dumps. |
+| [`MT32Memory`](#mt32memory) · [`MT32Address`](#mt32address) | sealed class · static class | Raw parameter memory and the address map. |
+| [`MT32Lcd`](#mt32lcd) · `MT32LcdMode` | sealed class · enum | The LCD model. |
+| [Data and presets](#mt-32-data-and-presets) | | `MT32Patch`, `MT32RhythmKey`, `MT32Presets`, `MT32RhythmBank`, `MT32PcmBank`, `MT32PcmSample`, `MT32Pcm`, `MT32Reverb`. |
+| [Offsets, metadata and enums](#mt-32-offsets-metadata-and-enums) | | `MT32PartialOffset`, `MT32PatchOffset`, `MT32SystemOffset`, `MT32TimbreOffset`, `MT32KeyFollow`, `MT32Parameters`, `MT32ParameterInfo`, `MT32Area`, `MT32TimbreGroup`, `MT32ChannelMapping`, `MT32ReverbMode`, `MT32DumpContent`, `MT32SysExReplyHandler`. |
+
+### MT32Synthesizer
+
+```csharp
+public sealed class MT32Synthesizer : SynthesizerBase, ISynthesizer
+```
+
+Threading follows `ISynthesizer`: MIDI, SysEx and `Render` on one thread. From other threads use `EnqueueSysEx`/`EnqueueMidi`, and read `DisplayText`, `DisplayChangeCount`, `GetPartActivity` and `TryDequeueReply`. Call `WarmUp()` during loading so `Initialize` never generates the PCM bank on the audio thread.
+
+```csharp
+MT32Synthesizer.WarmUp();                                         // ~0.1-0.3 s the first time
+var mt32 = new MT32Synthesizer { ChannelMapping = MT32ChannelMapping.Alternate, TranslateGmPrograms = true };
+mt32.Initialize(48000);
+mt32.EnqueueSysEx(MT32SysEx.DisplayMessage("Insert disk 2"));
+mt32.EnqueueSysEx(MT32SysEx.Reverb(MT32ReverbMode.Hall, 6, 4));
+```
+
+| Member | Description |
+| --- | --- |
+| `const int PartCount` (9) · `RhythmPart` (8) · `HardwarePartialLimit` (32) · `UnlimitedPartialCount` (256) | Constants. |
+| `static void WarmUp()` | Generates the shared PCM bank, presets and rhythm timbres now. Thread-safe. |
+| `string Name` | `"MT-32 LA"`. |
+| `int ActiveVoiceCount` · `ActivePartialCount` · `ActiveNoteCount` · `GetPartPartialCount(int part)` | Partials and notes sounding. |
+| `int DroppedNoteCount` · `SysExCount` · `ChecksumErrorCount` | Counters since the last reset. |
+| `bool PartialLimitEnabled` · `int PartialLimit` | Enforce the 32-partial limit with reserve and stealing (default true); false lifts it to 256. |
+| `MT32ChannelMapping ChannelMapping` | `Standard` (parts on channels 2–9) or `Alternate` (1–8); rhythm on 10. Writes the system area; re-applied on reset. |
+| `bool TranslateGmPrograms` | Program changes are GM program numbers, translated with `MT32Presets.GmToMT32` (for GM files; combine with `Alternate`). Default false: program *n* selects patch *n*. |
+| `bool GmPanDirection` | CC 10 uses the GM direction (0 = left); default maps CC 10 straight onto the MT-32 panpot (0 = right). |
+| `bool IgnoreUniversalSysEx` | Default true: GM/GS/XG resets and universal master volume are ignored, as on the original (see [`HandleUniversalSysEx`](/api-reference/core/synthesis#optional-overrides)). |
+| `byte DeviceId` (0x10) · `bool AcceptAnyDeviceId` | SysEx addressing. |
+| `List<byte[]> StartupMessages` | Complete SysEx messages sent after every reset (a game's setup). Set before `Initialize`. |
+| `string PowerUpMessage` | Shown after a reset (max 20 characters). |
+| `DefaultReverbMode` (`Room`) · `DefaultReverbTime` (5) · `DefaultReverbLevel` (3) · `DefaultMasterLevel` (100) | Applied at reset. |
+| `ReverbMode` · `ReverbTime` · `ReverbLevel` · `MasterLevel` | Current system-area values. |
+| `MT32Memory Memory` · `MT32Lcd Lcd` | Raw memory (audio-thread owned) and the LCD (thread-safe readers). |
+| `string DisplayText` · `int DisplayChangeCount` | The 20-character LCD text and a change counter. <Badge color="gray">Any thread</Badge> |
+| `float GetPartActivity(int part)` | 0–1 per part, decaying over ~150 ms like the unit's indicators. <Badge color="gray">Any thread</Badge> |
+| `int GetPartChannel(int part)` · `int GetPartProgram(int part)` · `string GetPartTimbreName(int part)` | Part state. |
+| `void EnqueueSysEx(byte[] message)` · `void EnqueueMidi(MidiMessage message)` | Queue for the next render. <Badge color="gray">Any thread</Badge> |
+| `bool TryDequeueReply(out byte[] message)` · `MT32SysExReplyHandler ReplyHandler` | RQ1 replies (64-message queue; single reader) or a callback on the audio thread. |
+| `int ReadMemory(int address, Span<byte> dest)` · `void WriteMemory(int address, ReadOnlySpan<byte> data)` | Memory at a packed address; writes behave like DT1 messages. Audio thread (or before rendering). |
+| `void ShowMessage(string text)` | LCD message. Audio thread; from elsewhere enqueue `MT32SysEx.DisplayMessage`. |
+
+<Note>
+  The LCD isn't published on the event bus. Poll `DisplayChangeCount`/`DisplayText`, or in Unity use [`MT32Display`](/api-reference/unity/midi-and-synths#mt32display) or the [`MT32DisplayReadout`](/api-reference/unity/midi-and-synths#mt32displayreadout) component.
+</Note>
+
+### MT32Timbre and MT32PartialParams
+
+`public sealed class MT32Timbre`: a name, two pair structures, a partial mute mask, an envelope mode and four partials, convertible to and from the 246-byte MT-32 layout (`Size` = 246, `NameLength` = 10).
+
+| Member | Description |
+| --- | --- |
+| `Name` · `Structure12` · `Structure34` (0–12, see `MT32Structure`) · `PartialMask` (bit *n* = partial *n*+1 sounds) · `NoSustain` | Common parameters. |
+| `MT32PartialParams[] Partials` · `this[int]` · `PartialCount` | The four partials. |
+| `Write(Span<byte>)` · `ToBytes()` · `static FromBytes(ReadOnlySpan<byte>)` · `static ReadName(...)` · `Clone()` | Conversion. |
+
+`public sealed class MT32PartialParams` stores the 58 partial bytes (`Data`, `Size` = 58, indexer by `MT32PartialOffset`) with fluent setters taking musical values: `Square(pulseWidth, pwVelocitySens)`, `Saw()`, `Pcm(wave)`, `Pitch(semitones, fineCents, keyFollow, bender)`, `Lfo(rate, depth, modSens)`, `PitchEnv(...)`, `Filter(cutoff, resonance, keyFollow)`, `FilterBias(...)`, `FilterEnv(...)`, `Level(level, velocitySens)`, `LevelBias(...)`, `AmpEnv(...)`, plus `FromBytes` and `Clone`.
+
+```csharp
+var timbre = new MT32Timbre("Glass Pad") { Structure12 = MT32Structure.PS, PartialMask = 3 };
+timbre[0].Pcm(MT32Pcm.GlassLoop).Pitch(0).Level(80);
+timbre[1].Saw().Filter(55, 8).Lfo(30, 10).Level(70);
+byte[] upload = MT32SysEx.TimbreTemp(0, timbre);   // part 1 plays it immediately
+```
+
+### MT32Structure
+
+`public static class MT32Structure`: the 13 partial-pair structures (`Count` = 13). Each structure byte says whether each partial of the pair is a synth (S) or PCM (P) partial and how the pair combines (`MT32PairMix`):
+
+| Byte | Constant | Pair | `GetMix` |
+| --- | --- | --- | --- |
+| 0 | `SS` | synth + synth | `Mix` |
+| 1 | `SRingS` | synth + ring(synth, synth) | `RingWithTop` |
+| 2 | `PS` | PCM + synth | `Mix` |
+| 3 | `PRingS` | PCM + ring(PCM, synth) | `RingWithTop` |
+| 4 | `SP` | synth + PCM | `Mix` |
+| 5 | `SRingP` | synth + ring(synth, PCM) | `RingWithTop` |
+| 6 | `PP` | PCM + PCM | `Mix` |
+| 7 | `PRingP` | PCM + ring(PCM, PCM) | `RingWithTop` |
+| 8 | `RingSS` | ring(synth, synth) only | `RingOnly` |
+| 9 | `RingPS` | ring(PCM, synth) only | `RingOnly` |
+| 10 | `RingSP` | ring(synth, PCM) only | `RingOnly` |
+| 11 | `RingPP` | ring(PCM, PCM) only | `RingOnly` |
+| 12 | `SSStereo` | synth left, synth right (a **stereo pair**, no ring modulation) | `Stereo` |
+
+Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g. `"P + S"`). `MT32PairMix`: `Mix`, `RingWithTop` (first partial plus the ring modulation of both), `RingOnly`, `Stereo` (first partial left, second right).
+
+### MT32SysEx
+
+`public static class MT32SysEx` builds Roland MT-32 messages (default device ID 0x10; `MaxDataPerMessage` = 256):
+
+| Member | Description |
+| --- | --- |
+| `DataSet(address, data, deviceId)` · `DataSetSplit(...)` · `Request(address, size, deviceId)` | DT1 writes (split into ≤ 256-byte chunks) and RQ1 requests at packed addresses. |
+| `DisplayMessage(string text, ...)` | Shows text on the LCD (padded/truncated to 20 ASCII characters). |
+| `AllParametersReset(...)` | Restores power-on state. |
+| `TimbreTemp(part, timbre)` · `TimbreMemory(slot, timbre)` · `PatchMemory(program, patch)` · `PatchTemp(part, patch)` | Timbre and patch uploads. |
+| `PartLevelPan(part, level, panpot)` · `RhythmKey(key, mapping)` · `Reverb(mode, time, level)` · `PartialReserve(reserve9)` · `MidiChannels(channels9 | mapping)` · `MasterVolume(volume)` · `MasterTune(value)` | Part, rhythm and system settings. |
+| `CreateDump(MT32Memory memory, MT32DumpContent content = Setup, ...)` · `Concat(IEnumerable<byte[]>)` | Setup dumps (DT1 messages) and the bytes of a `.syx` file. |
+| `IsValidMT32Message(ReadOnlySpan<byte>)` · `GetAddress(ReadOnlySpan<byte>)` | Validation (model 0x16, checksum) and the packed address. |
+
+### MT32Memory
+
+`public sealed class MT32Memory`: the parameter memory as raw bytes laid out like the unit's address map: `PatchTemp` (9 × 16), `RhythmSetup` (85 keys × 4, keys 24–108), `TimbreTemp` (8 × 246), `PatchMemory` (128 × 8), `TimbreMemory` (64 × 256-byte stride), `System` (23), `Display` (20). Static defaults: `StandardChannels`, `AlternateChannels`, `DefaultPartialReserve` (sums to 32), `DefaultPrograms`. Methods: `InitializeDefaults`, `LoadTimbreTemp(part)`, `GetTimbreSource(group, number)`, `GetRhythmTimbre`, `GetPatchTemp`, `GetTimbreTemp`, `GetPatch`, `GetMemoryTimbre`, `GetRhythmKey`, `TryLocate`, `Read`, `ReadByte`.
+
+### MT32Address
+
+`public static class MT32Address`: the address map, with Roland's three 7-bit address bytes packed into one integer, `(aa << 14) | (bb << 7) | cc`. Constants for every area (`PatchTemp`, `RhythmSetupTemp`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`, `Reset`) and their sizes and counts, plus `RolandId` (0x41), `ModelId` (0x16), `DefaultDeviceId` (0x10), `CommandRq1` (0x11), `CommandDt1` (0x12). Methods: `Pack`, `Unpack`, `ToHex`, `PatchTempAddress`, `RhythmKeyAddress`, `TimbreTempAddress`, `PatchMemoryAddress`, `TimbreMemoryAddress`, `SystemAddress`, `Decode(address, out index, out offset)` (returns an `MT32Area`). The full table is on [Address map](/synthesizers/la/address-map).
+
+### MT32Lcd
+
+`public sealed class MT32Lcd`: the 20-character LCD (`Width` = 20, `DefaultPowerUpMessage` = `"Sonority LA Synth"`). Written by the synth on the audio thread without allocating; `Text`, `CopyTo(Span<char>)` and `ChangeCount` are safe from any thread (a sequence lock guarantees a consistent snapshot). `PowerUpSeconds` (1.5) and `MessageTimeoutSeconds` (0 = until replaced) control timing; `Mode` is an `MT32LcdMode`: `PowerUp`, `Status`, `Message`, `Error`. `SetPowerUpMessage(string)` sets the power-up text.
+
+### MT-32 data and presets
+
+| Type | Summary |
+| --- | --- |
+| `MT32Patch` (struct) | What a program change selects: `TimbreGroup`, `TimbreNumber` (0–63), `KeyShift` (±24), `FineTune` (±50), `BenderRange` (0–24), `AssignMode` (0–3), `Reverb`; `Default(program)`, `Write`, `ToBytes`, `FromBytes`. |
+| `MT32RhythmKey` (struct) | A rhythm key: `Timbre` (0–63 memory, 64–127 rhythm bank), `Level` (0–100), `Pan` (0–14, 0 = right), `Reverb`. |
+| `MT32Presets` (static) | The 128 original preset timbres (group A 0–63, B 64–127): `Names`, `GmToMT32` (used by `TranslateGmPrograms`), `GetPresetBytes(index)`, `GetPreset(index)`. |
+| `MT32RhythmBank` (static) | Rhythm timbres R-1… and the default key map: `Count`, `GetName`, `GetTimbreBytes`, `GetTimbre`, `DescribeKeyTimbre`, `DefaultKey(key)`. |
+| `MT32PcmBank` · `MT32PcmSample` | The procedural PCM bank: 128 original waves at 32 kHz (`SampleRate`, `Count`, `Shared`, indexer, `TotalSamples`); each sample has `Name`, `Data`, `Looped`, `LoopStart`, `LoopEnd`, `RootNote`, `Seconds`. |
+| `MT32Pcm` (static) | Wave-number constants: `Kick1` 0 … `BottleLoop` 103, `SpecRandomFirst` 104. |
+| `MT32Reverb` | The reverb unit (`Mode`, `Time`, `Level`, `Set`, `Clear`, `Process` adds the wet signal). |
+
+### MT-32 offsets, metadata and enums
+
+| Type | Summary |
+| --- | --- |
+| `MT32PartialOffset` · `MT32TimbreOffset` · `MT32PatchOffset` · `MT32SystemOffset` | Byte offsets within a partial (58 parameters), the timbre common block, a patch, and the system area. |
+| `MT32KeyFollow` | Pitch and filter key-follow tables; `Fixed` 3, `Half` 7, `Normal` 11. |
+| `MT32Parameters` · `MT32ParameterInfo` | Editor metadata for all 58 partial parameters (`Group`, `Name`, `Offset`, `Max`, `DisplayOffset`), key-follow names, `FormatBiasPoint`, `FormatPan`. |
+| `MT32Area` | `None`, `PatchTemp`, `RhythmSetupTemp`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`, `Reset`. |
+| `MT32TimbreGroup` | `A`, `B`, `Memory`, `Rhythm`. |
+| `MT32ChannelMapping` | `Standard`, `Alternate`. |
+| `MT32ReverbMode` | `Room`, `Hall`, `Plate`, `TapDelay`. |
+| `MT32DumpContent` | Flags: `TimbreMemory`, `PatchMemory`, `RhythmSetup`, `System`, `Parts`; `Setup` (the first four), `All`. |
+| `MT32SysExReplyHandler` | `delegate void (ReadOnlySpan<byte> message)`: receives RQ1 replies on the audio thread. |
 
 ## OPL engine
 

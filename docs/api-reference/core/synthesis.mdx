@@ -125,7 +125,7 @@ Base class that turns raw MIDI into simple callbacks and keeps the standard chan
 </ResponseField>
 
 <ResponseField name="ProcessSysEx(ReadOnlySpan<byte> data)" type="void">
-  Handles the universal resets and master volume, then forwards every message to `OnSysEx`.
+  Ignores messages shorter than 4 bytes; otherwise calls `HandleUniversalSysEx` (the universal resets and master volume), then forwards every message to `OnSysEx`.
 </ResponseField>
 
 `Name`, `SampleRate`, `ActiveVoiceCount` and `MasterVolume` are as described in [`ISynthesizer`](#isynthesizer); `Name` and `ActiveVoiceCount` are abstract.
@@ -188,6 +188,14 @@ Base class that turns raw MIDI into simple callbacks and keeps the standard chan
 
 <ResponseField name="OnAllNotesOff(int channel)" type="protected virtual void">
   CC 123: Note Offs have already been sent for held notes; release anything else still gated.
+</ResponseField>
+
+<ResponseField name="OnModeChange(int channel, bool mono)" type="protected virtual void">
+  CC 126 (Mono On, `mono` = true) or CC 127 (Poly On, `mono` = false) arrived on a channel. Called **after** the implied all-notes-off (held notes released, sustain cleared, then `OnAllNotesOff`). The default does nothing; synths with a mono mode override it. `DX7Synthesizer` uses it to switch the channel's `DX7FunctionSettings.Mono`.
+</ResponseField>
+
+<ResponseField name="HandleUniversalSysEx(ReadOnlySpan<byte> data)" type="protected virtual bool">
+  Handles the universal messages every Sonority synth understands: GM System On and GM2 On (`F0 7E dev 09 01|03 F7`), GS Reset (`F0 41 dev 42 12 40 00 7F …`) and XG System On (`F0 43 1n 4C 00 00 7E …`), which each call `Reset()`, and the universal real-time Master Volume (`F0 7F dev 04 01 lsb msb F7`), which sets `MasterVolume` to the 14-bit value / 16383. Returns true if it recognised and handled the message. Called by `ProcessSysEx` for every message of at least 4 bytes, before `OnSysEx` (which still sees every message). Override to ignore some of them and call the base method for the rest. `MT32Synthesizer` overrides it so that, with `IgnoreUniversalSysEx` on (the default), a player's "GM System On" can't wipe uploaded timbres, as on the original unit.
 </ResponseField>
 
 ### Helpers
