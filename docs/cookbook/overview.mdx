@@ -5,7 +5,7 @@ description: "Short, practical recipes for common game audio tasks with Sonority
 icon: "cooking-pot"
 ---
 
-Each recipe solves one real problem end to end, in a few minutes, with copy-pasteable code and the Inspector settings that go with it. They assume you've [installed Sonority](/get-started/installation) and worked through the [Quickstart](/get-started/quickstart).
+Each of the eleven recipes solves one real problem end to end, in a few minutes, with copy-pasteable code and the Inspector settings that go with it. They assume you've [installed Sonority](/get-started/installation) and worked through the [Quickstart](/get-started/quickstart).
 
 ## Sound effects
 
@@ -31,7 +31,7 @@ Each recipe solves one real problem end to end, in a few minutes, with copy-past
 
 <Columns cols={2}>
   <Card title="Compose a jingle in code" icon="pencil-line" href="/cookbook/compose-in-code">
-    Write a victory jingle with `MidiBuilder` and play it on the FM synth.
+    Write a level-complete jingle with `MidiBuilder`, play it on the OPL FM synth, and save it as a `.mid` or a WAV.
   </Card>
   <Card title="Use your own SoundFont" icon="library" href="/cookbook/your-own-soundfont">
     Swap the built-in bank for a `.sf2` you've licensed.
@@ -55,8 +55,21 @@ Each recipe solves one real problem end to end, in a few minutes, with copy-past
   </Card>
 </Columns>
 
+## See them running
+
+Most recipes have a working version in one of the [demo scenes](/demos/overview). Open the scene and take it apart:
+
+| Recipe | Where to see it |
+| --- | --- |
+| [Impact sounds from collisions](/cookbook/collision-sounds) | The crate dropper in the [Sound Effects Playground](/demos/sound-effects) |
+| [Duck music under dialogue](/cookbook/duck-music-for-dialogue) | Press <kbd>T</kbd> to talk in the [Sound Effects Playground](/demos/sound-effects) |
+| [Procedural pickup sounds](/cookbook/procedural-pickups) | The live sfxr generator in the [Sound Effects Playground](/demos/sound-effects), and the combo coins in [Event Bus Integration](/demos/event-bus) |
+| [UI sounds](/cookbook/ui-sounds) | Every button and card in every demo plays hover and click sounds on the UI bus |
+| [Compose a jingle in code](/cookbook/compose-in-code) | Every song in the [MIDI Jukebox](/demos/midi-jukebox) is written with `MidiBuilder` |
+| [An adventure-game MT-32 score](/cookbook/adventure-game-mt32) | The MT-32 page of the [Synth Playground](/demos/synth-playground), and the LCD in [Harbour Town](/demos/harbour-town) |
+| [Combat music that builds](/cookbook/combat-music-layers) | The [Adaptive Overworld](/demos/adaptive-overworld) |
+| [Beat-synced gameplay](/cookbook/beat-synced-gameplay) | The floor lights in [Event Bus Integration](/demos/event-bus) and the lamps in the [Adaptive Overworld](/demos/adaptive-overworld) |
+
 <Callout icon="lightbulb">
   Have a recipe you'd like to see? [Open an issue](https://github.com/stefanwebb/sound-subsystem/issues) describing the problem you're trying to solve.
 </Callout>
-
-{/* TODO(phase2) */}
