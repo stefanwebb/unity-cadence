@@ -1,16 +1,205 @@
 ---
 title: "Combat music that builds"
 sidebarTitle: "Combat layers"
-description: "Bring in percussion and brass as enemies approach, and resolve on a stinger when the fight ends."
+description: "Bring in danger layers as enemies approach, switch to the battle theme on the bar when the fight starts, and resolve on a victory fanfare that lands on the downbeat."
 icon: "swords"
 ---
 
-A fight should feel like it escalates. This recipe layers combat parts on top of exploration music based on enemy proximity and ends with a victory stinger on the bar.
+A fight should feel like it escalates. In this recipe the exploration music darkens as enemies get closer, tips over into the battle theme on a bar line when the fight starts, and resolves into a fanfare, on the downbeat, when the last enemy falls. It uses the demo project's *Wide Fields* overworld and its battle variation, but the same setup works with your own music.
 
-## On this page
+<Info>
+  **You'll use:** [Layered MIDI](/adaptive-music/layered-midi) states and parameters, the [Music Director](/adaptive-music/overview#the-music-director), a [stinger](/adaptive-music/stingers). **Time:** 15 minutes.
+</Info>
 
-- Mapping threat to layers
-- Smoothing changes
-- Ending on a stinger
+```mermaid
+gantt
+    title What the player hears
+    dateFormat X
+    axisFormat %s s
+    section Game
+    Exploring              :done, g1, 0, 20
+    Enemies approach       :active, g2, 20, 34
+    Fighting               :crit, g3, 34, 60
+    Victory                :milestone, g4, 60, 60
+    section Music
+    Explore (base, melody) :done, m1, 0, 20
+    danger layer follows threat         :active, m2, 20, 28
+    EnemyNear overlay (2-beat fade)     :active, m3, 28, 34
+    Battle theme from the next bar      :crit, m4, 34, 60
+    Fanfare on the downbeat, field theme returns :milestone, m5, 60, 60
+```
 
-{/* TODO(phase2) */}
+## The plan
+
+| Game situation | Music | How |
+| --- | --- | --- |
+| Exploring | Field theme: base and melody | Base state **Explore** |
+| An enemy is within sensing range | Low horns and tremolo creep in, growing as it gets closer | Parameter **danger** (0–1) → the `danger` layer through a curve, blend **Max** |
+| Threat stays high | The melody steps back, the danger layer takes over | Overlay **EnemyNear** (priority 5, 2-beat fade) |
+| The fight starts | The battle theme, from the next bar line, same bar | Overlay **Battle** (priority 10, song `battle`, Next Bar, Same Bar) |
+| The fight is won | A fanfare on the downbeat as the field theme returns | Deactivate **Battle**, play **VictoryFanfare** (Next Bar, ducks the music −18 dB) |
+
+The demo's **Overworld States** profile already has exactly these states, the `danger` parameter and its curve (0 below 0.2, full at 0.8). See [the worked example](/adaptive-music/layered-midi#the-worked-example-wide-fields) for the full table.
+
+## Set up the scene
+
+<Steps>
+  <Step title="Add the music system">
+    Drag `Assets/Sonority Demos/Music/Prefabs/Music System.prefab` into the scene. Its Music Director's active player (index 0) is the **Overworld Layered Music** player. Tick the director's **Play On Start**.
+  </Step>
+  <Step title="Route the music bus">
+    The director's **Music Bus** is the demo *Music Bus* asset. In your game, assign the Music bus from your [bus hierarchy](/sound-effects/buses-and-ducking#the-default-hierarchy-in-one-click) instead, so the player's music volume setting and dialogue ducking apply.
+  </Step>
+  <Step title="Add the combat script">
+    Add the `CombatMusicController` below to your player character (or a game-manager object), assign the **Victory** stinger (`Stingers/VictoryFanfare.asset`) and tag your enemies `Enemy`.
+  </Step>
+</Steps>
+
+## Map threat to layers
+
+Raw game state makes jittery music. The script computes a threat value from the nearest enemies, then **smooths** it (rising quickly, falling slowly) before handing it to the `danger` parameter, and uses **hysteresis** and a **minimum hold time** for the EnemyNear overlay, so an enemy hovering at the edge of the radius doesn't make the music flap.
+
+```csharp CombatMusicController.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class CombatMusicController : MonoBehaviour
+{
+    [Header("Threat")]
+    [SerializeField] private float senseRadius = 30f;
+    [SerializeField] private float riseRate = 2f;     // threat units per second
+    [SerializeField] private float fallRate = 0.25f;  // falls 8x slower than it rises
+
+    [Header("EnemyNear overlay")]
+    [SerializeField] private float enterNear = 0.45f; // hysteresis: on above this...
+    [SerializeField] private float exitNear = 0.2f;   // ...off below this
+    [SerializeField] private float minNearSeconds = 4f;
+
+    [Header("Victory")]
+    [SerializeField] private MusicStinger victory;
+
+    private float _threat;
+    private bool _near, _fighting;
+    private float _nearSince;
+
+    private static MusicDirector Music => MusicDirector.Instance;
+
+    private void Update()
+    {
+        if (Music == null) return;
+
+        // 1. Smooth the raw threat: react fast to danger, relax slowly.
+        var raw = RawThreat();
+        _threat = Mathf.MoveTowards(_threat, raw, (raw > _threat ? riseRate : fallRate) * Time.deltaTime);
+        Music.SetParameter("danger", _threat);
+
+        // 2. Hysteresis and a minimum hold time for the overlay.
+        if (!_near && _threat > enterNear)
+        {
+            _near = true;
+            _nearSince = Time.time;
+            Music.SetStateActive("EnemyNear", true);
+        }
+        else if (_near && _threat < exitNear && Time.time - _nearSince > minNearSeconds)
+        {
+            _near = false;
+            Music.SetStateActive("EnemyNear", false);
+        }
+    }
+
+    /// <summary>Call when combat starts (first hit, aggro, arena doors close...).</summary>
+    public void BeginCombat()
+    {
+        if (_fighting || Music == null) return;
+        _fighting = true;
+        Music.SetStateActive("Battle", true);   // the battle theme comes in on the next bar
+    }
+
+    /// <summary>Call when combat ends.</summary>
+    public void EndCombat(bool victorious)
+    {
+        if (!_fighting || Music == null) return;
+        _fighting = false;
+        Music.SetStateActive("Battle", false);  // the field theme returns on the next bar...
+        if (victorious && victory != null)
+            Music.PlayStinger(victory);         // ...and the fanfare lands on that same downbeat
+    }
+
+    // 0 with nobody around, rising towards 1 as enemies get closer (two close enemies count more than one).
+    private float RawThreat()
+    {
+        var threat = 0f;
+        foreach (var enemy in GameObject.FindGameObjectsWithTag("Enemy"))
+        {
+            var d = Vector3.Distance(transform.position, enemy.transform.position);
+            if (d < senseRadius) threat += 1f - d / senseRadius;
+        }
+        return Mathf.Clamp01(threat);
+    }
+}
+```
+
+<Tip>
+  `FindGameObjectsWithTag` every frame is fine for a recipe. In a real game, keep a list of active enemies (or use physics overlap queries a few times per second) and feed that in instead.
+</Tip>
+
+### Why each piece is there
+
+<AccordionGroup>
+  <Accordion title="The parameter does the subtle work" icon="gauge">
+    The `danger` curve stays at 0 until the threat passes 0.2 and reaches full volume at 0.8, blended with **Max**, so the danger layer rises continuously from "something's out there" to "it's right behind you" without any state change. Parameter changes glide over the profile's **Parameter Smoothing** (0.25 s), on top of the smoothing in the script.
+  </Accordion>
+  <Accordion title="The overlay does the arrangement" icon="layers">
+    **EnemyNear** is a *full* state: it pulls the melody down to half, keeps the gallop at 0.6 and the danger layer at full. Its 2-beat fade means it always takes exactly two beats of music, whatever the tempo. Because it's an overlay, deactivating it returns to whatever base state is current (Explore or Riding).
+  </Accordion>
+  <Accordion title="The battle song lands on the bar" icon="music">
+    **Battle** names the song `battle` with **Next Bar** timing and **Same Bar** mapping, and both songs share one channel layout. The switch happens on the next bar line, continues at the same bar number, and the layers it turns up (all four) are already the battle's instruments. Its 0.25 s fade makes the arrival punchy.
+  </Accordion>
+  <Accordion title="The fanfare and the return share a downbeat" icon="party-popper">
+    When Battle deactivates, the field theme is requested for the next bar line, and VictoryFanfare is quantized to **Next Bar** too, so both land on the same downbeat. The stinger ducks the music bus by 18 dB while it plays and lets it recover over 0.6 s, so the fanfare reads clearly and the field theme swells back underneath it.
+  </Accordion>
+</AccordionGroup>
+
+## Without a script: the event bus
+
+If your game already raises events like `EnemySpotted` and `EnemiesCleared`, you can do the discrete part of this recipe with no code at all: add a **Music Event Map** and these rules (see [Music Event Map](/events/music-events#the-music-event-map)):
+
+| Event | Action | Target |
+| --- | --- | --- |
+| `CombatStarted` | Activate State | `Battle` |
+| `CombatEnded` | Deactivate State | `Battle` |
+| `CombatEnded` | Play Stinger | `VictoryFanfare` |
+| `ThreatChanged` | Set Parameter From Event (**Value Member** `Threat`) | `danger` |
+
+Or raise requests from code that shouldn't know about music:
+
+```csharp
+EventBus.Raise(new SetMusicStateRequest { State = "Battle", Mode = MusicStateMode.Activate });
+EventBus.Raise(new PlayStingerRequest { StingerName = "VictoryFanfare" });
+```
+
+A [Music Event Bridge](/events/music-events#setting-up-the-music-bridge) on the director handles them.
+
+## Variations
+
+<Tabs>
+  <Tab title="Recorded stems">
+    Switch the director to the **Overworld Stem Music** player (`MusicDirector.Instance.SwitchTo(1)`, or set **Active Player** to 1). The same profile, the same script and the same states drive the recorded stems. Differences: going into battle plays the composed one-bar **ToBattle** bridge first, and coming back waits for the battle's next decision point (every two bars) and plays the two-bar **ToOverworld** resolution, so play the fanfare with `MusicDirector.Instance.Stingers.Play(victory, MusicTiming.NextDecisionPoint)` if you want it to land with the start of that resolution.
+  </Tab>
+  <Tab title="Boss fight">
+    Add a **Boss** state with priority 20, its own song and **Start** mapping with an **Entry Marker**, so the boss theme always begins at its intro. Activate it alongside Battle; deactivating it falls back to Battle, not to exploration.
+  </Tab>
+  <Tab title="Fleeing">
+    Call `EndCombat(false)` when the player escapes: no fanfare, and the field theme returns on the next bar. For extra drama, add a **Fled** overlay with Tempo Scale 1.1 and the danger layer at 0.5 for a few seconds.
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Nothing changes | Is the director's **Active Player** the layered player, and is it playing? Open **Window > Sonority > Music Debugger** and watch the states and layers while you play. |
+| The music flaps between states | Widen the gap between **Enter Near** and **Exit Near**, raise **Min Near Seconds**, or lower **Fall Rate**. |
+| The battle theme starts late | It waits for the next bar: at 120 BPM in 4/4 that's up to 2 s. For an ambush, play the **Danger** stinger (Immediate) at the same moment to cover the wait. |
+| The fanfare is buried | Lower its **Duck Db** further, or raise its **Volume**. Check the stinger plays on a bus that isn't itself ducked. |
+| Music volume applies twice | Leave the `MidiPlayer`'s own **Bus** empty on players the director manages; the director routes them. |
