@@ -151,3 +151,4 @@ node_modules/
 
 # Keep the dotnet test and compile-check projects (Unity.gitignore ignores *.csproj)
 !Tools/dotnet/**/*.csproj
+.vscode/
