@@ -178,6 +178,20 @@ namespace StefanWebb.Sound.Tests.SoundFont
             Assert.Contains(r.Modulators, m => m.SrcKind == ModSourceKind.ChannelPressure);
         }
 
+        [Fact]
+        public void GeneralMidiNames_AreComplete()
+        {
+            Assert.Equal(128, GeneralMidi.ProgramNames.Length);
+            Assert.Equal(16, GeneralMidi.FamilyNames.Length);
+            Assert.Equal("Acoustic Bass Drum", GeneralMidi.GetPercussionName(35));
+            Assert.Equal("Closed Hi-Hat", GeneralMidi.GetPercussionName(42));
+            Assert.Equal("Open Triangle", GeneralMidi.GetPercussionName(81));
+            Assert.Equal("Open Surdo", GeneralMidi.GetPercussionName(87));
+            Assert.Null(GeneralMidi.GetPercussionName(88));
+            Assert.Equal("Gunshot", GeneralMidi.GetProgramName(127));
+            Assert.Equal("Sound Effects", GeneralMidi.GetFamilyName(127));
+        }
+
         private static int IndexOf(byte[] data, string id)
         {
             for (var i = 0; i + 4 <= data.Length; i++)

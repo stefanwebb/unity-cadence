@@ -465,8 +465,8 @@ namespace StefanWebb.Sound.Synths.SoundFont
         {
             Array.Clear(_mixL, 0, n);
             Array.Clear(_mixR, 0, n);
-            var reverbOn = _reverbLevel > 0f;
-            var chorusOn = _chorusLevel > 0f;
+            var reverbOn = _reverbLevel > 0f && _reverb != null;
+            var chorusOn = _chorusLevel > 0f && _chorus != null;
             if (reverbOn) { Array.Clear(_revL, 0, n); Array.Clear(_revR, 0, n); }
             if (chorusOn) { Array.Clear(_choL, 0, n); Array.Clear(_choR, 0, n); }
 

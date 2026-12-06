@@ -315,6 +315,21 @@ namespace StefanWebb.Sound.Synths.SoundFont
         // Program table
         // =====================================================================================================
 
+        /// <summary>
+        /// Adds a key-tracked low-pass whose cutoff starts two octaves above <paramref name="hzAtMiddleC"/> and closes
+        /// to it over <paramref name="seconds"/>: the frozen tail of a decaying sample then darkens naturally, as
+        /// real strings and bars lose their upper partials first.
+        /// </summary>
+        private static Layer Darken(Layer l, double hzAtMiddleC, double seconds)
+        {
+            l.FilterHz = hzAtMiddleC;
+            l.KeyTrack = 0.5;
+            l.ModDecay = seconds;
+            l.ModSustain = 0;
+            l.ModToFilter = 2400;
+            return l;
+        }
+
         private static void BuildMelodic(Context c)
         {
             var piano = PianoSet(c);
@@ -347,8 +362,8 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 Set = epDx, Decay = 12, SustainDb = -100, KeyToDecay = 50, Release = 0.4, Chorus = 0.5, Reverb = 0.25,
             });
             Program(c, 0, 6, GeneralMidi.ProgramNames[6],
-                new Layer { Set = harpsi, Decay = 12, SustainDb = -100, KeyToDecay = 60, Release = 0.15, Reverb = 0.2 },
-                new Layer { Set = harpsi, Coarse = 12, Decay = 9, SustainDb = -100, KeyToDecay = 60, Release = 0.12, VolumeDb = -9, Reverb = 0.2 });
+                Darken(new Layer { Set = harpsi, Decay = 12, SustainDb = -100, KeyToDecay = 60, Release = 0.15, Reverb = 0.2 }, 5000, 2.5),
+                Darken(new Layer { Set = harpsi, Coarse = 12, Decay = 9, SustainDb = -100, KeyToDecay = 60, Release = 0.12, VolumeDb = -9, Reverb = 0.2 }, 5000, 2.0));
             Program(c, 0, 7, GeneralMidi.ProgramNames[7], new Layer
             {
                 Set = clav, Decay = 6, SustainDb = -100, KeyToDecay = 50, Release = 0.06, FilterHz = 3500, FilterQ = 4, KeyTrack = 0.4,
@@ -366,10 +381,10 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var dulcimer = c.Set("Dulcimer", Roots(48, 60, 72, 84), (note, rng) =>
                 Pluck(note, rng, Excite(0.1, 0.85, 0.12), Expo(note, 48, 3.5, 24), 0.22, 0, Peaks(SampleRate, 2600, 1.0, 5)));
 
-            Layer Mallet(SampleSet set, double decay, double release, double reverb = 0.25) => new Layer
+            Layer Mallet(SampleSet set, double decay, double release, double reverb = 0.25) => Darken(new Layer
             {
                 Set = set, Decay = decay, SustainDb = -100, KeyToDecay = 40, Release = release, Reverb = reverb,
-            };
+            }, 4500, Math.Max(1.0, decay * 0.2));
             var celestaL = Mallet(celesta, 10, 0.5); celestaL.VolumeDb = -4;
             Program(c, 0, 8, GeneralMidi.ProgramNames[8], celestaL);
             var glockL = Mallet(glock, 14, 0.8); glockL.VolumeDb = -4;
@@ -383,8 +398,8 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var tubularL = Mallet(tubular, 40, 1.5, 0.3); tubularL.VolumeDb = -4;
             Program(c, 0, 14, GeneralMidi.ProgramNames[14], tubularL);
             Program(c, 0, 15, GeneralMidi.ProgramNames[15],
-                new Layer { Set = dulcimer, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.6, Fine = -5, Pan = -0.15, VolumeDb = -3, Reverb = 0.2 },
-                new Layer { Set = dulcimer, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.6, Fine = 5, Pan = 0.15, VolumeDb = -3, Reverb = 0.2 });
+                Darken(new Layer { Set = dulcimer, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.6, Fine = -5, Pan = -0.15, VolumeDb = -3, Reverb = 0.2 }, 4000, 2.5),
+                Darken(new Layer { Set = dulcimer, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.6, Fine = 5, Pan = 0.15, VolumeDb = -3, Reverb = 0.2 }, 4000, 2.5));
 
             // --- Organ 16–23 --------------------------------------------------------------------------------------
             var drawbar = DrawbarSet(c, "Drawbar Organ", new[] { 3, 0, 8, 6, 4, 5, 0, 2, 3 }, 0, 0.12);
@@ -429,10 +444,10 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var distortion = DriveGuitarSet(c, "Distortion Guitar", 14, 3600);
             var gtrHarm = MalletSet(c, "Guitar Harmonics", Roots(52, 64, 76, 88), 2.5, 30, new[] { 1, 1, 1.0, 2, 0.08, 0.3, 3, 0.03, 0.15 }, 0.03, 2000);
 
-            Layer Guitar(SampleSet set, double decay, double release, double reverb = 0.18) => new Layer
+            Layer Guitar(SampleSet set, double decay, double release, double reverb = 0.18) => Darken(new Layer
             {
                 Set = set, Decay = decay, SustainDb = -100, KeyToDecay = 40, Release = release, Reverb = reverb,
-            };
+            }, 3000, 2.5);
             Program(c, 0, 24, GeneralMidi.ProgramNames[24], Guitar(nylon, 9, 0.35));
             Program(c, 0, 25, GeneralMidi.ProgramNames[25], Guitar(steel, 11, 0.35));
             var jazz = Guitar(clean, 9, 0.25); jazz.FilterHz = 1800; jazz.KeyTrack = 0.4;
@@ -455,10 +470,10 @@ namespace StefanWebb.Sound.Synths.SoundFont
             var saw = SynthSet(c, "Saw", Roots(24, 36, 48, 60, 72, 84, 96), Saw, 1, 0);
             var square = SynthSet(c, "Square", Roots(24, 36, 48, 60, 72, 84, 96), Square, 1, 0);
 
-            Layer Bass(SampleSet set, double decay, double release, double filterHz = 0) => new Layer
+            Layer Bass(SampleSet set, double decay, double release, double filterHz = 0) => Darken(new Layer
             {
-                Set = set, Decay = decay, SustainDb = -100, KeyToDecay = 30, Release = release, FilterHz = filterHz, KeyTrack = filterHz > 0 ? 0.5 : 0, Reverb = 0.06,
-            };
+                Set = set, Decay = decay, SustainDb = -100, KeyToDecay = 30, Release = release, Reverb = 0.06,
+            }, filterHz > 0 ? filterHz : 1600, 1.5);
             Program(c, 0, 32, GeneralMidi.ProgramNames[32], Bass(acBass, 6, 0.2));
             Program(c, 0, 33, GeneralMidi.ProgramNames[33], Bass(fingerBass, 10, 0.12));
             Program(c, 0, 34, GeneralMidi.ProgramNames[34], Bass(pickBass, 9, 0.1));
@@ -515,10 +530,10 @@ namespace StefanWebb.Sound.Synths.SoundFont
             {
                 Set = pizz, Decay = 3, SustainDb = -100, KeyToDecay = 40, Release = 0.15, Reverb = 0.35,
             });
-            Program(c, 0, 46, GeneralMidi.ProgramNames[46], new Layer
+            Program(c, 0, 46, GeneralMidi.ProgramNames[46], Darken(new Layer
             {
                 Set = harp, Decay = 16, SustainDb = -100, KeyToDecay = 50, Release = 1.2, Reverb = 0.35,
-            });
+            }, 3500, 3.0));
             Program(c, 0, 47, GeneralMidi.ProgramNames[47], new Layer
             {
                 Set = timpani, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 1.2, Reverb = 0.35, FilterHz = 1600,
@@ -769,10 +784,10 @@ namespace StefanWebb.Sound.Synths.SoundFont
                 AddHarmonicTone(s, f0, (n, f) => Math.Pow(n, -0.4) * (1 + Formant(f, 1300, 900, 2)) * LowPassMag(f, 5000, 3), rng, 1, 0, 9000),
                 0.03, 4096, 1, null, SampleRate, 0.02, 0.26));
 
-            Program(c, 0, 104, GeneralMidi.ProgramNames[104], new Layer { Set = sitar, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.5, Reverb = 0.3 });
-            Program(c, 0, 105, GeneralMidi.ProgramNames[105], new Layer { Set = banjo, Decay = 4, SustainDb = -100, KeyToDecay = 40, Release = 0.2, Reverb = 0.12 });
-            Program(c, 0, 106, GeneralMidi.ProgramNames[106], new Layer { Set = shamisen, Decay = 3.5, SustainDb = -100, KeyToDecay = 40, Release = 0.2, Reverb = 0.2 });
-            Program(c, 0, 107, GeneralMidi.ProgramNames[107], new Layer { Set = koto, Decay = 10, SustainDb = -100, KeyToDecay = 40, Release = 0.4, Reverb = 0.3 });
+            Program(c, 0, 104, GeneralMidi.ProgramNames[104], Darken(new Layer { Set = sitar, Decay = 14, SustainDb = -100, KeyToDecay = 40, Release = 0.5, Reverb = 0.3 }, 5000, 3.0));
+            Program(c, 0, 105, GeneralMidi.ProgramNames[105], Darken(new Layer { Set = banjo, Decay = 4, SustainDb = -100, KeyToDecay = 40, Release = 0.2, Reverb = 0.12 }, 4500, 1.2));
+            Program(c, 0, 106, GeneralMidi.ProgramNames[106], Darken(new Layer { Set = shamisen, Decay = 3.5, SustainDb = -100, KeyToDecay = 40, Release = 0.2, Reverb = 0.2 }, 4500, 1.2));
+            Program(c, 0, 107, GeneralMidi.ProgramNames[107], Darken(new Layer { Set = koto, Decay = 10, SustainDb = -100, KeyToDecay = 40, Release = 0.4, Reverb = 0.3 }, 4000, 2.5));
             Program(c, 0, 108, GeneralMidi.ProgramNames[108], Mallet(kalimba, 7, 0.4, 0.25));
             Program(c, 0, 109, GeneralMidi.ProgramNames[109],
                 new Layer { Set = bagpipe, Attack = 0.02, Release = 0.1, Reverb = 0.25, VolumeDb = -2 },
