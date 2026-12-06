@@ -1,0 +1,22 @@
+{
+    "name": "Sonority.Demos",
+    "rootNamespace": "Sonority.Demos",
+    "references": [
+        "StefanWebb.Sound",
+        "StefanWebb.Sound.Core",
+        "StefanWebb.Sound.Events",
+        "StefanWebb.Events",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

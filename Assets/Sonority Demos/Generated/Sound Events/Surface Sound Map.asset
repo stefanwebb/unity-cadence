@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77c8c198927a74a269204b59f65b49d6, type: 3}
+  m_Name: Surface Sound Map
+  m_EditorClassIdentifier: StefanWebb.Sound::StefanWebb.Sound.SurfaceSoundMap
+  surfaces:
+  - name: Grass
+    physicsMaterial: {fileID: 13400000, guid: e10815b63140241328924608445044c5, type: 2}
+    tag: 
+    terrainLayer: {fileID: 0}
+    footstep: {fileID: 11400000, guid: bc3341de92bba413b8053f16c73acb34, type: 2}
+    landing: {fileID: 11400000, guid: bc3341de92bba413b8053f16c73acb34, type: 2}
+    impact: {fileID: 0}
+  - name: Stone
+    physicsMaterial: {fileID: 13400000, guid: 01ad3836816de46e28515b8417074d20, type: 2}
+    tag: 
+    terrainLayer: {fileID: 0}
+    footstep: {fileID: 11400000, guid: 493fccb806d8f4461b6021d9cf957ecf, type: 2}
+    landing: {fileID: 11400000, guid: 493fccb806d8f4461b6021d9cf957ecf, type: 2}
+    impact: {fileID: 0}
+  - name: Metal
+    physicsMaterial: {fileID: 13400000, guid: ea4da948f448048b093c410bd8c400bc, type: 2}
+    tag: 
+    terrainLayer: {fileID: 0}
+    footstep: {fileID: 11400000, guid: 5fda4f46970f04692a227729ef835288, type: 2}
+    landing: {fileID: 11400000, guid: 5fda4f46970f04692a227729ef835288, type: 2}
+    impact: {fileID: 0}
+  - name: Wood
+    physicsMaterial: {fileID: 13400000, guid: d59a9e1e60bf44985957959dda2507a4, type: 2}
+    tag: 
+    terrainLayer: {fileID: 0}
+    footstep: {fileID: 11400000, guid: 09d002f5fcab04e3a904eddb3f580485, type: 2}
+    landing: {fileID: 11400000, guid: 09d002f5fcab04e3a904eddb3f580485, type: 2}
+    impact: {fileID: 0}
+  defaultFootstep: {fileID: 11400000, guid: 493fccb806d8f4461b6021d9cf957ecf, type: 2}
+  defaultLanding: {fileID: 11400000, guid: 493fccb806d8f4461b6021d9cf957ecf, type: 2}

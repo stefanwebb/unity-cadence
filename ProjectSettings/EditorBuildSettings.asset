@@ -6,7 +6,28 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Sonority Demos/Scenes/Sonority Demo Hub.unity
+    guid: 854cd9bf493e44579b3d3db8f3037731
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Sound Effects Playground.unity
+    guid: 4fcb1efaaa842411eb9a60ab68f69578
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Event Bus Integration.unity
+    guid: d6c64931935154accb2717cf8001ca30
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/MIDI Jukebox.unity
+    guid: 659154eacd99a4008ab66b3e1d4df377
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Synth Playground.unity
+    guid: 08a015016145448ebb35e0bdea66b00a
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Adaptive Overworld.unity
+    guid: 574387e00ef444fdb902ced03111b3dd
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Harbour Town.unity
+    guid: 11640724ff4dd47c09157f824e2f7e1b
+  - enabled: 1
+    path: Assets/Sonority Demos/Scenes/Stem Music.unity
+    guid: ca418e667d5a744bfbee4b5fd6a36125
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
