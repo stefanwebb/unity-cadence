@@ -1,0 +1,273 @@
+---
+title: "Writing a custom synthesizer"
+sidebarTitle: "Custom synthesizers"
+description: "Build your own real-time synthesizer on SynthesizerBase, expose it to the Inspector with a SynthesizerAsset, and test it outside Unity."
+icon: "cpu"
+---
+
+Sonority's five synthesizers are built on the same small foundation you can use yourself. Derive from `SynthesizerBase`, implement voices, wrap the result in a `SynthesizerAsset`, and your synth works with every `MidiPlayer`, `SynthesizerSource`, channel router and adaptive music system, with sustain pedal, pitch bend, tuning and resets handled for you.
+
+In this guide you'll build **Tiny FM**: a two-operator FM bell and electric-piano synth in about 120 lines.
+
+<Info>
+  Read [Architecture: The synthesizer contract](/get-started/architecture#the-synthesizer-contract) first if you haven't. It explains `ISynthesizer`, what `SynthesizerBase` handles, and the real-time rules your code must follow.
+</Info>
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  A["TinyFmSynthesizerAsset<br/><small>ScriptableObject · Inspector settings</small>"] -- "CreateSynthesizer()" --> S["TinyFmSynthesizer<br/><small>: SynthesizerBase</small>"]
+  H["Host<br/><small>MidiPlayer · SynthesizerSource</small>"] -- "Initialize(sampleRate)" --> S
+  H -- "ProcessMidiMessage / Render" --> S
+  S -- "OnNoteOn · OnNoteOff · RenderVoices" --> V["Your voices"]
+```
+
+## Step by step
+
+<Steps>
+  <Step title="Design the voice">
+    A voice is everything needed to play one note. Keep it a **struct in a preallocated array**, so starting a note never allocates. Tiny FM's voice has a carrier and a modulator oscillator and two decaying envelopes: one for loudness and a faster one for brightness, which is what gives FM bells their bright attack and mellow tail.
+  </Step>
+  <Step title="Derive from SynthesizerBase">
+    Implement the abstract members: `Name`, `ActiveVoiceCount`, `OnInitialize`, `OnReset`, `OnNoteOn`, `OnNoteOff`, `OnAllSoundOff` and `RenderVoices`. Everything else (sustain, RPNs, controller resets, master volume) is done by the base class before your code is called.
+  </Step>
+  <Step title="Render additively">
+    `RenderVoices` receives cleared buffers. Add every voice into them with `+=`. Read the channel's volume, expression and pan through `Channels[ch].Gain` and `GetPanGains`, and get the note's pitch, including bend and tuning, from `EffectivePitch`.
+  </Step>
+  <Step title="Wrap it in an asset">
+    A `SynthesizerAsset` subclass exposes settings to the Inspector and constructs the synth. Add `[CreateAssetMenu]` so it appears under **Create > Sonority > Synthesizers**.
+  </Step>
+  <Step title="Test it">
+    The synth has no Unity dependencies, so you can render it to a WAV file from a unit test or a console app and inspect the result.
+  </Step>
+</Steps>
+
+## The synthesizer
+
+```csharp TinyFmSynthesizer.cs expandable
+using System;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synthesis;
+
+namespace MyGame.Audio
+{
+    /// <summary>A tiny two-operator FM synth: one modulator, one carrier, percussive envelopes.</summary>
+    public sealed class TinyFmSynthesizer : SynthesizerBase
+    {
+        private struct Voice
+        {
+            public bool Active, Releasing;
+            public int Channel, Note;
+            public float Velocity;
+            public double CarrierPhase, ModPhase;
+            public float Env;     // loudness envelope
+            public float ModEnv;  // brightness (modulation index) envelope
+        }
+
+        private readonly Voice[] _voices;
+        private readonly float _ratio, _index;
+        private float _decay, _modDecay, _release;
+
+        public TinyFmSynthesizer(int polyphony, float ratio, float modulationIndex)
+        {
+            _voices = new Voice[polyphony]; // allocated once, never again
+            _ratio = ratio;
+            _index = modulationIndex;
+        }
+
+        public override string Name => "Tiny FM";
+
+        public override int ActiveVoiceCount
+        {
+            get
+            {
+                var count = 0;
+                for (var i = 0; i < _voices.Length; i++) if (_voices[i].Active) count++;
+                return count;
+            }
+        }
+
+        protected override void OnInitialize(int sampleRate)
+        {
+            // Per-sample multipliers for exponential decays with these time constants (seconds).
+            _decay = (float)Math.Exp(-1.0 / (1.5 * sampleRate));
+            _modDecay = (float)Math.Exp(-1.0 / (0.25 * sampleRate));
+            _release = (float)Math.Exp(-1.0 / (0.08 * sampleRate));
+        }
+
+        protected override void OnReset() => Array.Clear(_voices, 0, _voices.Length);
+
+        protected override void OnNoteOn(int channel, int note, int velocity)
+        {
+            if (Channels[channel].IsPercussion) return; // no drum kit in this synth
+
+            // Take a free voice, or steal the quietest one.
+            var slot = 0;
+            for (var i = 0; i < _voices.Length; i++)
+            {
+                if (!_voices[i].Active) { slot = i; break; }
+                if (_voices[i].Env < _voices[slot].Env) slot = i;
+            }
+
+            _voices[slot] = new Voice
+            {
+                Active = true, Channel = channel, Note = note,
+                Velocity = velocity / 127f, Env = 1f, ModEnv = 1f,
+            };
+        }
+
+        protected override void OnNoteOff(int channel, int note, int velocity)
+        {
+            // Sustain pedal is already handled: this is only called when the note should release.
+            for (var i = 0; i < _voices.Length; i++)
+                if (_voices[i].Active && _voices[i].Channel == channel && _voices[i].Note == note)
+                    _voices[i].Releasing = true;
+        }
+
+        protected override void OnAllSoundOff(int channel)
+        {
+            for (var i = 0; i < _voices.Length; i++)
+                if (_voices[i].Channel == channel) _voices[i].Active = false;
+        }
+
+        protected override void RenderVoices(Span<float> left, Span<float> right)
+        {
+            for (var v = 0; v < _voices.Length; v++)
+            {
+                ref var voice = ref _voices[v];
+                if (!voice.Active) continue;
+
+                var ch = Channels[voice.Channel];
+
+                // Pitch bend, RPN tuning and master tune are folded in by EffectivePitch.
+                // Computing the frequency once per buffer means bends are picked up automatically.
+                var freq = MidiNote.ToFrequency(EffectivePitch(voice.Channel, voice.Note));
+                var carrierInc = 2.0 * Math.PI * freq / SampleRate;
+                var modInc = carrierInc * _ratio;
+
+                ch.GetPanGains(0f, out var panL, out var panR);
+                var gain = voice.Velocity * ch.Gain * 0.25f;
+                var decay = voice.Releasing ? _release : _decay;
+
+                // Harder hits are brighter: velocity scales the modulation index.
+                var index = _index * (0.3f + 0.7f * voice.Velocity);
+
+                for (var i = 0; i < left.Length; i++)
+                {
+                    var modulator = Math.Sin(voice.ModPhase) * index * voice.ModEnv;
+                    var sample = (float)Math.Sin(voice.CarrierPhase + modulator) * voice.Env * gain;
+                    left[i] += sample * panL;   // += : mix, never overwrite
+                    right[i] += sample * panR;
+
+                    voice.CarrierPhase += carrierInc;
+                    voice.ModPhase += modInc;
+                    if (voice.CarrierPhase > 2.0 * Math.PI) voice.CarrierPhase -= 2.0 * Math.PI;
+                    if (voice.ModPhase > 2.0 * Math.PI) voice.ModPhase -= 2.0 * Math.PI;
+                    voice.Env *= decay;
+                    voice.ModEnv *= _modDecay;
+                }
+
+                if (voice.Env < 1e-4f) voice.Active = false; // inaudible: free the voice
+            }
+        }
+    }
+}
+```
+
+<Note>
+  Notice what's *not* here: no handling of velocity-zero Note Ons, the sustain pedal, pitch-bend range, all-notes-off or GM reset SysEx. `SynthesizerBase` does all of that and calls you only when a note should actually start or release. Compare the reference `SineSynthesizer` in `Runtime/Core/Synthesis/SineSynthesizer.cs`.
+</Note>
+
+## The asset
+
+```csharp TinyFmSynthesizerAsset.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Synthesis;
+using UnityEngine;
+
+namespace MyGame.Audio
+{
+    /// <summary>Creates a <see cref="TinyFmSynthesizer"/> configured in the Inspector.</summary>
+    [CreateAssetMenu(menuName = "Sonority/Synthesizers/Tiny FM (Custom)", fileName = "Tiny FM")]
+    public sealed class TinyFmSynthesizerAsset : SynthesizerAsset
+    {
+        [Range(1, 64)] public int polyphony = 16;
+        [Tooltip("Modulator frequency as a multiple of the carrier. Integers sound harmonic, 3.5 sounds like a bell.")]
+        [Range(0.5f, 14f)] public float ratio = 3.5f;
+        [Tooltip("How strongly the modulator bends the carrier. Higher is brighter.")]
+        [Range(0f, 10f)] public float modulationIndex = 4f;
+        [Range(0f, 2f)] public float volume = 1f;
+
+        public override ISynthesizer CreateSynthesizer() =>
+            new TinyFmSynthesizer(polyphony, ratio, modulationIndex) { MasterVolume = volume };
+    }
+}
+```
+
+`CreateSynthesizer` runs on the main thread and should return a **new, uninitialized** instance each time: two players using the same asset get two independent synths. The host calls `Initialize` with the output sample rate before rendering. If your synth needs to load a bank or parse a file, do it here or in `OnInitialize`, never in `RenderVoices`.
+
+<Callout icon="lightbulb">
+  Try `ratio = 1` with `modulationIndex = 2` for a mellow electric piano, `ratio = 3.5` with `modulationIndex = 6` for a tubular bell, and `ratio = 0.5` for a hollow, sub-octave tone. [How FM synthesis works](/synthesizers/fm/how-fm-works) explains why.
+</Callout>
+
+## Test it without Unity
+
+Because the synth only depends on the engine-free core, you can render it in a unit test or a console app. This renders a two-second bell in 512-frame blocks (the way a host would) and writes a WAV using Sonority's `WavFile` helper:
+
+```csharp RenderTinyFm.cs
+using System;
+using StefanWebb.Sound.Dsp;
+using StefanWebb.Sound.Midi;
+
+const int sampleRate = 48000;
+const int block = 512;
+var synth = new MyGame.Audio.TinyFmSynthesizer(polyphony: 16, ratio: 3.5f, modulationIndex: 6f);
+synth.Initialize(sampleRate);
+
+var left = new float[sampleRate * 2];
+var right = new float[left.Length];
+
+synth.ProcessMidiMessage(MidiMessage.NoteOn(channel: 0, note: 72, velocity: 110));
+for (var pos = 0; pos < left.Length; pos += block)
+{
+    if (pos == sampleRate) synth.ProcessMidiMessage(MidiMessage.NoteOff(0, 72));
+    var n = Math.Min(block, left.Length - pos);
+    synth.Render(left.AsSpan(pos, n), right.AsSpan(pos, n));
+}
+
+WavFile.Write("tiny-fm-bell.wav", WavFile.Interleave(left, right), channels: 2, sampleRate);
+```
+
+Things worth asserting in a test: the output contains no `NaN` or infinity, the peak stays below 1.0, the estimated pitch matches the note, the level decays after the Note Off, and `ActiveVoiceCount` returns to zero once the tail has died away.
+
+## Hear it in Unity
+
+{/* TODO(phase2) */}
+
+## Checklist
+
+<AccordionGroup>
+  <Accordion title="Real-time safety" icon="shield-check" defaultOpen>
+    - Everything is allocated in the constructor or `OnInitialize`.
+    - No LINQ, closures, `foreach` over interfaces, string formatting or logging in `RenderVoices`, `OnNoteOn` or `OnNoteOff`.
+    - No locks and no Unity API calls.
+    - Feedback paths (filters, delays) flush denormals, for example by adding and subtracting a tiny DC offset or snapping values below `1e-15f` to zero.
+  </Accordion>
+  <Accordion title="Correct MIDI behaviour" icon="piano">
+    - Percussion channels (`Channels[ch].IsPercussion`) are handled, or deliberately ignored.
+    - Voices respond to `OnPitchChanged` if pitch is cached per voice (Tiny FM recomputes it per buffer instead).
+    - `OnAllSoundOff` cuts voices immediately; `OnNoteOff` lets them release.
+    - `OnReset` silences everything and restores power-on patch state.
+  </Accordion>
+  <Accordion title="Good citizenship" icon="heart-handshake">
+    - Output peaks comfortably below 1.0 with full polyphony (scale per-voice gain).
+    - Voice stealing prefers the quietest or oldest voice, and stolen voices don't click (a few milliseconds of fade-out helps).
+    - `ActiveVoiceCount` is accurate, so the voice monitor can display it.
+  </Accordion>
+</AccordionGroup>
+
+## Going further
+
+- Want a **MIDI effect** instead of a synth, such as an arpeggiator or a recorder? Implement `IMidiReceiver` and forward messages to another receiver.
+- Want reverb or chorus on your synth? The core's `StefanWebb.Sound.Dsp` namespace has `Reverb` (Freeverb-style), `Chorus`, `Biquad` filters, `OnePole` smoothers and a `DcBlocker`, all allocation-free after construction. See the [DSP reference](/api-reference/core/dsp).

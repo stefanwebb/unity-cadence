@@ -1,0 +1,91 @@
+---
+title: "MIDI in Sonority"
+sidebarTitle: "Overview"
+description: "A tour of Sonority's MIDI stack: file reading and writing, a sample-accurate sequencer, players, synthesizer hosting, channel routing, composing in code and the .mid importer."
+icon: "map"
+---
+
+MIDI is the backbone of Sonority's music. Songs are sequences of MIDI events; synthesizers are MIDI instruments; adaptive music systems are, underneath, very clever sequencers. This page shows how the pieces fit. New to MIDI itself? Start with [MIDI in 5 minutes](/midi/midi-in-5-minutes).
+
+## The stack
+
+```mermaid
+flowchart TB
+  subgraph Authoring["Get MIDI in"]
+    F[".mid file<br/><small>importer · runtime load</small>"]
+    B["MidiBuilder<br/><small>compose in C#</small>"]
+    L["Live input<br/><small>code · gameplay</small>"]
+  end
+  SMF["Standard MIDI File<br/>reader / writer"]
+  SEQ["Sequencer<br/><small>sample-accurate · tempo map · loops · chase · mute/solo/fades</small>"]
+  ROUTE["Channel routing<br/><small>16 channels → N synths</small>"]
+  subgraph Synths["ISynthesizer"]
+    S1["SoundFont"]
+    S2["DX7 FM"]
+    S3["MT-32 LA"]
+    S4["OPL"]
+    S5["Chip PSG"]
+  end
+  HOST["SynthesizerSource<br/><small>OnAudioFilterRead · 3D · mixer group</small>"]
+  F --> SMF --> SEQ
+  B --> SEQ
+  B -.->|save| SMF
+  SEQ --> ROUTE
+  L --> ROUTE
+  ROUTE --> S1 & S2 & S3 & S4 & S5
+  S1 & S2 & S3 & S4 & S5 --> HOST
+```
+
+## The pieces
+
+<Columns cols={2}>
+  <Card title="MIDI files" icon="file-music" href="/midi/midi-files">
+    Read type 0 and type 1 Standard MIDI Files, walk tracks and events, query the tempo map, and write `.mid` files back out. Pure C#, usable outside Unity.
+  </Card>
+  <Card title="Sequencer" icon="audio-lines" href="/midi/sequencer">
+    Schedules events to the exact sample. Loop points from `loopStart`/`loopEnd` markers or CC 111, controller chase when you seek, per-channel mute, solo and fades.
+  </Card>
+  <Card title="MidiPlayer" icon="circle-play" href="/midi/midi-player">
+    The drop-in component: assign a MIDI asset and a synthesizer asset, press Play.
+  </Card>
+  <Card title="SynthesizerSource" icon="speaker" href="/midi/synthesizer-source">
+    Hosts any synthesizer on the audio thread. Position it in 3D, route it to an AudioMixer group, and send it MIDI from any script.
+  </Card>
+  <Card title="Channel routing" icon="split" href="/midi/channel-routing">
+    Send each MIDI channel to a different synth: sampled drums, an FM bass and a chip lead in one song.
+  </Card>
+  <Card title="MidiBuilder" icon="pencil-line" href="/midi/midi-builder">
+    A fluent API for composing in code: tracks, notes, chords, controllers, tempo and markers.
+  </Card>
+  <Card title="Importer" icon="import" href="/midi/importer">
+    `.mid` files import as assets with a track overview and an Inspector preview player.
+  </Card>
+  <Card title="MIDI reference" icon="code" href="/api-reference/core/midi">
+    `MidiMessage`, controllers, note helpers, SysEx utilities and file types.
+  </Card>
+</Columns>
+
+## Key ideas
+
+<AccordionGroup>
+  <Accordion title="Sample-accurate timing" icon="crosshair">
+    Unity renders audio in buffers of hundreds of samples. A naive player applies every MIDI event at the start of the buffer it falls in, smearing timing by up to 20 ms, which is very audible on drums. Sonority's sequencer runs on the audio thread, finds each event's exact sample offset within the buffer, and splits rendering at that point. See [Architecture: How a MIDI note becomes sound](/get-started/architecture#how-a-midi-note-becomes-sound).
+  </Accordion>
+  <Accordion title="Loop points" icon="repeat">
+    Game music loops. Sonority recognizes the two conventions found in the wild: `loopStart` and `loopEnd` marker meta-events, and controller 111 placed at the loop start (the end of the track is the loop end). When the sequencer loops it releases hanging notes and keeps controllers consistent, so the seam is inaudible.
+  </Accordion>
+  <Accordion title="Controller chase" icon="fast-forward">
+    Jump into the middle of a song and the instruments must already be set up as if you'd played from the start: the right program, bank, volume, pan, pitch bend and sustain. Seeking replays the controller history up to the target position (without the notes), so every channel sounds right from the first note.
+  </Accordion>
+  <Accordion title="One song, many synths" icon="layers">
+    Because every synthesizer implements the same `ISynthesizer` contract and `Render` adds into its output, a song can be split across synths by channel and mixed for free. Swap the synthesizer asset on a player and the same song plays in a completely different style.
+  </Accordion>
+</AccordionGroup>
+
+## Playing a song from code
+
+{/* TODO(phase2) */}
+
+<Callout icon="lightbulb">
+  MIDI events that carry meaning for gameplay, such as markers, cue points and lyrics, can be received as [music notification events](/events/music-events) when Zero-Alloc Events is installed.
+</Callout>

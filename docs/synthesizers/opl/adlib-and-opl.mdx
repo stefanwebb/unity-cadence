@@ -1,0 +1,187 @@
+---
+title: "AdLib and OPL FM"
+sidebarTitle: "How OPL FM works"
+description: "The two-operator FM chips behind the AdLib and Sound Blaster cards: operators, waveforms, envelopes, rhythm mode, the register map, instrument formats, and why they defined the sound of DOS gaming."
+icon: "graduation-cap"
+---
+
+For a decade, if a PC game played music, it almost certainly played it through a small Yamaha chip from the **OPL** family. Its bright, slightly glassy, unmistakably *electronic* tone is the soundtrack of DOS gaming. This page explains what that chip was, how its two-operator FM voices are built, and how Sonority's OPL synthesizer brings it back.
+
+<Info>
+If FM synthesis itself is new to you, read [How FM synthesis works](/synthesizers/fm/how-fm-works) first. OPL uses the same idea as the DX7 with fewer, simpler parts.
+</Info>
+
+## From the AdLib card to the Sound Blaster
+
+<Steps>
+  <Step title="1987: the AdLib Music Synthesizer Card">
+    A small Canadian company put Yamaha's **YM3812**, known as **OPL2**, on an ISA card. Until then most PCs could only beep through the speaker. Suddenly a game could play nine-voice music with real timbres, and the big adventure and RPG studios started writing drivers for it.
+  </Step>
+  <Step title="1989: the Sound Blaster">
+    Creative's Sound Blaster carried the same OPL2 chip, so it was AdLib-compatible out of the box, and added a digital audio channel for speech and effects. Its success made "AdLib compatible" the baseline every PC game could count on.
+  </Step>
+  <Step title="Early 90s: OPL3">
+    The **YMF262**, or **OPL3**, appeared on later Sound Blaster Pro and Sound Blaster 16 cards. It doubled the voices to 18, added stereo output, four new waveforms and the ability to pair channels into four-operator voices, while staying register-compatible with OPL2.
+  </Step>
+  <Step title="Late 90s: the end of an era">
+    Sample-based cards and software mixing took over, but OPL music never went away. Emulators, demoscene tools and modern games keep the sound alive because it is so recognisable.
+  </Step>
+</Steps>
+
+## Two operators, not six
+
+A DX7 voice has six operators and 32 ways to wire them. An OPL2 voice has **two**: a **modulator** and a **carrier**, and only two ways to connect them.
+
+```mermaid
+flowchart LR
+  subgraph FM["Connection 0: FM"]
+    direction LR
+    M1(("Op 1<br/>modulator")) -->|"phase modulation"| C1(("Op 2<br/>carrier")) --> O1["out"]
+    M1 -.->|"feedback"| M1
+  end
+  subgraph AM["Connection 1: additive"]
+    direction LR
+    M2(("Op 1")) --> O2["out"]
+    C2(("Op 2")) --> O2
+    M2 -.->|"feedback"| M2
+  end
+```
+
+That sounds limiting, and it is, but the OPL makes up for it in two ways. First, each operator can pick a **non-sine waveform**, which gives rich spectra without needing a stack of modulators. Second, operator 1 has **self-feedback**, which can turn its sine into something close to a sawtooth or, at high settings, noise.
+
+| | DX7-style FM | OPL2 | OPL3 |
+|---|---|---|---|
+| Operators per voice | 6 | 2 | 2, or 4 by pairing channels |
+| Algorithms | 32 | 2 | 2 (two-op) or 4 (four-op) |
+| Waveforms | Sine | 4 | 8 |
+| Polyphony | 16 | 9 (or 6 + 5 drums) | 18 two-op, or up to 6 four-op + 6 two-op |
+| Output | Mono | Mono | Stereo (per-channel left/right) |
+
+## Anatomy of an operator
+
+Each operator is an oscillator with its own envelope and a handful of switches. Here is everything an OPL instrument can set, per operator.
+
+### Waveform
+
+OPL2 offers four waveforms, all derived from a sine by chopping or folding it. OPL3 adds four more.
+
+<Frame caption="The eight OPL waveforms. OPL2 has the four in violet; OPL3 adds the four in amber.">
+  <img src="/images/opl/waveforms.svg" alt="Eight small oscilloscope panels showing sine, half-sine, absolute sine, quarter-sine pulses, alternating sine, camel sine, square and logarithmic sawtooth" />
+</Frame>
+
+Using a half-sine or abs-sine as the *carrier* adds even harmonics and a reedy, nasal edge. Using one as the *modulator* gives brighter, harsher FM spectra than a pure sine would.
+
+### Frequency multiplier
+
+The **MULT** field sets the operator's frequency as a multiple of the channel's note frequency: ½, 1, 2, 3, … up to 15 (with a few values doubled up, since 11, 13 and 14 aren't available). Integer ratios give harmonic tones; a high modulator multiplier gives bells and metallic sounds, exactly as in DX7 FM.
+
+### Level
+
+**Total Level** (TL) is a 6-bit attenuation in 0.75 dB steps, from 0 to 47.25 dB. On the carrier it is the volume; on the modulator it is the **modulation index**, which controls brightness. Most OPL instrument design comes down to setting the modulator's TL and envelope.
+
+**Key Scale Level** (KSL) makes an operator quieter as notes go higher, at 0, 1.5, 3 or 6 dB per octave, mimicking how acoustic instruments lose high-frequency energy.
+
+### Envelope
+
+Each operator has an ADSR envelope with 4-bit **rates**, not times: Attack Rate, Decay Rate, Sustain Level and Release Rate. Higher numbers are faster. Two switches change its behaviour:
+
+- **EG type (sustain).** When on, the envelope holds at the sustain level while the key is down, like an organ or a pad. When off, it carries straight on into the release, like a plucked string or a drum.
+- **Key Scale Rate** (KSR). When on, envelopes run faster for higher notes, as they do on a piano.
+
+Because the modulator has its own envelope, you can make the *timbre* change over the note: a modulator that decays quickly gives a bright attack that mellows out, the classic FM electric piano or brass trick.
+
+### Tremolo and vibrato
+
+Two global LFOs can be switched on per operator: **AM** (tremolo, about 3.7 Hz, 1 dB or 4.8 dB deep) and **VIB** (vibrato, about 6.1 Hz, 7 or 14 cents deep). The depths are chip-wide, set once for every channel.
+
+### Feedback and connection (per channel)
+
+Each channel sets a **feedback** amount from 0 to 7 for operator 1, and the **connection** bit that chooses between FM and additive.
+
+## Rhythm mode
+
+OPL chips have a special **rhythm mode**. Turn it on and channels 7–9 stop being melodic and become five percussion voices: **bass drum, snare, tom-tom, top cymbal and hi-hat**. The snare, cymbal and hi-hat share operators and use a built-in noise source, which is how a chip with no samples could produce something drum-like. The result is the trashy, toy-like OPL drum kit you know from countless DOS games. Many composers skipped rhythm mode and built their own percussion from melodic channels instead.
+
+## The register map, at a glance
+
+Programs talked to an OPL by writing bytes to a register address and data port. You never need to touch registers in Sonority, but knowing the layout explains why OPL instrument files are only a dozen bytes long.
+
+| Register | Per | Contents |
+|---|---|---|
+| `0x01` | chip | Waveform-select enable (OPL2) |
+| `0x20`–`0x35` | operator | Tremolo, vibrato, EG type, KSR, multiplier |
+| `0x40`–`0x55` | operator | Key scale level, total level |
+| `0x60`–`0x75` | operator | Attack rate, decay rate |
+| `0x80`–`0x95` | operator | Sustain level, release rate |
+| `0xA0`–`0xA8` | channel | Frequency number, low 8 bits |
+| `0xB0`–`0xB8` | channel | Key on, octave block, frequency number high bits |
+| `0xBD` | chip | Tremolo and vibrato depth, rhythm mode, drum key-ons |
+| `0xC0`–`0xC8` | channel | Feedback, connection (OPL3: left/right output) |
+| `0xE0`–`0xF5` | operator | Waveform select |
+
+OPL3 mirrors this layout in a second register bank for channels 10–18, plus a couple of extra registers that enable OPL3 mode and four-operator pairing.
+
+A note's pitch is set by a 10-bit **F-number** and a 3-bit **block** (octave). The chip runs at about 49.7 kHz, and the output frequency is `F-number × 49716 / 2^(20 − block)`. Since F-numbers are integers, every driver kept a table of the closest values for each semitone.
+
+## Nine voices and a lot of cleverness
+
+Nine channels is not much for a General MIDI song that can ask for 24 simultaneous notes. Every game's music driver had to decide what to do when more notes arrived than the chip had channels.
+
+- **Fixed assignment.** Many early drivers simply gave each MIDI channel its own OPL channel. Composers wrote with that in mind, and the music fit perfectly.
+- **Dynamic allocation.** Later drivers allocated OPL channels per note and **stole** the oldest or quietest note when they ran out, the same voice-stealing problem modern samplers face.
+- **Double voices.** Some drivers played two OPL voices for one note, slightly detuned, for a thicker sound at the cost of polyphony.
+
+This is also why the same MIDI file could sound noticeably different on two games' OPL drivers: the instruments, the allocation strategy and the volume curves were all the driver's choice.
+
+## Instrument formats
+
+Because an OPL instrument is just a few register values, the community invented compact file formats to share them. Sonority's OPL synth reads the three most common.
+
+<AccordionGroup>
+  <Accordion title="SBI: a single instrument" icon="file">
+    A small file with a signature, a 32-character name and 16 bytes of register data: the characteristic, level, envelope and waveform bytes for both operators, plus the channel's feedback and connection. The simplest way to share one sound.
+  </Accordion>
+  <Accordion title="IBK: a bank of 128" icon="folder">
+    A signature followed by 128 SBI-style instrument records and a table of 128 short names. Often used as a complete General MIDI-style melodic bank.
+  </Accordion>
+  <Accordion title="OP2: a classic shooter engine's GM bank" icon="crosshair">
+    The format a famous 1993 first-person shooter engine used for its General MIDI instruments: 128 melodic instruments plus 47 percussion instruments, each able to hold **two voices** (for double-voice thickening), a fine-tune offset, a fixed note for drums, and a name. Many OPL banks are distributed in this format.
+  </Accordion>
+</AccordionGroup>
+
+See [Instrument banks](/synthesizers/opl/instrument-banks) for importing them.
+
+## Why it sounds the way it does
+
+The OPL sound has a few fingerprints, and they come straight from the hardware:
+
+- **Bright, buzzy leads** from carrier waveforms other than sine, and from feedback.
+- **Bell-like and metallic** tones from non-integer-feeling multiplier combinations.
+- **Quantised levels**: 0.75 dB steps and 4-bit envelope rates give fades and decays a subtly stepped character.
+- **A slight grit** from the chip's internal logarithmic tables and limited precision.
+- **Thin arrangements** shaped by nine voices, which pushed composers toward arpeggios, sparse voicings and punchy bass lines.
+
+None of these are flaws to be corrected. They are the sound.
+
+## How Sonority does it
+
+Sonority's OPL synthesizer is an original implementation of an OPL2/OPL3-style chip in the engine-free core, written from public descriptions of how the hardware behaves. It implements `ISynthesizer` via `SynthesizerBase`, so it plays MIDI like every other Sonority synth, and the nine-or-eighteen-voice juggling that old drivers had to do is handled for you.
+
+<Columns cols={2}>
+  <Card title="Original GM bank" icon="sparkles" href="/synthesizers/opl/guide">
+    Ships with an original General MIDI bank designed for the chip, so any MIDI file plays immediately in that unmistakable DOS-era style.
+  </Card>
+  <Card title="Load classic banks" icon="folder-open" href="/synthesizers/opl/instrument-banks">
+    Load SBI, IBK and OP2 instrument files you have the right to use, and map them to programs.
+  </Card>
+  <Card title="Compare with six-operator FM" icon="atom" href="/synthesizers/fm/how-fm-works">
+    See what four more operators and 32 algorithms buy you in the DX7-compatible synth.
+  </Card>
+  <Card title="Mix chips per channel" icon="split" href="/midi/channel-routing">
+    Route drums to the SoundFont sampler and keep the OPL on melody and bass for a hybrid sound.
+  </Card>
+</Columns>
+
+<Note>
+Sonority contains no ROM data and no instrument banks from commercial games. Its OPL instruments are original; banks you load are your own.
+</Note>

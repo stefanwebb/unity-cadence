@@ -1,0 +1,204 @@
+---
+title: "Game audio mixing"
+description: "Why interactive audio needs a live mixer: buses, gain staging, perceptual volume, ducking, priorities and voice limits, variation, 3D attenuation, occlusion and loudness."
+icon: "sliders-horizontal"
+---
+
+A film mix is finished before anyone hears it. A mixing engineer sits with every frame, balances every footstep against every line of dialogue, and prints the result. A game mix is never finished: it is performed live, sixty times a second, by software, from a pool of thousands of possible sounds whose timing is decided by the player.
+
+This page explains the ideas a game audio mixer is built on. None of them are Sonority-specific; they are the shared vocabulary of game audio. At the end you will find how each one maps onto Sonority.
+
+## Why games need a live mixer
+
+Consider a busy moment: a firefight in the rain next to a waterfall while a companion shouts a warning and the music swells. In a film, someone would have hand-mixed that scene. In a game:
+
+- **It is unpredictable.** The same scene might contain one gunshot or forty, depending on how the player plays.
+- **It is interactive.** The listener moves and turns, so every sound's level and direction changes continuously.
+- **It is unbounded.** Hundreds of objects can *potentially* make sound at once, far more than anyone can hear clearly or the hardware can play.
+- **It must stay intelligible.** Whatever happens, the player must hear the warning shout, the low-health heartbeat and the footsteps behind them.
+
+So the game needs rules instead of a fixed mix: rules about grouping, priority, limits and automatic adjustments. That rule set is the game's mixer.
+
+## Buses: grouping sounds
+
+A **bus** is a group of sounds that share a volume control (and often effects). Buses nest into a hierarchy, and a sound's final level is its own volume multiplied by every bus above it.
+
+```mermaid
+flowchart TD
+    M["Master"]
+    M --> MU["Music"]
+    M --> SFX["SFX"]
+    M --> UI["UI"]
+    M --> V["Voice"]
+    M --> A["Ambience"]
+    SFX --> W["Weapons"]
+    SFX --> F["Footsteps"]
+    SFX --> IMP["Impacts"]
+    V -. "ducks −8 dB" .-> MU
+    V -. "ducks −6 dB" .-> A
+    classDef duck fill:#FFB547,stroke:#B7791F,color:#1A1440
+    class V duck
+```
+
+The classic top-level split (Master, Music, SFX, UI, Voice, Ambience) exists for good reasons:
+
+- **Player settings.** Options menus expose Music, SFX and Voice sliders. Each slider is a bus.
+- **Game logic.** Pausing might mute SFX and Ambience but keep UI and Music. A cutscene might pull SFX down by 6 dB.
+- **Automatic mixing.** Ducking and snapshots act on whole buses, not individual sounds.
+
+Sub-buses under SFX (weapons, footsteps, impacts) let you balance categories against each other without touching hundreds of individual assets.
+
+## Gain staging in decibels
+
+Human hearing is logarithmic, so mixers work in **decibels** (dB). A few numbers worth memorising:
+
+| Change | Linear gain | Perceived effect |
+| --- | --- | --- |
+| 0 dB | 1.0 | Unchanged |
+| −3 dB | 0.71 | Slightly quieter; half the power |
+| −6 dB | 0.5 | Noticeably quieter; half the amplitude |
+| −10 dB | 0.32 | Roughly "half as loud" |
+| −20 dB | 0.1 | Far in the background |
+| −80 dB | 0.0001 | Effectively silent |
+
+The conversion is `dB = 20 × log10(gain)` and `gain = 10^(dB / 20)`. Because buses multiply, their dB values simply add: a sound at −3 dB on an SFX bus at −6 dB under a Master at −2 dB plays at −11 dB.
+
+**Gain staging** means keeping each stage in a sensible range: author assets near full scale with some headroom, keep bus faders mostly at or below 0 dB, and leave room at the master for many sounds to sum without clipping.
+
+## Perceptual volume sliders
+
+A classic bug: a volume slider mapped linearly to gain. Dragging it from 100% to 50% halves the amplitude, which is only −6 dB, barely quieter. Almost all of the audible change happens in the bottom tenth of the slider, and the top half feels dead.
+
+The fix is to map the slider to **decibels**:
+
+```text
+slider 1.00  →   0 dB  (gain 1.0)
+slider 0.75  → −15 dB
+slider 0.50  → −30 dB
+slider 0.25  → −45 dB
+slider 0.00  →  silent (special-cased)
+```
+
+A linear-in-dB mapping across a 60 dB range (with zero snapping to true silence) feels even and natural. Some games use a gentler curve near the top; the important thing is that equal slider movements produce roughly equal perceived changes.
+
+## Ducking: making room
+
+**Ducking** automatically lowers one bus while another is active. The textbook case is dialogue: when a voice line plays, music and ambience dip by a few dB so the words are intelligible, then recover when the line ends. In music production this is called **sidechain compression**.
+
+A ducking rule has four parameters:
+
+- **Trigger:** the bus whose activity causes the duck (Voice).
+- **Target:** the bus that gets quieter (Music, Ambience).
+- **Amount:** how far it drops, typically −4 to −12 dB.
+- **Attack and release:** how quickly it drops (100 to 300 ms feels natural) and how slowly it recovers (500 ms to 2 s avoids a "pumping" effect between sentences).
+
+<Callout icon="lightbulb">
+  Duck less than you think. A −6 dB duck with a slow release is almost invisible to the player but makes dialogue noticeably clearer. A −20 dB duck sounds like someone is fighting the volume knob.
+</Callout>
+
+## Priorities and voice limits
+
+Every playing sound occupies a **voice**: a slot in the mixer that is decoding, filtering, spatialising and summing audio. Voices cost CPU and memory, and there is always a limit.
+
+That limit used to be physical. Early sound chips had three or four channels; 1990s sound cards and consoles offered 16, 24 or 32 hardware voices. Today the limit is a CPU budget and a configuration value (Unity's real voice count defaults to 32), but the principle has not changed: **when the game wants more sounds than it can play, something must decide which ones to keep.**
+
+The standard tools:
+
+- **Priority.** Each sound gets an importance value. A player's own gunshot or a critical dialogue line outranks a distant bird.
+- **Virtual voices.** A sound that loses its voice does not have to stop. It can keep its *position in time* without producing audio, and re-acquire a real voice when one frees up, so a looping engine sound resumes at the right point instead of restarting.
+- **Stealing policy.** When a new sound arrives and every voice is busy, steal from the least deserving. A common order is: **lowest priority first, then the quietest (least audible at the listener), then the oldest.** If the newcomer is less important than everything playing, it is the one that gets rejected.
+
+```mermaid
+flowchart LR
+    N["New sound requested"] --> Q{"Free voice?"}
+    Q -- yes --> P["Play"]
+    Q -- no --> C{"Any playing voice with<br/>lower priority?"}
+    C -- yes --> S["Steal the lowest priority,<br/>then quietest, then oldest"] --> P
+    C -- no --> R["Reject or virtualize<br/>the new sound"]
+```
+
+## Instance limits and cooldowns
+
+Global voice limits are not enough. If forty bullets hit a wall in the same second, forty copies of the same impact sound will:
+
+- eat the whole voice pool,
+- sum to a painfully loud spike, and
+- start within milliseconds of each other, causing **phasing** (a hollow, flanged sound as identical waveforms interfere) and the dreaded **machine-gun effect**, where repetition sounds mechanical.
+
+Two per-sound rules fix this:
+
+- **Instance limit:** at most N copies of this sound play at once. When exceeded, either reject the newcomer or stop the oldest instance.
+- **Cooldown:** after playing, this sound refuses to play again for a short time, for example 50 ms. Players will not notice the missing triggers; they will notice the clarity.
+
+## Variation: never the same sound twice
+
+The ear is ruthless at spotting exact repetition. Ten identical footsteps sound like a sample; ten slightly different ones sound like walking. Cheap ways to create variation:
+
+- **Pitch randomization.** A range of about ±1 to ±2 semitones (or ±5% to ±10% in playback rate) is enough to make repeats feel organic.
+- **Volume randomization.** A range of about −3 to 0 dB.
+- **Multiple clips** with a selection mode:
+  - **Random:** any clip each time. Can repeat the same clip twice in a row.
+  - **Sequential (round-robin):** clips in order. Predictable, good for rhythmic patterns.
+  - **Shuffle:** random order, but no clip repeats until all have played. Usually the best default.
+
+## 3D attenuation and spread
+
+In 3D, a sound's level falls off with distance from the listener. The shape of that **attenuation curve** is a creative choice:
+
+- **Logarithmic (inverse distance)** matches physics: −6 dB per doubling of distance. Realistic, but sounds can stay audible over very long distances.
+- **Linear** fades to silence at a maximum distance. Predictable and easy to budget.
+- **Custom curves** let you keep important sounds audible further away, or make small sounds vanish quickly.
+
+Two distances matter: the **minimum distance**, inside which the sound is at full volume, and the **maximum distance**, beyond which it is silent or stops attenuating. Sounds beyond max distance are perfect candidates for virtualization.
+
+**Spread** controls how wide a sound appears. A small spread makes a source a pin-point; a large spread makes a big source, such as a waterfall, feel like it surrounds you as you get close.
+
+## Occlusion and obstruction
+
+Walls change how sound reaches you, and players notice when they do not.
+
+- **Occlusion:** the source is fully blocked, for example in another room. Both the direct sound and its reflections are muffled: lower volume and a low-pass filter that removes high frequencies.
+- **Obstruction:** something is in the way, such as a pillar, but the room is shared. The direct path is muffled but reflections still arrive, so the sound loses clarity without getting much quieter.
+
+Games usually approximate these by casting rays from the listener to the source and counting what they hit, then smoothing the result over time so a sound does not flicker as the player walks past a lamp post.
+
+## Reverb zones and snapshots
+
+**Reverb** tells the player where they are: a dry closet, a tiled bathroom, a vast cathedral. Games typically blend between **reverb zones** placed in the level, and send some of each sound to a shared reverb on a bus.
+
+A **snapshot** captures a whole mixer state (bus volumes, filter cutoffs, effect sends) so the game can switch or blend between moods: the "underwater" snapshot that muffles everything, the "pause menu" snapshot that pulls the game down and leaves UI untouched, the "slow motion" snapshot with lowered pitch and extra reverb.
+
+## Loudness, headroom and limiting
+
+Peak meters do not tell you how loud something *sounds*. Modern loudness is measured in **LUFS** (Loudness Units relative to Full Scale), which weights frequencies and time the way ears do.
+
+<Info>
+  As a ballpark, many platform holders and publishers recommend that console and PC games average around **−23 to −24 LUFS** integrated over a representative play session, and mobile games sit a few LU louder (around **−16 to −18 LUFS**). Check your target platforms' current guidance; the numbers vary.
+</Info>
+
+Practical advice:
+
+- **Keep headroom.** Mix so the master normally peaks several dB below full scale. Sums of many sounds are unpredictable.
+- **Limit the master.** A gentle limiter at the very end catches the rare pile-up of explosions without audible clipping. It is a safety net, not a loudness tool.
+- **Measure in context.** Play a typical twenty minutes and measure integrated loudness on the master, rather than normalising individual assets.
+
+## How Sonority does it
+
+Every idea on this page has a home in Sonority's sound effects system.
+
+| Concept | Where it lives |
+| --- | --- |
+| Clip selection (random, sequential, shuffle), pitch and volume randomization, cooldowns, instance limits, priority, 2D/3D settings | [Sound events](/sound-effects/sound-events) |
+| Pooled voices, global limits, priority-based stealing and virtual voices | [Voices and priorities](/sound-effects/voices-and-priorities) |
+| The Master / Music / SFX / UI / Voice / Ambience hierarchy, ducking rules and persisted player volumes | [Buses and ducking](/sound-effects/buses-and-ducking) |
+| Raycast occlusion with smoothed low-pass and attenuation | [Occlusion](/sound-effects/occlusion) |
+| Seeing all of the above live: voices, steals, bus levels and ducking | [Voice monitor](/sound-effects/voice-monitor) |
+
+<Columns cols={2}>
+  <Card title="Sound effects overview" icon="volume-2" href="/sound-effects/overview">
+    How a sound request flows through Sonority, from gameplay to speakers.
+  </Card>
+  <Card title="Volume settings menu" icon="sliders-horizontal" href="/cookbook/volume-settings-menu">
+    A recipe for perceptual sliders bound to buses.
+  </Card>
+</Columns>

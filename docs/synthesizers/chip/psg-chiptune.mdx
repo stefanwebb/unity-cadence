@@ -1,0 +1,192 @@
+---
+title: "Chiptune and programmable sound generators"
+sidebarTitle: "How chiptune works"
+description: "Pulse waves, stepped triangles, LFSR noise and tiny wavetables: how 8-bit sound chips worked, how trackers and macros squeezed music out of them, and how Sonority's chiptune synth follows the same ideas."
+icon: "graduation-cap"
+---
+
+A handful of square waves, a crunchy triangle and a hiss of noise. That was the entire orchestra of an 8-bit console, and composers made it sing. Chiptune is not just nostalgia: it is a style with its own instruments, techniques and vocabulary, and it still sounds fresh in modern games. This page explains where it comes from and how Sonority's chiptune synthesizer recreates it.
+
+## What is a PSG?
+
+A **programmable sound generator** (PSG) is a chip that makes sound from a few simple digital oscillators. The CPU does not stream audio to it; it writes a few registers ("channel 1: this period, this volume") and the chip keeps generating the waveform until told otherwise. That was essential on machines whose CPU had no time to spare for audio.
+
+Each channel typically has:
+
+- a **period** (a frequency divider) that sets pitch,
+- a **volume**, usually 4 bits (16 levels), sometimes with a simple hardware envelope,
+- a **waveform** that is fixed by the channel type, or selectable from a tiny menu.
+
+Everything expressive (vibrato, chords, envelopes, slides) is done by the music driver changing those registers, typically **once per video frame**.
+
+## The palette of 8-bit sound
+
+Different chips offered different mixes of channel types, but almost all of them come from the same small family.
+
+<Frame caption="Pulse waves at three duty cycles, the 32-step 4-bit triangle, and pseudo-random LFSR noise.">
+  <img src="/images/chip/psg-waveforms.svg" alt="Three pulse waves with narrow, medium and square duty cycles, a staircase-shaped triangle wave, and an irregular noise waveform" />
+</Frame>
+
+### Pulse (square) channels
+
+The workhorse. A pulse wave is high for part of each cycle and low for the rest; the fraction it spends high is the **duty cycle**.
+
+| Duty | Character | Typical use |
+|---|---|---|
+| 12.5% | Thin, nasal, reedy | Leads that cut through, plucked arpeggios |
+| 25% | Bright, hollow | The classic 8-bit lead |
+| 50% | Pure square: round and woody, odd harmonics only | Bass, flutes, clarinet-like tones |
+
+(A 75% pulse sounds the same as 25%, just upside down.) Changing the duty cycle while a note plays, a **duty sweep**, gives a lively, phasing timbre.
+
+### The stepped triangle
+
+Some chips have a triangle channel with no volume control at all, built from a 4-bit counter stepping up and down through **32 levels**. Those steps add a faint buzz to an otherwise soft, flute-like tone. Because it is quiet-ish and has few harmonics, the triangle became the standard **bass** channel, and doubled as a kick drum when swept quickly downward in pitch.
+
+### Noise from a shift register
+
+Noise channels use a **linear-feedback shift register** (LFSR): a row of bits that shifts every clock, with the new bit computed by XOR-ing two existing ones. The output bit looks random but repeats after a long sequence (32,767 steps for a 15-bit register).
+
+Many chips have a second **short mode** that taps a different bit, so the sequence repeats after only a few dozen steps. Short-mode noise is no longer hiss: it is a **metallic, pitched buzz**, great for robotic effects, lasers and clanky percussion. Clocking the register faster or slower gives higher or lower noise, which is how one channel provides hi-hats, snares and explosions.
+
+### Sample channels
+
+Some consoles added a primitive sample channel, for example **1-bit delta modulation**, where each bit says "step up" or "step down" a little. It was low quality but good enough for drum hits, bass slaps and short speech, and it became part of the characteristic sound.
+
+### Wavetable channels
+
+Other chips let you load a tiny **wavetable**, often **32 samples of 4 bits**, and loop it at any pitch. That opens up custom timbres: a sawtooth, an organ, a soft sine bass. Changing the table mid-note gives simple timbre animation.
+
+### Squares, noise and a hardware envelope
+
+Another popular family, used in many home computers and some consoles, offered **three square channels**, one shared **noise generator** that could be mixed into any of them, and sometimes a **hardware envelope** that could run a decaying or repeating ramp on a channel's volume. Run that envelope at audio rate and it turns into a raw sawtooth or triangle "buzzer" tone, a trick behind many punchy basslines of the era.
+
+<Info>
+Different chips mixed these ingredients differently: two pulses, a triangle, noise and a sample channel on one console; two pulses, a wavetable channel and noise on a handheld; three squares and noise on several home computers. Sonority does not emulate any particular chip. It gives you the ingredients and lets you combine them.
+</Info>
+
+## Pitch from a frequency divider
+
+A PSG makes pitch by counting down from a **period** value at a fixed clock rate and flipping its output each time the counter runs out. For a typical pulse channel:
+
+```text
+frequency = clock / (16 × (period + 1))
+```
+
+With a 1.79 MHz clock, a period of 253 gives 440.4 Hz: A4, within two cents. But periods are integers, and at high notes they get small, so the available pitches get far apart. Aim for C8 (4186 Hz) and the nearest period, 26, gives 4143 Hz, about **18 cents flat**. High chip melodies are often audibly a little out of tune, and that slight sourness is part of the flavour. Low notes have the opposite problem: the period register runs out of bits, which limits the lowest pitch.
+
+## Trackers and the frame tick
+
+Chip music was not written in standard notation. It was written in **trackers**: grids that scroll vertically, one row per time step, one column per channel.
+
+```text
+ROW | PULSE 1     | PULSE 2     | TRIANGLE    | NOISE
+----+-------------+-------------+-------------+------------
+ 00 | C-4 01 F 047| E-4 02 9 ...| C-2 03 . ...| 1-# 04 F ...
+ 01 | ... .. . ...| ... .. . ...| ... .. . ...| ... .. . ...
+ 02 | ... .. . 400| ... .. . ...| ... .. . ...| 6-# 05 C ...
+ 03 | ... .. . ...| ... .. . ...| ... .. . ...| ... .. . ...
+ 04 | D#4 01 F ...| G-4 02 9 ...| D#2 03 . 1F0| 1-# 04 F ...
+```
+
+Each cell holds a **note**, an **instrument** number, a **volume** and an **effect** command, such as `0xy` (arpeggio), `1xx`/`2xx` (slide up or down), `3xx` (portamento to note) and `4xy` (vibrato). Rows are grouped into **patterns**, and patterns are arranged into an **order list**: the song structure.
+
+Time in a tracker is measured in **ticks**, and a tick is usually one **video frame**: 60 per second on NTSC machines, 50 on PAL ones. The *speed* setting says how many ticks each row lasts. All the movement inside a note (envelopes, vibrato, arpeggios) also advances once per tick, which gives chip music its precise, slightly quantised motion.
+
+## Instrument macros
+
+The secret weapon of chip composers is the **macro**: a short sequence of values that the driver steps through, one per tick, while a note plays. An instrument is just a set of macros.
+
+<Tabs>
+  <Tab title="Volume">
+    Shapes loudness over time, replacing the envelope the chip doesn't have.
+
+    ```text
+    15 14 12 10 9 8 | 8 7 / 5 3 2 1 0
+    ```
+
+    A punchy attack, a decay to 8, a sustain that loops between the loop marker `|` and the release marker `/`, and a tail that plays after Note Off.
+  </Tab>
+  <Tab title="Arpeggio">
+    Offsets the note in semitones each tick. Cycle through 0, 4 and 7 fast enough and a single channel plays a **major chord**.
+
+    ```text
+    | 0 4 7
+    ```
+
+    Minor is `0 3 7`; an octave shimmer is `0 12`.
+  </Tab>
+  <Tab title="Pitch">
+    Adds a small pitch offset per tick for vibrato, slides and drum "zaps".
+
+    ```text
+    0 0 0 0 | 2 4 2 0 -2 -4 -2 0
+    ```
+
+    A delayed vibrato: straight for four ticks, then a looping wobble.
+  </Tab>
+  <Tab title="Duty">
+    Changes the pulse duty (or noise mode) per tick.
+
+    ```text
+    0 0 1 1 2 | 1
+    ```
+
+    A bright, thin attack that settles into a fuller tone.
+  </Tab>
+</Tabs>
+
+**Loop points** let a macro repeat its middle section for as long as the note is held, and **release points** let it jump to a tail when the note ends. With those two markers, a sequence of numbers becomes a fully playable instrument.
+
+## The classic tricks
+
+<AccordionGroup>
+  <Accordion title="Fast arpeggios for chords" icon="music-4">
+    With only two or three melodic channels, there is no room for a sustained three-note chord. Cycling a single channel through the chord's notes every frame fakes it, producing the shimmering "chip chord" that defines the genre.
+  </Accordion>
+  <Accordion title="Echo with a spare channel" icon="repeat">
+    Copy the lead onto a second channel, delay it by a few rows and drop its volume. Instant echo, no effects unit required. Detune the copy slightly instead and you get a chorus.
+  </Accordion>
+  <Accordion title="Duty sweeps" icon="activity">
+    Cycling a pulse between 12.5%, 25% and 50% over a note animates its tone colour, a poor man's filter sweep that keeps sustained notes alive.
+  </Accordion>
+  <Accordion title="Pitch slides and portamento" icon="trending-up">
+    Slides into notes, dive-bombs and smooth portamento between melody notes add expression to otherwise rigid tones.
+  </Accordion>
+  <Accordion title="Noise and triangle drums" icon="drum">
+    A kick is a triangle or pulse note swept quickly downward. A snare is a burst of noise with a fast volume decay, sometimes with a pitched blip at the start. Hi-hats are very short, high noise. Alternate them on one channel and you have a drum kit.
+  </Accordion>
+</AccordionGroup>
+
+## How Sonority does it
+
+Sonority's chiptune synthesizer is a programmable sound generator built for modern games: **pulse, triangle, noise and wavetable** channels shaped by **tracker-style macros**, played from ordinary MIDI. It implements `ISynthesizer` via `SynthesizerBase` in the engine-free core, so a `MidiPlayer`, the adaptive music systems or your own code can drive it exactly like any other Sonority synth.
+
+```mermaid
+flowchart LR
+  MIDI["MIDI<br/>Note On / CC / Program"] --> I["Chip instrument<br/>(chosen by program)"]
+  I --> M["Macros<br/>volume · arpeggio · pitch · duty"]
+  M -->|"once per tick"| CH["Channel<br/>pulse · triangle · noise · wavetable"]
+  CH --> OUT["Stereo mix"]
+```
+
+A MIDI note picks an instrument by program number, its macros run at a tick rate like the old drivers, and the channel renders the waveform with the same quantised character as the hardware. You get the sound without having to write a tracker driver, and you can still compose in your DAW or with `MidiBuilder`.
+
+<Columns cols={2}>
+  <Card title="Chiptune synth guide" icon="gamepad-2" href="/synthesizers/chip/guide">
+    Create a chiptune synthesizer asset, choose channel types and map instruments to MIDI programs.
+  </Card>
+  <Card title="Instrument macros" icon="list-ordered" href="/synthesizers/chip/macros">
+    Write volume, arpeggio, pitch and duty macros with loop and release points.
+  </Card>
+  <Card title="Retro sound effects" icon="wand-sparkles" href="/sound-effects/sfx-generator">
+    The sfxr-style SFX Generator makes coins, jumps and lasers from the same pulse and noise ingredients.
+  </Card>
+  <Card title="AdLib and OPL FM" icon="cpu" href="/synthesizers/opl/adlib-and-opl">
+    The other great retro sound: two-operator FM from DOS-era PCs.
+  </Card>
+</Columns>
+
+<Note>
+Sonority's chiptune synth is an original design inspired by how classic PSGs work. It contains no ROM data or music from existing games, and its instruments are original.
+</Note>

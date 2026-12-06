@@ -1,0 +1,124 @@
+---
+title: "Synthesizers"
+sidebarTitle: "Overview"
+description: "Meet Sonority's five synthesizers: a SoundFont 2 sampler, a DX7-compatible FM synth, an MT-32-style LA synth, an OPL-style AdLib synth and a chiptune PSG."
+icon: "audio-waveform"
+---
+
+Game music has always been shaped by the chips that played it. The bright electric pianos of the mid-80s came from FM. The orchestral adventure-game scores of the late 80s came from LA synthesis on a desktop module. The buzzy DOS soundtracks came from a two-operator FM chip on a sound card. The bleeps of the 8-bit consoles came from tiny programmable sound generators. And the General MIDI era came from sample-based "wavetable" cards.
+
+Sonority recreates all five, from public specifications and first principles, as real-time software synthesizers that run on Unity's audio thread. Every one ships with an **original built-in bank**, so it makes sound the moment you select it.
+
+<Columns cols={2}>
+  <Card title="SoundFont sampler" icon="library" href="/synthesizers/soundfont/wavetable-synthesis">
+    Plays SoundFont 2 banks with full generator and modulator support. Ships with **Sonority GM**, a procedurally generated General MIDI bank, and builds **wave soundbanks** from your own AudioClips.
+    <br /><Badge color="violet">General MIDI</Badge> <Badge color="gray">.sf2</Badge>
+  </Card>
+  <Card title="DX7-compatible FM" icon="atom" href="/synthesizers/fm/how-fm-works">
+    Six operators, 32 algorithms, rate/level envelopes and keyboard scaling. Loads DX7 `.syx` voice banks and ships with the original bank **Sonority FM 1**, plus a patch editor window.
+    <br /><Badge color="violet">FM</Badge> <Badge color="gray">.syx</Badge>
+  </Card>
+  <Card title="MT-32-style LA" icon="monitor-speaker" href="/synthesizers/la/la-synthesis">
+    Linear Arithmetic synthesis: partials, structures, a shared partial pool, built-in reverb modes, a Roland-style SysEx address map and LCD display messages. Original sounds, no ROM.
+    <br /><Badge color="violet">LA</Badge> <Badge color="gray">SysEx</Badge>
+  </Card>
+  <Card title="OPL / AdLib FM" icon="cpu" href="/synthesizers/opl/adlib-and-opl">
+    OPL2 and OPL3-style two- and four-operator FM with the chip's waveforms and envelopes. Loads SBI, IBK and OP2 banks and ships with an original General MIDI bank.
+    <br /><Badge color="violet">FM</Badge> <Badge color="gray">.sbi .ibk .op2</Badge>
+  </Card>
+  <Card title="Chiptune PSG" icon="gamepad-2" href="/synthesizers/chip/psg-chiptune">
+    Pulse waves with variable duty, a stepped triangle, LFSR noise and short wavetables, shaped by tracker-style volume, arpeggio, pitch and duty macros.
+    <br /><Badge color="violet">PSG</Badge> <Badge color="gray">macros</Badge>
+  </Card>
+  <Card title="Your own" icon="code" href="/synthesizers/custom-synthesizers">
+    Derive from `SynthesizerBase`, implement voices, wrap it in a `SynthesizerAsset`, and it plugs into every player and music system.
+    <br /><Badge color="violet">ISynthesizer</Badge>
+  </Card>
+</Columns>
+
+## At a glance
+
+| | SoundFont | DX7 FM | MT-32 LA | OPL | Chip PSG |
+| --- | --- | --- | --- | --- | --- |
+| **Technique** | Sample playback | 6-operator FM | PCM attacks + synthesized partials | 2/4-operator FM | Simple waveform generators |
+| **Era it evokes** | 90s GM cards and beyond | Mid-80s digital | Late-80s adventure games | DOS sound cards | 8-bit consoles and micros |
+| **Built-in bank** | Sonority GM | Sonority FM 1 | Original timbres | Original GM bank | Original instruments |
+| **Load your own** | `.sf2`, wave soundbanks | DX7 `.syx` | Roland-style SysEx | SBI, IBK, OP2 | Instrument assets |
+| **General MIDI files** | Native | Program-mapped | Own instrument map (pre-GM) | Native via GM bank | Program-mapped |
+| **Memory** | Highest (samples) | Tiny | Small | Tiny | Tiny |
+| **CPU per voice** | Low | Medium | Medium | Low | Very low |
+
+<Note>
+  Memory and CPU are relative to each other. All five synths preallocate their voices up front and never allocate while rendering. See [Choosing a synth](/synthesizers/choosing-a-synth) for a decision guide.
+</Note>
+
+## What they all share
+
+Every synthesizer implements the same small contract, `ISynthesizer`, and derives from `SynthesizerBase`. That buys a lot of consistency:
+
+<Columns cols={2}>
+  <Card title="Same MIDI behaviour" icon="piano">
+    Sustain pedal, pitch-bend range and tuning RPNs, all-notes-off, reset-all-controllers and GM/GS/XG reset SysEx behave identically on every synth, because the base class implements them once.
+  </Card>
+  <Card title="Interchangeable" icon="repeat">
+    Any player or music system takes any synth. Swap the `SynthesizerAsset` on a `MidiPlayer` and the same song plays on a different machine.
+  </Card>
+  <Card title="Stackable" icon="layers">
+    `Render` adds into its output, so [channel routing](/midi/channel-routing) can mix several synths into one stream: sampled drums, FM bass and an LA string pad, together.
+  </Card>
+  <Card title="Unity-native output" icon="speaker">
+    Hosted by `SynthesizerSource`, a synth is an ordinary Unity audio source: 3D-positionable and routable to any AudioMixer group and its effects.
+  </Card>
+</Columns>
+
+```mermaid
+classDiagram
+  class IMidiReceiver {
+    <<interface>>
+    +ProcessMidiMessage(MidiMessage)
+    +ProcessSysEx(ReadOnlySpan~byte~)
+  }
+  class ISynthesizer {
+    <<interface>>
+    +Name
+    +SampleRate
+    +Initialize(int sampleRate)
+    +Reset()
+    +Render(Span~float~ left, Span~float~ right)
+    +ActiveVoiceCount
+    +MasterVolume
+  }
+  class SynthesizerBase {
+    <<abstract>>
+    +Channels : MidiChannelState[16]
+    #OnNoteOn()
+    #OnNoteOff()
+    #RenderVoices()
+  }
+  class SynthesizerAsset {
+    <<ScriptableObject>>
+    +CreateSynthesizer() ISynthesizer
+  }
+  IMidiReceiver <|-- ISynthesizer
+  ISynthesizer <|.. SynthesizerBase
+  SynthesizerBase <|-- SoundFontSynth
+  SynthesizerBase <|-- DX7Synth
+  SynthesizerBase <|-- LASynth
+  SynthesizerBase <|-- OPLSynth
+  SynthesizerBase <|-- ChipSynth
+  SynthesizerAsset ..> ISynthesizer : creates
+```
+
+<Info>
+  The class names in the lower row of the diagram are illustrative. Each engine lives in its own namespace (`StefanWebb.Sound.Synths.SoundFont`, `.DX7`, `.MT32`, `.OPL`, `.Chip`); see the [synthesizer engines reference](/api-reference/core/synths).
+</Info>
+
+## Using a synthesizer
+
+Every synth is configured by a `SynthesizerAsset`, created from **Create > Sonority > Synthesizers**. Assign that asset to a `MidiPlayer`, a `SynthesizerSource` or an adaptive music component, and the component creates and initializes its own synth instance at the output sample rate.
+
+{/* TODO(phase2) */}
+
+## No ROMs, ever
+
+Sonority's synths are modelled on how the original hardware *worked*, not on data copied from it. There are no ROM dumps, no factory patches and no commercial samples in the package: every built-in sound was designed for Sonority. If you own original patch banks or SoundFonts, you can load them yourself. See [Legal & credits](/resources/legal).
