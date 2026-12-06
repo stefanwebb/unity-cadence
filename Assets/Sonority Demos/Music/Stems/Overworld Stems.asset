@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 829c7c694737b40cbb4a905fa1a8b7df, type: 3}
+  m_Name: Overworld Stems
+  m_EditorClassIdentifier: StefanWebb.Sound::StefanWebb.Sound.StemMusicSet
+  segments:
+  - name: Overworld
+    stems:
+    - layer: base
+      clip: {fileID: 8300000, guid: 3d7ef031a06384232b4023e3cb1286ed, type: 3}
+    - layer: melody
+      clip: {fileID: 8300000, guid: 4c8db0861f6c243c186a413bc5a9ca6e, type: 3}
+    - layer: riding
+      clip: {fileID: 8300000, guid: a2de842da798a4d82a653410119ef3bd, type: 3}
+    - layer: danger
+      clip: {fileID: 8300000, guid: 7f08bccb00a0e464c9ca08846f30a709, type: 3}
+    - layer: night
+      clip: {fileID: 8300000, guid: a71dbb8a590eb47bfb3f8bf41b99ee8d, type: 3}
+    bpm: 120
+    beatsPerBar: 4
+    beatUnit: 4
+    lengthBars: 16
+    leadInSeconds: 0
+    tailSeconds: 2.5
+    loop: 1
+    next: 
+    decisionBars: 
+    decisionEveryBars: 4
+  - name: ToBattle
+    stems:
+    - layer: base
+      clip: {fileID: 8300000, guid: 5b02b2a52b4584274b1ba682f38c2bd3, type: 3}
+    bpm: 120
+    beatsPerBar: 4
+    beatUnit: 4
+    lengthBars: 1
+    leadInSeconds: 0
+    tailSeconds: 2.5
+    loop: 0
+    next: Battle
+    decisionBars: 
+    decisionEveryBars: 4
+  - name: Battle
+    stems:
+    - layer: base
+      clip: {fileID: 8300000, guid: 592ada2b881ad418fa6afea9f3f63027, type: 3}
+    - layer: riding
+      clip: {fileID: 8300000, guid: b7d9c61a8e7c84bf2acd32e4b4647320, type: 3}
+    - layer: danger
+      clip: {fileID: 8300000, guid: 3d9325789bf384bca91ec19b110e830b, type: 3}
+    bpm: 120
+    beatsPerBar: 4
+    beatUnit: 4
+    lengthBars: 8
+    leadInSeconds: 0
+    tailSeconds: 2.5
+    loop: 1
+    next: 
+    decisionBars: 
+    decisionEveryBars: 2
+  - name: ToOverworld
+    stems:
+    - layer: base
+      clip: {fileID: 8300000, guid: 8f12f8eb7f9e04dbb9473296dd71ba3c, type: 3}
+    bpm: 120
+    beatsPerBar: 4
+    beatUnit: 4
+    lengthBars: 2
+    leadInSeconds: 0
+    tailSeconds: 2.5
+    loop: 0
+    next: Overworld
+    decisionBars: 
+    decisionEveryBars: 4
+  initialSegment: Overworld
+  transitions:
+  - from: Overworld
+    to: Battle
+    timing: 2
+    decisionGroup: 
+    bridge: ToBattle
+    entryMarker: 
+    mapping: 0
+    crossfadeSeconds: 0
+  - from: Battle
+    to: Overworld
+    timing: 3
+    decisionGroup: 
+    bridge: ToOverworld
+    entryMarker: 
+    mapping: 0
+    crossfadeSeconds: 0
+  defaultTransition:
+    from: '*'
+    to: '*'
+    timing: 2
+    decisionGroup: 
+    bridge: 
+    entryMarker: 
+    mapping: 0
+    crossfadeSeconds: 0.5
