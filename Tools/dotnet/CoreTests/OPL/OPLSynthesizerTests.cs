@@ -225,6 +225,32 @@ namespace StefanWebb.Sound.Tests.OPL
             Assert.True(speed > 3, $"only {speed:F1}x real time"); // loose: debug build on a shared machine
         }
 
+        [Theory]
+        [InlineData(OPLRenderMode.Authentic, OPLChipMode.OPL3)]
+        [InlineData(OPLRenderMode.Clean, OPLChipMode.OPL2)]
+        public void RenderAndMidi_DoNotAllocate(OPLRenderMode mode, OPLChipMode chip)
+        {
+            var s = Make(mode, chip);
+            var l = new float[512]; var r = new float[512];
+            void Work()
+            {
+                for (var i = 0; i < 40; i++)
+                {
+                    s.ProcessMidiMessage(MidiMessage.ProgramChange(i % 3, (i * 7) % 128));
+                    s.ProcessMidiMessage(MidiMessage.NoteOn(i % 3, 40 + i, 100));
+                    s.ProcessMidiMessage(MidiMessage.NoteOn(9, 35 + i % 40, 100));
+                    s.ProcessMidiMessage(MidiMessage.PitchBend(i % 3, 8192 + i * 50));
+                    s.ProcessMidiMessage(MidiMessage.ControlChange(i % 3, MidiController.ModulationWheel, i * 3));
+                    s.Render(l, r);
+                    if (i % 4 == 0) s.ProcessMidiMessage(MidiMessage.NoteOff(i % 3, 40 + i));
+                }
+            }
+            Work(); // warm up (JIT, static tables)
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Work();
+            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
         [Fact]
         public void BuiltInBank_IsComplete()
         {
