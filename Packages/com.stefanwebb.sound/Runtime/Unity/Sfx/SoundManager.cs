@@ -56,7 +56,7 @@ namespace StefanWebb.Sound
         [Tooltip("Raise SoundStarted/SoundFinished events on the Zero-Alloc Events bus (requires com.stefanwebb.events).")]
         [SerializeField] private bool raiseSoundNotifications;
 
-        [Tooltip("EventSoundMap assets that are active for the whole session (requires com.stefanwebb.events).")]
+        [Tooltip("EventSoundMap assets that are active for the whole session (requires com.stefanwebb.events). Other asset types are ignored, with a warning.")]
         [SerializeField] private List<ScriptableObject> globalEventSoundMaps = new List<ScriptableObject>();
 
         private sealed class Voice
@@ -120,7 +120,16 @@ namespace StefanWebb.Sound
         /// <summary>Raised when a manager has initialized its voice pool.</summary>
         public static event Action<SoundManager> Initialized;
 
-        /// <summary>Raised when a voice actually starts playing (after any delay). Event is null for plain clips.</summary>
+        /// <summary>
+        /// Raised when a voice actually starts playing (after any delay). Event is null for plain clips.
+        /// <para>
+        /// For a sound without a start delay this is raised <b>synchronously inside</b>
+        /// <see cref="Play(SoundEvent,float,float)"/> (and the other Play methods), i.e. before the caller has
+        /// received the returned <see cref="SoundHandle"/>. Handlers therefore cannot compare the handle with one the
+        /// caller stored from that call; identify the sound by its event or position, or let the caller act on the
+        /// returned handle. Delayed sounds raise it later, from the manager's <c>Update</c>.
+        /// </para>
+        /// </summary>
         public static event Action<SoundHandle, SoundEvent, Vector3> SoundStarted;
 
         /// <summary>Raised when a voice is released (finished, stopped or stolen). Event is null for plain clips.</summary>
@@ -150,8 +159,26 @@ namespace StefanWebb.Sound
         /// <summary>Whether the event-bus integration raises SoundStarted/SoundFinished notifications.</summary>
         public bool RaiseSoundNotifications { get => raiseSoundNotifications; set => raiseSoundNotifications = value; }
 
-        /// <summary>Session-wide EventSoundMap assets (used by the Zero-Alloc Events integration).</summary>
+        /// <summary>
+        /// Session-wide EventSoundMap assets (used by the Zero-Alloc Events integration). Typed as
+        /// ScriptableObject because the runtime assembly cannot reference the optional Events assembly; entries
+        /// of any other type are ignored (the component warns about them in the Inspector / console).
+        /// </summary>
         public IReadOnlyList<ScriptableObject> GlobalEventSoundMaps => globalEventSoundMaps;
+
+        private const string EventSoundMapTypeName = "StefanWebb.Sound.Events.EventSoundMap";
+
+        private void OnValidate()
+        {
+            if (globalEventSoundMaps == null) return;
+            for (var i = 0; i < globalEventSoundMaps.Count; i++)
+            {
+                var map = globalEventSoundMaps[i];
+                if (map == null || map.GetType().FullName == EventSoundMapTypeName) continue;
+                Debug.LogWarning($"[Sonority] SoundManager '{name}': Global Event Sound Maps element {i} ('{map.name}') is a " +
+                                 $"{map.GetType().Name}, not an EventSoundMap, and will be ignored.", this);
+            }
+        }
 
         private void Awake()
         {
@@ -303,25 +330,24 @@ namespace StefanWebb.Sound
             {
                 if (evt.IsCoolingDown(now)) return SoundHandle.None;
                 if (!evt.TrySelect(out entry, out clip)) return SoundHandle.None;
-
-                if (evt.maxInstances > 0 && evt.ActiveInstances >= evt.maxInstances)
-                {
-                    FillCandidates();
-                    var victim = VoiceStealing.FindInstanceVictim(_candidates, evt.RuntimeId, evt.stealPolicy);
-                    if (victim < 0) return SoundHandle.None;
-                    BeginStop(_voices[victim], stealFadeTime);
-                }
             }
 
+            // Decide everything before stopping anything: if the new sound can't get a voice, nothing changes.
+            var atInstanceLimit = !isClip && evt.maxInstances > 0 && evt.ActiveInstances >= evt.maxInstances;
             var index = -1;
-            for (var i = 0; i < _voices.Length; i++) if (_voices[i].State == SoundVoiceState.Free) { index = i; break; }
+            var instanceVictim = -1;
+            if (!atInstanceLimit)
+                for (var i = 0; i < _voices.Length; i++) if (_voices[i].State == SoundVoiceState.Free) { index = i; break; }
             if (index < 0)
             {
                 FillCandidates();
-                index = VoiceStealing.FindVoice(_candidates, evt.priority, stealPolicy);
-                if (index < 0) return SoundHandle.None;
-                Release(_voices[index]);
+                if (!VoiceStealing.TryAllocate(_candidates, evt.RuntimeId, atInstanceLimit, evt.stealPolicy, evt.priority, stealPolicy,
+                        out index, out instanceVictim))
+                    return SoundHandle.None;
             }
+            // An instance over the event's limit fades out; when the pool is full the new sound reuses its voice instead.
+            if (instanceVictim >= 0) BeginStop(_voices[instanceVictim], stealFadeTime);
+            if (_voices[index].State != SoundVoiceState.Free) Release(_voices[index]);
 
             var v = _voices[index];
             var src = v.Source;
