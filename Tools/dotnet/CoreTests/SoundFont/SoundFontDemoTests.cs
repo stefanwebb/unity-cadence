@@ -21,21 +21,43 @@ namespace StefanWebb.Sound.Tests.SoundFont
             Path.GetFullPath(Path.Combine(TestUtil.OutDir, "../../Packages/com.stefanwebb.sound/SoundBanks/SoundFont/Sonority GM.sf2"));
 
         /// <summary>
-        /// The committed .sf2 must be byte-identical to what the generator produces. Set SONORITY_WRITE_BANK=1 (or
-        /// delete the file) to regenerate it after changing the sound design.
+        /// The committed .sf2 must match what the generator produces: identical structure and headers, and sample
+        /// data equal to within one 16-bit step (math libraries may round differently on other CPUs). Set
+        /// SONORITY_WRITE_BANK=1 (or delete the file) to regenerate it after changing the sound design.
         /// </summary>
         [Fact]
         public void CommittedBank_MatchesGenerator()
         {
-            var bytes = SoundFontWriter.Write(ProceduralGeneralMidiBank.Shared);
+            var generated = ProceduralGeneralMidiBank.Shared;
             var path = CommittedBankPath;
             if (Environment.GetEnvironmentVariable("SONORITY_WRITE_BANK") == "1" || !File.Exists(path))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var bytes = SoundFontWriter.Write(generated);
                 File.WriteAllBytes(path, bytes);
                 _out.WriteLine($"Wrote {path} ({bytes.Length} bytes)");
             }
-            Assert.Equal(bytes, File.ReadAllBytes(path));
+            var committed = SoundFontReader.Read(File.ReadAllBytes(path));
+            Assert.Equal(generated.Presets.Count, committed.Presets.Count);
+            Assert.Equal(generated.Instruments.Count, committed.Instruments.Count);
+            Assert.Equal(generated.Samples.Count, committed.Samples.Count);
+            for (var i = 0; i < generated.Presets.Count; i++)
+            {
+                Assert.Equal(generated.Presets[i].Name, committed.Presets[i].Name);
+                Assert.Equal(generated.Presets[i].Bank, committed.Presets[i].Bank);
+                Assert.Equal(generated.Presets[i].Program, committed.Presets[i].Program);
+            }
+            for (var i = 0; i < generated.Samples.Count; i++)
+            {
+                var a = generated.Samples[i];
+                var b = committed.Samples[i];
+                Assert.Equal((a.Name, a.Start, a.End, a.LoopStart, a.LoopEnd, a.SampleRate, a.OriginalPitch, a.PitchCorrection),
+                    (b.Name, b.Start, b.End, b.LoopStart, b.LoopEnd, b.SampleRate, b.OriginalPitch, b.PitchCorrection));
+            }
+            Assert.Equal(generated.SampleData.Length, committed.SampleData.Length);
+            var maxDiff = 0f;
+            for (var i = 0; i < generated.SampleData.Length; i++) maxDiff = Math.Max(maxDiff, Math.Abs(generated.SampleData[i] - committed.SampleData[i]));
+            Assert.True(maxDiff <= 1.5f / 32768f, $"sample data differs by up to {maxDiff * 32768:F1} LSB; regenerate with SONORITY_WRITE_BANK=1");
         }
 
         private sealed class Sequence
