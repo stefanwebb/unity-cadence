@@ -51,7 +51,7 @@ namespace Sonority.Demos
                 Scene = "MIDI Jukebox",
                 Title = "MIDI Jukebox",
                 Tagline = "Original songs composed in code, hot-swappable synthesizers, 16-channel mixer",
-                Description = "Songs written with MidiBuilder play through any synth: DX7 FM, MT-32 LA, OPL2/OPL3, chip PSG or sine. Switch live, mute and solo channels, change tempo and key, and watch the piano roll.",
+                Description = "Songs written with MidiBuilder play through any synth: SoundFont, DX7 FM, MT-32 LA, OPL2/OPL3, chip PSG or sine. Switch live, mute and solo channels, change tempo and key, and watch the piano roll.",
                 Tags = new[] { "MidiPlayer", "MidiBuilder", "Synth swap", "Mixer", "Piano roll" },
             },
             new DemoInfo

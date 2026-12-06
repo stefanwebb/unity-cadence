@@ -408,8 +408,8 @@ namespace Sonority.Demos
         private void OnMarker(ref MidiMarkerReached e)
         {
             if (e.PlayerId != musicPlayerId) return;
-            Section = e.Name;
             if (e.Name.StartsWith("loop")) return;
+            Section = e.Name;
             switch (e.Name)
             {
                 case "A": _accentTarget = DemoUI.Amber; break;

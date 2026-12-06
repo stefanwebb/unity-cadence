@@ -382,23 +382,23 @@ namespace Sonority.Demos
             var bg = Color.Lerp(dayBg, nightBg, _nightBlend);
             if (viewCamera != null) viewCamera.backgroundColor = bg;
             RenderSettings.fogColor = bg;
-            RenderSettings.ambientLight = Color.Lerp(new Color(0.55f, 0.55f, 0.65f), new Color(0.1f, 0.1f, 0.25f), _nightBlend);
+            RenderSettings.ambientLight = Color.Lerp(new Color(0.55f, 0.55f, 0.65f), new Color(0.2f, 0.22f, 0.42f), _nightBlend);
             if (sun != null)
             {
-                sun.intensity = Mathf.Lerp(1.3f, 0.25f, _nightBlend);
+                sun.intensity = Mathf.Lerp(1.3f, 0.5f, _nightBlend);
                 sun.color = Color.Lerp(new Color(1f, 0.94f, 0.82f), new Color(0.5f, 0.6f, 1f), _nightBlend);
             }
             DemoMaterials.SetEmission(_groundMat, Color.Lerp(new Color(0.02f, 0.06f, 0.03f), new Color(0.0f, 0.01f, 0.02f), _nightBlend));
             var pulse = clock != null ? clock.BeatPulse : 0f;
             var downbeat = clock != null && clock.Beat == 0 ? 1.6f : 1f;
-            var lampBase = Mathf.Lerp(0.4f, 1.2f, _nightBlend);
+            var lampBase = Mathf.Lerp(0.35f, 0.8f, _nightBlend);
             var c = _battle != null ? DemoUI.Bad : DemoUI.Amber;
             foreach (var (light, mat) in _lamps)
             {
                 var k = pulse * pulse * downbeat;
                 light.intensity = lampBase * 2f + k * 4f;
                 light.color = c;
-                DemoMaterials.SetEmission(mat, c * (lampBase + k * 2.2f));
+                DemoMaterials.SetEmission(mat, c * (lampBase * 0.8f + k * 1.3f));
             }
             for (var i = 0; i < _fireflies.Count; i++)
             {

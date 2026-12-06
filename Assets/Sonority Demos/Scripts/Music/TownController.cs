@@ -32,7 +32,6 @@ namespace Sonority.Demos
 
         private int _location;
         private string _pending;
-        private string _bridge;
         private float _landFlash;
         private Transform _guard, _bard, _beamPivot;
         private Light _beamLight;
@@ -54,7 +53,7 @@ namespace Sonority.Demos
             BuildUi();
             town.CueChanged += OnCueChanged;
             town.DecisionPointReached += OnDecision;
-            town.BridgeStarted += (from, bridge) => { _bridge = bridge; _log.Add("BridgeStarted", bridge, DemoUI.Cyan); };
+            town.BridgeStarted += (a, b) => _log.Add("BridgeStarted", a + " / " + b, DemoUI.Cyan);
             town.TransitionScheduled += t => _log.Add("TransitionScheduled", t, DemoUI.VioletLight);
             town.HookFired += (h, v) => _log.Add("HookFired", h + " = " + v, DemoUI.Good);
             town.Notified += n => _log.Add("Notify", n, DemoUI.Muted);
@@ -284,7 +283,6 @@ namespace Sonority.Demos
             if (current == _pending)
             {
                 _pending = null;
-                _bridge = null;
                 _landFlash = 1f;
                 SendLcd(current);
             }
@@ -333,7 +331,7 @@ namespace Sonority.Demos
         {
             _labels?.Update(viewCamera);
             var cue = town.CurrentCue ?? "-";
-            _now.text = town.IsInBridge ? "♫ " + (_bridge ?? cue) : cue;
+            _now.text = town.IsInBridge ? "♫ " + cue.Replace("_To_", " → ") : cue;
             _landFlash = Mathf.Max(0f, _landFlash - Time.deltaTime);
             _now.style.color = Color.Lerp(Color.white, DemoUI.Amber, _landFlash);
             var has = town.TryGetMusicPosition(out var pos);
@@ -344,7 +342,7 @@ namespace Sonority.Demos
                 _queue.text = "→ " + _pending;
                 _queue.style.color = DemoUI.Cyan;
                 _detail.text = town.IsInBridge
-                    ? "Bridge " + _bridge + " playing: lands on " + _pending + " when it ends."
+                    ? "Bridge " + cue + " playing (a composed transition): lands on " + _pending + " when it ends."
                     : "Transition queued: waits for the next decision point" + (secs >= 0 ? " in " + secs.ToString("0.0") + " s" : "") + (has ? " (now bar " + (pos.Bar + 1) + "." + (pos.Beat + 1) + ")" : "") + ", then plays the bridge.";
             }
             else
