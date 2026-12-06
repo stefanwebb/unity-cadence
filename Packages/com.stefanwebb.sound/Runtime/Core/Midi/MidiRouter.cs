@@ -19,11 +19,11 @@ namespace StefanWebb.Sound.Midi
     /// <example>
     /// <code>
     /// var router = new MidiRouter(soundFont);                // everything to the SoundFont...
-    /// router.RouteChannels(0, 7, mt32);                      // ...except channels 1-8
+    /// router.RouteChannels(0, 7, la);                      // ...except channels 1-8
     /// router.AddRoute(0, fmSynth);                           // also layer an FM synth on channel 1
     /// router.SetRoute(3, soundFont, targetChannel: 5);       // channel 4 plays on the SoundFont's channel 6
     /// router.RemapProgram(2, 0, 48);                         // channel 3: piano becomes strings
-    /// var engine = new MidiPlaybackEngine(router, 48000);   // renders soundFont, mt32 and fmSynth
+    /// var engine = new MidiPlaybackEngine(router, 48000);   // renders soundFont, la and fmSynth
     /// </code>
     /// </example>
     /// </summary>

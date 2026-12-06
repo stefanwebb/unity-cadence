@@ -31,13 +31,13 @@ namespace Sonority.Demos.Editor
             Set(c, "shell", shell);
             Set(c, "source", synth);
             Set(c, "dx7Asset", Play("DX7"));
-            Set(c, "mt32Asset", Play("MT-32"));
+            Set(c, "laAsset", Play("MT-32"));
             Set(c, "oplAsset", Play("OPL3"));
             Set(c, "chipAsset", Play("Chip"));
             Set(c, "soundFontAsset", Play("SoundFont"));
             Set(c, "sineAsset", Play("Sine"));
-            Set(c, "mt32Setup", AssetDatabase.LoadAssetAtPath<SysExAsset>(DemoAssetFactory.MT32SetupPath));
-            Set(c, "mt32Reset", AssetDatabase.LoadAssetAtPath<SysExAsset>("Packages/com.stefanwebb.sound/SoundBanks/MT32/MT32 All Parameters Reset.syx"));
+            Set(c, "laSetup", AssetDatabase.LoadAssetAtPath<SysExAsset>(DemoAssetFactory.LASetupPath));
+            Set(c, "laReset", AssetDatabase.LoadAssetAtPath<SysExAsset>("Packages/com.stefanwebb.sound/SoundBanks/LA/LA All Parameters Reset.syx"));
         }
     }
 }

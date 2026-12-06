@@ -1,7 +1,7 @@
 ---
 title: "SysEx and the LCD display"
 sidebarTitle: "SysEx and display"
-description: "Program the LA synth through Roland-style SysEx: the address map, checksums, the MT32SysEx builders, data requests, setup files, and showing the LCD's display messages in your UI."
+description: "Program the LA synth through Roland-style SysEx: the address map, checksums, the LASysEx builders, data requests, setup files, and showing the LCD's display messages in your UI."
 icon: "binary"
 ---
 
@@ -42,17 +42,17 @@ sequenceDiagram
   autonumber
   participant G as Game code (main thread)
   participant Q as Player / synth queue
-  participant S as MT32Synthesizer (audio thread)
+  participant S as LASynthesizer (audio thread)
   participant M as Memory map
   participant L as LCD
   participant U as Your UI (main thread)
-  G->>Q: player.SendSysEx(MT32SysEx.Reverb(...))
+  G->>Q: player.SendSysEx(LASysEx.Reverb(...))
   Q->>S: next audio block, in order
   S->>S: check Roland ID, model 16h, device ID, checksum
   S->>M: write the bytes at the address
   M-->>S: side effects: reload a timbre, set reverb, channels, volume
   M-->>L: display area written: show the message
-  U->>L: MT32Display.Poll() each frame
+  U->>L: LADisplay.Poll() each frame
   L-->>U: new text (only when it changed)
 ```
 
@@ -73,30 +73,30 @@ To get at the running synth itself, ask the asset (it tracks the instances it cr
 
 ```csharp FindTheSynth.cs
 using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 
 public class FindTheSynth : MonoBehaviour
 {
-    [SerializeField] MT32SynthesizerAsset mt32;
+    [SerializeField] LASynthesizerAsset la;
     [SerializeField] SynthesizerSource source;
 
     void Start()
     {
         // The most recently created instance that is initialized and still alive.
-        if (mt32.TryGetRunningInstance(out MT32Synthesizer fromAsset))
+        if (la.TryGetRunningInstance(out LASynthesizer fromAsset))
             Debug.Log("Partials in use: " + fromAsset.ActivePartialCount);
 
         // A SynthesizerSource hosting the MT-32 asset.
-        var fromSource = source.SynthesizerInstance as MT32Synthesizer;
-        if (fromSource != null) fromSource.EnqueueSysEx(MT32SysEx.DisplayMessage("Found you"));
+        var fromSource = source.SynthesizerInstance as LASynthesizer;
+        if (fromSource != null) fromSource.EnqueueSysEx(LASysEx.DisplayMessage("Found you"));
     }
 }
 ```
 
 ## The address map
 
-Roland addresses are three 7-bit bytes, written `aa bb cc`. Sonority's API packs them into one integer, `(aa << 14) | (bb << 7) | cc`, so consecutive bytes have consecutive packed addresses and you can add offsets. `MT32Address.Pack(0x10, 0x00, 0x01)` packs one, `MT32Address.ToHex(address)` formats one as `"10 00 01"`.
+Roland addresses are three 7-bit bytes, written `aa bb cc`. Sonority's API packs them into one integer, `(aa << 14) | (bb << 7) | cc`, so consecutive bytes have consecutive packed addresses and you can add offsets. `LAAddress.Pack(0x10, 0x00, 0x01)` packs one, `LAAddress.ToHex(address)` formats one as `"10 00 01"`.
 
 | Area | Start | Size | What it holds |
 |---|---|---|---|
@@ -111,20 +111,20 @@ Roland addresses are three 7-bit bytes, written `aa bb cc`. Sonority's API packs
 
 Writes to unmapped addresses are ignored, and a single message may run across neighbouring areas (the end of patch temp runs straight into the rhythm setup). The [address map reference](/synthesizers/la/address-map) lists every byte.
 
-`MT32Address` has a helper per area that returns a packed address plus an optional byte offset:
+`LAAddress` has a helper per area that returns a packed address plus an optional byte offset:
 
 ```csharp
-int a1 = MT32Address.PatchTempAddress(part: 2, offset: MT32PatchOffset.Panpot);   // part 3's pan
-int a2 = MT32Address.RhythmKeyAddress(key: 38, offset: 1);                         // snare level
-int a3 = MT32Address.TimbreTempAddress(part: 0, offset: MT32TimbreOffset.Structure12);
-int a4 = MT32Address.PatchMemoryAddress(patch: 124);
-int a5 = MT32Address.TimbreMemoryAddress(slot: 3);
-int a6 = MT32Address.SystemAddress(MT32SystemOffset.ReverbMode);
+int a1 = LAAddress.PatchTempAddress(part: 2, offset: LAPatchOffset.Panpot);   // part 3's pan
+int a2 = LAAddress.RhythmKeyAddress(key: 38, offset: 1);                         // snare level
+int a3 = LAAddress.TimbreTempAddress(part: 0, offset: LATimbreOffset.Structure12);
+int a4 = LAAddress.PatchMemoryAddress(patch: 124);
+int a5 = LAAddress.TimbreMemoryAddress(slot: 3);
+int a6 = LAAddress.SystemAddress(LASystemOffset.ReverbMode);
 ```
 
 ## Checksums and validation
 
-Every DT1 message ends with a Roland checksum over its address and data bytes, explained on the [LA synthesis page](/synthesizers/la/la-synthesis#sysex-the-roland-way). You never need to compute it yourself: every `MT32SysEx` builder does, and so do the shared helpers `SysEx.RolandChecksum(addressAndData)` and `SysEx.RolandDataSet(deviceId, modelId, address, data)`.
+Every DT1 message ends with a Roland checksum over its address and data bytes, explained on the [LA synthesis page](/synthesizers/la/la-synthesis#sysex-the-roland-way). You never need to compute it yourself: every `LASysEx` builder does, and so do the shared helpers `SysEx.RolandChecksum(addressAndData)` and `SysEx.RolandDataSet(deviceId, modelId, address, data)`.
 
 The synth accepts a message only if:
 
@@ -132,13 +132,13 @@ The synth accepts a message only if:
 2. byte 2 matches its **Device Id** (16 by default), unless **Accept Any Device Id** is on;
 3. the address, data and checksum bytes add up to a multiple of 128.
 
-A message with a bad checksum is counted in `ChecksumErrorCount` and shows `SysEx checksum error` on the LCD for about a second. `MT32SysEx.IsValidMT32Message(message)` runs the same checks on your side, and `SysEx.ToHex(message)` prints a message for logging.
+A message with a bad checksum is counted in `ChecksumErrorCount` and shows `SysEx checksum error` on the LCD for about a second. `LASysEx.IsValidLAMessage(message)` runs the same checks on your side, and `SysEx.ToHex(message)` prints a message for logging.
 
 <Lcd text="SysEx checksum error" caption="A corrupted message is rejected and flagged on the display, then the LCD returns to what it showed before." />
 
-## The MT32SysEx builders
+## The LASysEx builders
 
-`MT32SysEx` (namespace `StefanWebb.Sound.Synths.MT32`) builds complete messages, checksum included. Every method takes an optional `deviceId` as its last parameter (default `0x10`).
+`LASysEx` (namespace `StefanWebb.Sound.Synths.LA`) builds complete messages, checksum included. Every method takes an optional `deviceId` as its last parameter (default `0x10`).
 
 | Method | Writes | Typical use |
 |---|---|---|
@@ -167,7 +167,7 @@ The builders allocate a new array per call. Build the messages you send repeated
 
 ```csharp SceneMix.cs
 using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 
 public class SceneMix : MonoBehaviour
@@ -175,11 +175,11 @@ public class SceneMix : MonoBehaviour
     [SerializeField] MidiPlayer player;
 
     // Built once, sent whenever the scene starts.
-    static readonly byte[] CaveReverb   = MT32SysEx.Reverb(MT32ReverbMode.Hall, 6, 5);
-    static readonly byte[] Reserve      = MT32SysEx.PartialReserve(new byte[] { 4, 10, 6, 4, 2, 0, 0, 0, 6 });
-    static readonly byte[] Channels     = MT32SysEx.MidiChannels(MT32ChannelMapping.Standard);
-    static readonly byte[] Volume       = MT32SysEx.MasterVolume(90);
-    static readonly byte[] QuietStrings = MT32SysEx.PartLevelPan(part: 1, level: 60, panpot: 9);   // part 2, slightly left
+    static readonly byte[] CaveReverb   = LASysEx.Reverb(LAReverbMode.Hall, 6, 5);
+    static readonly byte[] Reserve      = LASysEx.PartialReserve(new byte[] { 4, 10, 6, 4, 2, 0, 0, 0, 6 });
+    static readonly byte[] Channels     = LASysEx.MidiChannels(LAChannelMapping.Standard);
+    static readonly byte[] Volume       = LASysEx.MasterVolume(90);
+    static readonly byte[] QuietStrings = LASysEx.PartLevelPan(part: 1, level: 60, panpot: 9);   // part 2, slightly left
 
     void Start()
     {
@@ -193,32 +193,32 @@ public class SceneMix : MonoBehaviour
 ```
 
 <Info>
-The panpot runs from **0 = right** through 7 (centre) to **14 = left**, as on the original. `MT32Parameters.FormatPan(9)` returns `"L2"`.
+The panpot runs from **0 = right** through 7 (centre) to **14 = left**, as on the original. `LAParameters.FormatPan(9)` returns `"L2"`.
 </Info>
 
 ### Upload a custom timbre
 
-Build a timbre with `MT32Timbre` and `MT32PartialParams`, then choose where it goes:
+Build a timbre with `LATimbre` and `LAPartialParams`, then choose where it goes:
 
 ```csharp GlassBell.cs
 using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 
 public class GlassBell : MonoBehaviour
 {
     [SerializeField] MidiPlayer player;
 
-    static MT32Timbre Build()
+    static LATimbre Build()
     {
-        var bell = new MT32Timbre("GlassBell")
+        var bell = new LATimbre("GlassBell")
         {
-            Structure12 = MT32Structure.PRingS,   // PCM partial + ring modulation with a synth partial
-            Structure34 = MT32Structure.SS,
+            Structure12 = LAStructure.PRingS,   // PCM partial + ring modulation with a synth partial
+            Structure34 = LAStructure.SS,
             PartialMask = 3,                      // partials 1 and 2 sound (2 partials per note)
         };
         // Partial 1: a struck-bell PCM attack.
-        bell[0].Pcm(MT32Pcm.BellStrike).Level(90, 30)
+        bell[0].Pcm(LAPcm.BellStrike).Level(90, 30)
                .AmpEnv(0, 60, 75, 85, 60, 100, 70, 40, 0);
         // Partial 2: a square an octave and a fifth up, ring-modulated against partial 1.
         bell[1].Square().Pitch(19).Filter(70).Level(70, 20)
@@ -231,14 +231,14 @@ public class GlassBell : MonoBehaviour
         var bell = Build();
 
         // A: straight into part 4's timbre temp. Part 4 plays it from its next note.
-        player.SendSysEx(MT32SysEx.TimbreTemp(3, bell));
+        player.SendSysEx(LASysEx.TimbreTemp(3, bell));
 
         // B: into timbre memory slot I-10, and make program 120 select it.
-        player.SendSysEx(MT32SysEx.TimbreMemory(9, bell));
-        player.SendSysEx(MT32SysEx.PatchMemory(120, new MT32Patch(MT32TimbreGroup.Memory, 9) { BenderRange = 2 }));
+        player.SendSysEx(LASysEx.TimbreMemory(9, bell));
+        player.SendSysEx(LASysEx.PatchMemory(120, new LAPatch(LATimbreGroup.Memory, 9) { BenderRange = 2 }));
 
         // C: on rhythm key 86 (timbre values 0-63 refer to timbre memory).
-        player.SendSysEx(MT32SysEx.RhythmKey(86, new MT32RhythmKey(9, 90, 7, true)));
+        player.SendSysEx(LASysEx.RhythmKey(86, new LARhythmKey(9, 90, 7, true)));
     }
 }
 ```
@@ -259,11 +259,11 @@ A patch temp write selects a timbre and its playing settings for one part direct
 
 ```csharp
 // Part 2 plays preset B09 (Flute 1, group B number 8), an octave down, with a 2-semitone bend range.
-var flute = new MT32Patch(MT32TimbreGroup.B, 8) { KeyShift = -12, BenderRange = 2 };
-player.SendSysEx(MT32SysEx.PatchTemp(1, flute));
+var flute = new LAPatch(LATimbreGroup.B, 8) { KeyShift = -12, BenderRange = 2 };
+player.SendSysEx(LASysEx.PatchTemp(1, flute));
 ```
 
-`MT32Patch` fields: `TimbreGroup` (A, B, Memory, Rhythm), `TimbreNumber` 0–63, `KeyShift` −24 to +24, `FineTune` −50 to +50 cents, `BenderRange` 0–24, `AssignMode` 0–3 (0–1 retrigger a key that is still sounding, 2–3 let repeated keys overlap) and `Reverb`. The constructor sets a bend range of 12 and reverb on.
+`LAPatch` fields: `TimbreGroup` (A, B, Memory, Rhythm), `TimbreNumber` 0–63, `KeyShift` −24 to +24, `FineTune` −50 to +50 cents, `BenderRange` 0–24, `AssignMode` 0–3 (0–1 retrigger a key that is still sounding, 2–3 let repeated keys overlap) and `Reverb`. The constructor sets a bend range of 12 and reverb on.
 
 ### Tweak one parameter live
 
@@ -271,7 +271,7 @@ Any byte can be written on its own. This sweeps the filter cutoff of partial 1 o
 
 ```csharp CutoffSweep.cs
 using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 
 public class CutoffSweep : MonoBehaviour
@@ -287,10 +287,10 @@ public class CutoffSweep : MonoBehaviour
         if (cutoff == _sent) return;
         _sent = cutoff;
         const int partial = 0;
-        int address = MT32Address.TimbreTempAddress(0,
-            MT32TimbreOffset.FirstPartial + partial * MT32PartialParams.Size + MT32PartialOffset.TvfCutoff);
+        int address = LAAddress.TimbreTempAddress(0,
+            LATimbreOffset.FirstPartial + partial * LAPartialParams.Size + LAPartialOffset.TvfCutoff);
         Value[0] = (byte)cutoff;
-        player.SendSysEx(MT32SysEx.DataSet(address, Value));   // DataSet copies the data into a new message
+        player.SendSysEx(LASysEx.DataSet(address, Value));   // DataSet copies the data into a new message
     }
 }
 ```
@@ -299,7 +299,7 @@ The new value applies to notes that start after the write. The [address map](/sy
 
 ### Reset
 
-`MT32SysEx.AllParametersReset()` restores every area to its power-on state, the same as the original's reset message. It doesn't replay **Startup Sys Ex**. To reset *and* replay the startup setup, reset the synthesizer itself: `source.ResetSynthesizer()` on a Synthesizer Source, or `player.Engine.ResetSynthesizers()` on a MIDI Player.
+`LASysEx.AllParametersReset()` restores every area to its power-on state, the same as the original's reset message. It doesn't replay **Startup Sys Ex**. To reset *and* replay the startup setup, reset the synthesizer itself: `source.ResetSynthesizer()` on a Synthesizer Source, or `player.Engine.ResetSynthesizers()` on a MIDI Player.
 
 ## Data requests (RQ1)
 
@@ -307,18 +307,18 @@ The synth answers RQ1 requests the way the hardware does: with DT1 messages carr
 
 ```csharp ReadSystemArea.cs
 using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 
 public class ReadSystemArea : MonoBehaviour
 {
-    [SerializeField] MT32SynthesizerAsset mt32;
-    MT32Synthesizer _synth;
+    [SerializeField] LASynthesizerAsset la;
+    LASynthesizer _synth;
 
     public void Request()
     {
-        if (_synth == null && !mt32.TryGetRunningInstance(out _synth)) return;
-        _synth.EnqueueSysEx(MT32SysEx.Request(MT32Address.System, MT32Address.SystemSize));
+        if (_synth == null && !la.TryGetRunningInstance(out _synth)) return;
+        _synth.EnqueueSysEx(LASysEx.Request(LAAddress.System, LAAddress.SystemSize));
     }
 
     void Update()
@@ -326,12 +326,12 @@ public class ReadSystemArea : MonoBehaviour
         if (_synth == null) return;
         while (_synth.TryDequeueReply(out byte[] reply))   // a complete DT1 message
         {
-            if (MT32SysEx.GetAddress(reply) != MT32Address.System) continue;
+            if (LASysEx.GetAddress(reply) != LAAddress.System) continue;
             const int data = 8;                             // F0 41 dev 16 12 aa bb cc, then data
-            Debug.Log($"Reverb {(MT32ReverbMode)reply[data + MT32SystemOffset.ReverbMode]}, " +
-                      $"time {reply[data + MT32SystemOffset.ReverbTime]}, " +
-                      $"level {reply[data + MT32SystemOffset.ReverbLevel]}, " +
-                      $"volume {reply[data + MT32SystemOffset.MasterVolume]}");
+            Debug.Log($"Reverb {(LAReverbMode)reply[data + LASystemOffset.ReverbMode]}, " +
+                      $"time {reply[data + LASystemOffset.ReverbTime]}, " +
+                      $"level {reply[data + LASystemOffset.ReverbLevel]}, " +
+                      $"volume {reply[data + LASystemOffset.MasterVolume]}");
         }
     }
 }
@@ -341,7 +341,7 @@ A reply is itself a valid DT1 message, so sending it to another LA synth copies 
 
 ## Display messages
 
-The LCD shows 20 characters and is always in one of four modes (`MT32LcdMode`):
+The LCD shows 20 characters and is always in one of four modes (`LALcdMode`):
 
 <Tabs>
   <Tab title="PowerUp" icon="power">
@@ -366,7 +366,7 @@ How writes to the display area behave:
 
 - A write that starts at the **first character** replaces the whole line; characters it doesn't cover become spaces. `"OK"` written over `"Insert disk 2"` leaves `"OK"`.
 - A write that starts **later** edits the line in place: writing `"!"` at offset 3 turns `"OK"` into `"OK !"`.
-- Characters outside printable ASCII (32–126) show as spaces. `MT32SysEx.DisplayMessage` pads or truncates to 20 characters and replaces non-ASCII characters with `?`.
+- Characters outside printable ASCII (32–126) show as spaces. `LASysEx.DisplayMessage` pads or truncates to 20 characters and replaces non-ASCII characters with `?`.
 
 ### Show the LCD in your UI
 
@@ -376,15 +376,15 @@ How writes to the display area behave:
 
     | Field | Type | Default | Description |
     |---|---|---|---|
-    | **Synthesizer Asset** | `MT32SynthesizerAsset` | none | The asset whose running instance is displayed (the most recently started one). |
+    | **Synthesizer Asset** | `LASynthesizerAsset` | none | The asset whose running instance is displayed (the most recently started one). |
     | **Show Part Activity** | `bool` | on | On the status line, replace the digit of each part that is playing with the glyph below. |
     | **Active Glyph** | `char` | `#` | The character that marks a playing part. |
     | **On Text Changed** | `UnityEvent<string>` | | Raised with the new 20-character text. |
 
     The readout finds a new instance by itself if the player rebuilds its synths (for example after an audio device change). To display a synth that isn't created from an asset, call `SetSynthesizer(synth)`; `Text` returns what it shows now.
   </Tab>
-  <Tab title="From code: MT32Display" icon="code">
-    `MT32Display` is a small main-thread helper around a running synth. `Poll()` returns true only when the text or the part activity changed, so you rebuild the string only when needed.
+  <Tab title="From code: LADisplay" icon="code">
+    `LADisplay` is a small main-thread helper around a running synth. `Poll()` returns true only when the text or the part activity changed, so you rebuild the string only when needed.
 
     ```csharp LcdLabel.cs
     using StefanWebb.Sound;
@@ -393,22 +393,22 @@ How writes to the display area behave:
 
     public class LcdLabel : MonoBehaviour
     {
-        [SerializeField] MT32SynthesizerAsset mt32;
+        [SerializeField] LASynthesizerAsset la;
         [SerializeField] TMP_Text label;   // use a monospaced font for the authentic look
 
-        MT32Display _display;
+        LADisplay _display;
 
         void Update()
         {
-            if (mt32.TryGetRunningInstance(out var synth) && (_display == null || _display.Synthesizer != synth))
-                _display = new MT32Display(synth);
+            if (la.TryGetRunningInstance(out var synth) && (_display == null || _display.Synthesizer != synth))
+                _display = new LADisplay(synth);
             if (_display != null && _display.Poll())
                 label.text = _display.GetTextWithActivity('#');
         }
     }
     ```
 
-    `MT32Display.For(source.SynthesizerInstance)` wraps any `ISynthesizer` and returns null if it isn't an LA synth. `Text`, `Mode`, `ChangeCount`, `GetPartActivity(part)` and `ActivityMask` expose the rest, and `ShowMessage(text)` writes to the display from the main thread.
+    `LADisplay.For(source.SynthesizerInstance)` wraps any `ISynthesizer` and returns null if it isn't an LA synth. `Text`, `Mode`, `ChangeCount`, `GetPartActivity(part)` and `ActivityMask` expose the rest, and `ShowMessage(text)` writes to the display from the main thread.
   </Tab>
 </Tabs>
 
@@ -421,7 +421,7 @@ For an authentic panel, use a monospaced font and the Inspector's colours: amber
 For allocation-free polling, `synth.DisplayChangeCount` increments whenever the text changes and `synth.Lcd.CopyTo(span)` copies the 20 characters into a `Span<char>` you own. `DisplayText` allocates a new string only when the text changed. All of these are safe from any thread.
 
 <Note>
-Display text isn't published on the event bus. Poll it with `MT32Display`, or use the **MT-32 Display Readout** component's UnityEvent, and raise your own event from there if other systems need it.
+Display text isn't published on the event bus. Poll it with `LADisplay`, or use the **MT-32 Display Readout** component's UnityEvent, and raise your own event from there if other systems need it.
 </Note>
 
 ## Loading .syx setup files
@@ -458,15 +458,15 @@ public class SendSetup : MonoBehaviour
 
 ### The shipped examples
 
-`Packages/com.stefanwebb.sound/SoundBanks/MT32/` contains three example files built with `MT32SysEx`:
+`Packages/com.stefanwebb.sound/SoundBanks/LA/` contains three example files built with `LASysEx`:
 
 | File | Size | Contents |
 |---|---|---|
-| `MT32 Display Hello.syx` | 30 bytes | One message: `Hello from Sonority!` on the LCD |
-| `MT32 All Parameters Reset.syx` | 11 bytes | `F0 41 10 16 12 7F 00 00 01 00 F7`, the reset message |
-| `MT32 Example Setup.syx` | 1205 bytes | A complete game-style setup, decoded below |
+| `LA Display Hello.syx` | 30 bytes | One message: `Hello from Sonority!` on the LCD |
+| `LA All Parameters Reset.syx` | 11 bytes | `F0 41 10 16 12 7F 00 00 01 00 F7`, the reset message |
+| `LA Example Setup.syx` | 1205 bytes | A complete game-style setup, decoded below |
 
-`MT32 Example Setup.syx` contains 14 messages:
+`LA Example Setup.syx` contains 14 messages:
 
 | # | Address | Data | Meaning |
 |---|---|---|---|
@@ -487,9 +487,9 @@ public class SendSetup : MonoBehaviour
 
 - **Timbre Editor**: design timbres, collect them into timbre memory slots and patches, add a display message and **Save Setup .syx…**. See [the Timbre Editor](/synthesizers/la/guide#the-timbre-editor).
 - **Inspector → SysEx Tools → Export Setup Dump (.syx)…**: save the running synth's memory, including anything a MIDI file uploaded, as a setup file.
-- **In code**: build a list of messages with the builders (or `MT32SysEx.CreateDump(memory, content)` for a whole memory image) and write `MT32SysEx.Concat(messages)` to a `.syx` file. The [adventure-game recipe](/cookbook/adventure-game-mt32) has an editor script that does this.
+- **In code**: build a list of messages with the builders (or `LASysEx.CreateDump(memory, content)` for a whole memory image) and write `LASysEx.Concat(messages)` to a `.syx` file. The [adventure-game recipe](/cookbook/adventure-game-la) has an editor script that does this.
 
-`MT32DumpContent` chooses what `CreateDump` includes: `TimbreMemory`, `PatchMemory`, `RhythmSetup`, `System` and `Parts` (patch temp and timbre temp), or the combinations `Setup` (everything except parts, the default) and `All`.
+`LADumpContent` chooses what `CreateDump` includes: `TimbreMemory`, `PatchMemory`, `RhythmSetup`, `System` and `Parts` (patch temp and timbre temp), or the combinations `Setup` (everything except parts, the default) and `All`.
 
 ## Pacing
 
@@ -506,7 +506,7 @@ Order still matters within a setup: the synth applies messages exactly in the or
   <Card title="Presets and rhythm map" icon="list-music" href="/synthesizers/la/presets">
     Preset names and numbers, rhythm timbres and the default kit.
   </Card>
-  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-mt32">
+  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-la">
     Put it all together: a boot setup, an LCD message in UI, music per room.
   </Card>
   <Card title="LA synth guide" icon="monitor-speaker" href="/synthesizers/la/guide">

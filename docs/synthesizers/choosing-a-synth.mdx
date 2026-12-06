@@ -65,7 +65,7 @@ flowchart TD
 | | SoundFont sampler | DX7 FM | MT-32 LA | OPL / AdLib | Chiptune PSG |
 | --- | --- | --- | --- | --- | --- |
 | **Create menu** | Synthesizers > SoundFont Sampler | Synthesizers > DX7 FM | Synthesizers > MT-32 LA | Synthesizers > OPL FM (AdLib) | Synthesizers > Chiptune PSG |
-| **Asset** | `SoundFontSynthesizerAsset` | `DX7SynthesizerAsset` | `MT32SynthesizerAsset` | `OPLSynthesizerAsset` | `ChipSynthesizerAsset` |
+| **Asset** | `SoundFontSynthesizerAsset` | `DX7SynthesizerAsset` | `LASynthesizerAsset` | `OPLSynthesizerAsset` | `ChipSynthesizerAsset` |
 | **Built-in sounds** | Sonority GM | Sonority FM 1 and 2 | 128 presets + rhythm kit | Sonority FM-AdLib GM | Sonority Chip |
 | **Bring your own** | `.sf2`, `.dls`, AudioClips | DX7 `.syx` banks | SysEx setups (`.syx`) | `.sbi`, `.ibk`, `.op2`, `.wopl` | Instruments on the asset |
 | **Authenticity switch** | Interpolation `None` for grit | **Vintage Mode** (12-bit DAC) | **Partial Limit** (32 partials) | **Render Mode** Authentic, chip voice budget | **Mode** Authentic, output filter |
@@ -95,13 +95,13 @@ using UnityEngine;
 public sealed class HybridScore : MonoBehaviour
 {
     [SerializeField] private MidiPlayer player;
-    [SerializeField] private SynthesizerAsset chip, dx7, mt32, soundFont;
+    [SerializeField] private SynthesizerAsset chip, dx7, la, soundFont;
 
     private void Start()
     {
         player.Synthesizer = chip;                                          // channel 1 and anything unrouted
         player.ChannelOverrides.Add(new ChannelSynthOverride(2, 2, dx7));   // bass
-        player.ChannelOverrides.Add(new ChannelSynthOverride(3, 4, mt32));  // pads
+        player.ChannelOverrides.Add(new ChannelSynthOverride(3, 4, la));  // pads
         player.ChannelOverrides.Add(new ChannelSynthOverride(10, 10, soundFont)); // drums
         player.Rebuild();
     }

@@ -17,7 +17,7 @@ The LA synth's 128 preset timbres use the standard MT-32 instrument names and or
 | **Structures** | The structure of partials 1+2, and of partials 3+4 when the timbre uses them (S = synth, P = PCM; see [the 13 structures](/synthesizers/la/guide#the-13-structures)) |
 | **Partials** | How many partials each note uses from the [32-partial pool](/synthesizers/la/guide#partials-reserve-and-voice-allocation) |
 
-At reset, program *n* selects preset *n*. A game that writes its own patches can make any program select any timbre, including user timbres in timbre memory. `MT32Presets.Names[program]` returns a name and `MT32Presets.GetPreset(program)` an editable copy of the timbre.
+At reset, program *n* selects preset *n*. A game that writes its own patches can make any program select any timbre, including user timbres in timbre memory. `LAPresets.Names[program]` returns a name and `LAPresets.GetPreset(program)` an editable copy of the timbre.
 
 ## Preset timbres
 
@@ -282,7 +282,7 @@ The rhythm part plays rhythm timbres R-1 to R-46 (and user timbres from timbre m
 | R-22 | 85 | Lo Timbale | R-45 | 108 | Elec Kick |
 | R-23 | 86 | High Agogo | R-46 | 109 | Pedal HH |
 
-`MT32RhythmBank.GetName(index)` returns a name (index 0 = R-1) and `MT32RhythmBank.GetTimbre(index)` an editable copy.
+`LARhythmBank.GetName(index)` returns a name (index 0 = R-1) and `LARhythmBank.GetTimbre(index)` an editable copy.
 
 ## Rhythm key map
 
@@ -344,11 +344,11 @@ The default kit on the rhythm part (channel 10, index `9`). Keys not listed are 
 | 83 | B5 | Timpani | R-43 | 85 | C | on | Jingle Bell |
 | 84 | C6 | Taiko | R-44 | 90 | C | on | Belltree |
 
-Change a key with `MT32SysEx.RhythmKey(key, new MT32RhythmKey(timbre, level, pan, reverb))`, or read the defaults with `MT32RhythmBank.DefaultKey(key)`. In Play mode the asset's Inspector shows the live key map under **Rhythm Key Map**.
+Change a key with `LASysEx.RhythmKey(key, new LARhythmKey(timbre, level, pan, reverb))`, or read the defaults with `LARhythmBank.DefaultKey(key)`. In Play mode the asset's Inspector shows the live key map under **Rhythm Key Map**.
 
 ## General MIDI translation
 
-When **Translate Gm Programs** is on (see [Playing General MIDI files](/synthesizers/la/guide#playing-general-midi-files)), each GM program change is replaced by the closest preset from `MT32Presets.GmToMT32`:
+When **Translate Gm Programs** is on (see [Playing General MIDI files](/synthesizers/la/guide#playing-general-midi-files)), each GM program change is replaced by the closest preset from `LAPresets.GmToLA`:
 
 <Accordion title="GM program to MT-32 preset table" icon="languages">
 
@@ -423,7 +423,7 @@ When **Translate Gm Programs** is on (see [Playing General MIDI files](/synthesi
 
 ## PCM waves
 
-PCM partials play one of 128 waves from `MT32PcmBank.Shared`, generated in code at 32 kHz the first time an LA synth is created. Choose one with `MT32PartialParams.Pcm(wave)` and the `MT32Pcm` constants (for example `MT32Pcm.PianoAttack` or `MT32Pcm.ChoirAah`), or from the drop-down in the [Timbre Editor](/synthesizers/la/guide#the-timbre-editor).
+PCM partials play one of 128 waves from `LAPcmBank.Shared`, generated in code at 32 kHz the first time an LA synth is created. Choose one with `LAPartialParams.Pcm(wave)` and the `LAPcm` constants (for example `LAPcm.PianoAttack` or `LAPcm.ChoirAah`), or from the drop-down in the [Timbre Editor](/synthesizers/la/guide#the-timbre-editor).
 
 | Range | Contents |
 |---|---|

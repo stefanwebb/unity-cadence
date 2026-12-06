@@ -779,7 +779,7 @@ MonoBehaviour:
   viewCamera: {fileID: 140931596}
   town: {fileID: 821836993}
   soundFont: {fileID: 11400000, guid: 73bdf4da553f94e59964165d56148827, type: 2}
-  mt32: {fileID: 11400000, guid: ac6fa32446d0f44299570e1690ac542a, type: 2}
+  la: {fileID: 11400000, guid: ac6fa32446d0f44299570e1690ac542a, type: 2}
 --- !u!114 &970339964
 MonoBehaviour:
   m_ObjectHideFlags: 0

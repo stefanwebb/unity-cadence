@@ -20,13 +20,13 @@ namespace Sonority.Demos
         [SerializeField] private DemoShell shell;
         [SerializeField] private SynthesizerSource source;
         [SerializeField] private SynthesizerAsset dx7Asset;
-        [SerializeField] private SynthesizerAsset mt32Asset;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("mt32Asset")] private SynthesizerAsset laAsset;
         [SerializeField] private SynthesizerAsset oplAsset;
         [SerializeField] private SynthesizerAsset chipAsset;
         [SerializeField] private SynthesizerAsset soundFontAsset;
         [SerializeField] private SynthesizerAsset sineAsset;
-        [SerializeField] private SysExAsset mt32Setup;
-        [SerializeField] private SysExAsset mt32Reset;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("mt32Setup")] private SysExAsset laSetup;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("mt32Reset")] private SysExAsset laReset;
 
         private static readonly Key[] NoteKeys =
         {
@@ -54,9 +54,9 @@ namespace Sonority.Demos
         /// <summary>The scene shell.</summary>
         public DemoShell Shell => shell;
         /// <summary>MT-32 example setup SysEx.</summary>
-        public SysExAsset Mt32Setup => mt32Setup;
+        public SysExAsset LASetup => laSetup;
         /// <summary>MT-32 reset SysEx.</summary>
-        public SysExAsset Mt32Reset => mt32Reset;
+        public SysExAsset LAReset => laReset;
         /// <summary>Latest activity snapshot.</summary>
         public MidiActivitySnapshot Activity => _snap;
 
@@ -64,7 +64,7 @@ namespace Sonority.Demos
         {
             shell.EnsureBuilt();
             _panels.Add(new Dx7Panel(dx7Asset));
-            _panels.Add(new Mt32Panel(mt32Asset));
+            _panels.Add(new LAPanel(laAsset));
             _panels.Add(new OplPanel(oplAsset));
             _panels.Add(new ChipPanel(chipAsset));
             _panels.Add(new SoundFontPanel(soundFontAsset));

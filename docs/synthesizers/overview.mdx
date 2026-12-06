@@ -104,14 +104,14 @@ classDiagram
   ISynthesizer <|.. SynthesizerBase
   SynthesizerBase <|-- SoundFontSynthesizer
   SynthesizerBase <|-- DX7Synthesizer
-  SynthesizerBase <|-- MT32Synthesizer
+  SynthesizerBase <|-- LASynthesizer
   SynthesizerBase <|-- OPLSynthesizer
   SynthesizerBase <|-- ChipSynthesizer
   SynthesizerAsset ..> ISynthesizer : creates
 ```
 
 <Info>
-  The engines live in the engine-free core, each in its own namespace (`StefanWebb.Sound.Synths.SoundFont`, `.DX7`, `.MT32`, `.OPL`, `.Chip`). The assets that create them live in `StefanWebb.Sound`. See the [synthesizer engines reference](/api-reference/core/synths).
+  The engines live in the engine-free core, each in its own namespace (`StefanWebb.Sound.Synths.SoundFont`, `.DX7`, `.LA`, `.OPL`, `.Chip`). The assets that create them live in `StefanWebb.Sound`. See the [synthesizer engines reference](/api-reference/core/synths).
 </Info>
 
 ## Using a synthesizer
@@ -123,7 +123,7 @@ Every synth is configured by a `SynthesizerAsset`, a ScriptableObject you create
 | SoundFont sampler | **SoundFont Sampler** | `SoundFontSynthesizerAsset` | Sonority GM (leave **Sound Font** empty) | `.sf2`/`.dls` Inspector with preset preview |
 | Wave soundbank | **Wave Soundbank (AudioClips)** | `WaveSoundBankAsset` | Falls back to Sonority GM | Zone keyboard map, auditioning |
 | DX7-compatible FM | **DX7 FM** | `DX7SynthesizerAsset` | Sonority FM 1 and 2 | **Window > Sonority > DX7 Patch Editor** |
-| MT-32-style LA | **MT-32 LA** | `MT32SynthesizerAsset` | 128 preset timbres and a rhythm kit | LCD in the Inspector, **Window > Sonority > MT-32 Timbre Editor** |
+| MT-32-style LA | **MT-32 LA** | `LASynthesizerAsset` | 128 preset timbres and a rhythm kit | LCD in the Inspector, **Window > Sonority > MT-32 Timbre Editor** |
 | OPL / AdLib FM | **OPL FM (AdLib)** | `OPLSynthesizerAsset` | Sonority FM-AdLib GM | Bank assets (**OPL Bank (editable copy of built-in)**) |
 | Chiptune PSG | **Chiptune PSG** | `ChipSynthesizerAsset` | Sonority Chip | Instruments and macros on the asset |
 

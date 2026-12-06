@@ -108,7 +108,7 @@ Story-driven adventure games, with their long scenes and cinematic ambitions, em
     The MT-32's preset timbres were only a starting point. Because the module's memory was writable over SysEx, a game would send dozens of custom timbres and a rhythm setup before the title screen. Every game could have its own palette of sounds, designed by its composer. Early units had a small receive buffer and could fail with an overflow if data arrived too quickly, so games learned to pace their uploads.
   </Step>
   <Step title="Messages on the LCD">
-    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages, and you can mirror the display in your UI with the **MT-32 Display Readout** component (a UnityEvent with the new text) or by polling `MT32Display` from a script.
+    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages, and you can mirror the display in your UI with the **MT-32 Display Readout** component (a UnityEvent with the new text) or by polling `LADisplay` from a script.
   </Step>
   <Step title="Per-scene mixing over SysEx">
     Reverb mode, partial reserves and part levels could all be changed on the fly, so a cave could get a long hall and a cramped room a short one, without any extra hardware.
@@ -185,7 +185,7 @@ Sonority's LA synthesizer is a model of the *architecture*, not a copy of the ha
     A Roland-style address map with checksummed DT1 messages, reverb modes (room, hall, plate, tap delay) and the 20-character display.
   </Card>
   <Card title="Display messages in your UI" icon="monitor">
-    Text written to the display is mirrored on the main thread: wire the **MT-32 Display Readout** component's **On Text Changed** UnityEvent to a text label, or poll `MT32Display.Poll()` from a script. See [SysEx and the LCD display](/synthesizers/la/sysex-and-display#display-messages).
+    Text written to the display is mirrored on the main thread: wire the **MT-32 Display Readout** component's **On Text Changed** UnityEvent to a text label, or poll `LADisplay.Poll()` from a script. See [SysEx and the LCD display](/synthesizers/la/sysex-and-display#display-messages).
   </Card>
 </Columns>
 
@@ -202,7 +202,7 @@ Like every Sonority synth it derives from `SynthesizerBase`, renders allocation-
   <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
     The address map, setup files and display messages.
   </Card>
-  <Card title="An MT-32 adventure game" icon="castle" href="/cookbook/adventure-game-mt32">
+  <Card title="An MT-32 adventure game" icon="castle" href="/cookbook/adventure-game-la">
     Upload a setup, greet the player on the LCD and mix each room over SysEx.
   </Card>
   <Card title="MIDI in 5 minutes" icon="graduation-cap" href="/midi/midi-in-5-minutes">

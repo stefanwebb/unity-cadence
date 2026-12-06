@@ -136,7 +136,7 @@ namespace Sonority.Demos.Editor
             Set(c, "viewCamera", cam);
             Set(c, "town", player);
             Set(c, "soundFont", DemoSceneBuilder.Synth(a, "SoundFont"));
-            Set(c, "mt32", DemoSceneBuilder.Synth(a, "MT-32"));
+            Set(c, "la", DemoSceneBuilder.Synth(a, "MT-32"));
             Set(director, "switchFade", 0.5f);
         }
 

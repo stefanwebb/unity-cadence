@@ -1,0 +1,280 @@
+---
+title: "An adventure-game MT-32 score"
+sidebarTitle: "Adventure-game MT-32"
+description: "Recreate the late-80s adventure game experience: upload custom timbres at boot, print the title on the LCD and in your UI, and change music and reverb room by room."
+icon: "monitor-speaker"
+---
+
+export const Lcd = ({ text = "", theme = "amber", caption }) => {
+  const c = theme === "green"
+    ? { bg: "#0C1C0C", lit: "#9CFF57", unlit: "#172E15", frame: "#050D05" }
+    : { bg: "#1C0F02", lit: "#FFB32E", unlit: "#301D07", frame: "#0D0701" };
+  const cells = (text + "                    ").slice(0, 20).split("");
+  return (
+    <div style={{ margin: "1.25rem 0", padding: "14px 16px", borderRadius: "14px", background: "linear-gradient(180deg, #3a3a44 0%, #1c1c22 100%)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.3)" }}>
+      <div style={{ padding: "9px", borderRadius: "8px", background: c.frame, boxShadow: "inset 0 2px 8px rgba(0,0,0,0.85)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(20, minmax(0, 1fr))", gap: "3px", padding: "9px 11px", borderRadius: "4px", background: c.bg }}>
+          {cells.map((ch, i) => (
+            <span key={i} style={{ display: "block", textAlign: "center", background: c.unlit, color: c.lit, borderRadius: "2px", fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontWeight: 600, fontSize: "clamp(0.6rem, 2.1vw, 1.2rem)", lineHeight: 1.75, textShadow: "0 0 6px " + c.lit }}>{ch === " " ? " " : ch}</span>
+          ))}
+        </div>
+      </div>
+      {caption ? <div style={{ marginTop: "8px", fontSize: "0.8rem", color: "#c4c4cf" }}>{caption}</div> : null}
+    </div>
+  );
+};
+
+In 1988 the most impressive moment of a PC adventure game often came before the title screen: the music module's display lit up with a greeting while the game quietly uploaded its own instruments, and then the score began, with harps and choirs that the PC speaker could never have made. This recipe recreates that whole experience with Sonority's [MT-32-style LA synth](/synthesizers/la/guide):
+
+- a **setup file** with custom timbres, a rhythm sound effect, a partial budget and a boot message, sent every time the synth starts;
+- the **LCD text** mirrored into your UI;
+- **room-by-room music**, with the reverb changing to suit each location;
+- a **thunderclap** played on the synth itself, the way games used spare drum keys for sound effects.
+
+<Lcd text="  THE LOST CRYPT" caption="What the player sees on boot: the setup's display message, mirrored from the synth." />
+
+## What you'll build
+
+```mermaid
+flowchart LR
+  ED["Editor script<br/>builds the setup"] --> SYX[("Adventure Setup.syx")]
+  SYX --> AS["MT-32 LA asset<br/>Startup Sys Ex"]
+  AS --> MP["MIDI Player<br/>(Music GameObject)"]
+  ROOMS["RoomMusic triggers"] -- "QueueSong + reverb + message" --> MP
+  SFX["Thunder"] -- "Note On, channel 10, key 87" --> MP
+  MP --> LCD["Synth LCD"]
+  LCD --> RO["MT-32 Display Readout"] --> UI["TextMeshPro label"]
+```
+
+You need Sonority [installed](/get-started/installation), a few MIDI files for your rooms (written for the MT-32 channel layout, see step 1), and TextMeshPro for the label.
+
+<Steps>
+  <Step title="Write (or pick) the score" icon="music">
+    MT-32 music uses MIDI channels **2–9 for parts 1–8** and **channel 10 for the rhythm part**. Compose in any sequencer with that layout, or build the songs in code with [`MidiBuilder`](/cookbook/compose-in-code). Import the `.mid` files into your project; each becomes a `MidiFileAsset` (see [the MIDI importer](/midi/importer)).
+
+    This recipe's setup gives the score two custom instruments. Put these program changes at the start of the matching channels, or leave the channels without program changes and the parts keep the uploaded timbres:
+
+    | Channel | Part | Instrument | Program (0-based) | In a 1–128 sequencer |
+    |---|---|---|---|---|
+    | 2 | 1 | Lute (custom) | 120 | 121 |
+    | 3 | 2 | Mist Pad (custom) | 121 | 122 |
+    | 4–9 | 3–8 | Any [preset](/synthesizers/la/presets) | 0–119 | 1–120 |
+    | 10 | Rhythm | Default kit; key 87 = thunder | | |
+
+    <Note>
+    Avoid a "GM System On" message at the start of the files. The LA synth ignores it by default (**Ignore Universal Sys Ex**), but other synths in your project may not.
+    </Note>
+  </Step>
+
+  <Step title="Build the setup file" icon="file-cog">
+    A game's MT-32 setup is just a list of SysEx messages. This editor script builds one with the `LASysEx` builders and saves it as a `.syx` file in your project. Put it in a folder named `Editor`.
+
+    ```csharp Assets/Editor/BuildAdventureSetup.cs
+    using System.Collections.Generic;
+    using System.IO;
+    using StefanWebb.Sound.Synths.LA;
+    using UnityEditor;
+
+    public static class BuildAdventureSetup
+    {
+        const string OutputPath = "Assets/Audio/LA/Adventure Setup.syx";
+
+        [MenuItem("Tools/Adventure/Build MT-32 Setup")]
+        static void Build()
+        {
+            // Part 1: a lute. A PCM guitar pluck for the attack, a filtered sawtooth for the body.
+            var lute = new LATimbre("Lute") { Structure12 = LAStructure.PS, PartialMask = 3 };
+            lute[0].Pcm(LAPcm.GuitarPluck).Level(95, 30)
+                   .AmpEnv(0, 60, 72, 80, 45, 100, 80, 50, 0);
+            lute[1].Saw().Filter(45, 4).FilterEnv(40, 0, 50, 60, 70, 40, 100, 60, 30, 10)
+                   .Level(55, 30).AmpEnv(0, 55, 70, 80, 45, 100, 70, 40, 0);
+
+            // Part 2: a misty pad. A choir loop plus two detuned, slowly swelling sawtooths.
+            var pad = new LATimbre("Mist Pad")
+            {
+                Structure12 = LAStructure.PS, Structure34 = LAStructure.SS, PartialMask = 7,
+            };
+            pad[0].Pcm(LAPcm.ChoirAah).Level(70, 10).AmpEnv(70, 70, 60, 60, 75, 85, 100, 95, 90);
+            pad[1].Saw().Filter(40, 6).Pitch(0, 6).Level(60, 10)
+                  .AmpEnv(66, 66, 60, 60, 74, 85, 100, 95, 90).Lfo(50, 6);
+            pad[2].Saw().Filter(40, 6).Pitch(0, -6).Level(60, 10)
+                  .AmpEnv(66, 66, 60, 60, 74, 85, 100, 95, 90).Lfo(47, 6);
+
+            // A sound effect for the rhythm part: pitched-down noise and cymbal, ringing out on its own.
+            var thunder = new LATimbre("Thunder") { Structure12 = LAStructure.PP, PartialMask = 3, NoSustain = true };
+            thunder[0].Pcm(LAPcm.PinkNoise).Pitch(-30, 0, LAKeyFollow.Fixed, false).Level(100, 10)
+                      .AmpEnv(10, 70, 85, 90, 80, 100, 70, 40, 0);
+            thunder[1].Pcm(LAPcm.Crash).Pitch(-24, 0, LAKeyFollow.Fixed, false).Level(70, 10)
+                      .AmpEnv(0, 85, 85, 85, 80, 100, 100, 100, 100);
+
+            var messages = new List<byte[]>
+            {
+                LASysEx.Reverb(LAReverbMode.Room, 4, 3),
+                // Parts 1-8, then rhythm: protect the lute, the pad and the drums.
+                LASysEx.PartialReserve(new byte[] { 6, 10, 4, 4, 0, 0, 0, 0, 8 }),
+
+                // Timbres into memory, and programs 120/121 pointing at them...
+                LASysEx.TimbreMemory(0, lute),
+                LASysEx.PatchMemory(120, new LAPatch(LATimbreGroup.Memory, 0)),
+                LASysEx.TimbreMemory(1, pad),
+                LASysEx.PatchMemory(121, new LAPatch(LATimbreGroup.Memory, 1)),
+                // ...and straight into parts 1 and 2, so they play them even without a program change.
+                LASysEx.TimbreTemp(0, lute),
+                LASysEx.TimbreTemp(1, pad),
+
+                // Thunder in memory slot I-3, on rhythm key 87 (timbre values 0-63 = timbre memory).
+                LASysEx.TimbreMemory(2, thunder),
+                LASysEx.RhythmKey(87, new LARhythmKey(2, 100, 7, true)),
+
+                // Last, the boot message.
+                LASysEx.DisplayMessage("  THE LOST CRYPT"),
+            };
+
+            Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
+            File.WriteAllBytes(OutputPath, LASysEx.Concat(messages));
+            AssetDatabase.ImportAsset(OutputPath);
+        }
+    }
+    ```
+
+    Run **Tools → Adventure → Build MT-32 Setup**. `Assets/Audio/LA/Adventure Setup.syx` appears, imported as a `SysExAsset`.
+
+    <Callout icon="lightbulb">
+    Prefer designing sounds by ear? The [Timbre Editor](/synthesizers/la/guide#the-timbre-editor) (**Window → Sonority → MT-32 Timbre Editor**) auditions timbres on the running synth and saves the same kind of setup file. Or start from the shipped `LA Example Setup.syx`, which is [decoded here](/synthesizers/la/sysex-and-display#the-shipped-examples).
+    </Callout>
+  </Step>
+
+  <Step title="Create the synth and the music player" icon="monitor-speaker">
+    1. **Create → Sonority → Synthesizers → MT-32 LA**, and name the asset `Adventure MT-32`.
+    2. Add `Adventure Setup.syx` to its **Startup Sys Ex** list. Leave **Channel Mapping** on *Standard*.
+    3. Create a `Music` GameObject with an **Audio Source** and a **MIDI Player**. Set the player's **Synthesizer** to `Adventure MT-32`, its **Song** to the title theme, and leave **Loop** and **Play On Awake** on.
+
+    The setup is sent after every reset of the synth: when the player creates it, and again if the player rebuilds it after an audio device change. The synth applies its startup setup as part of the reset, before it renders any audio, so the uploads are in place before the first note and no pacing is needed.
+
+    Press Play and select the asset: the Inspector's LCD shows the boot message, and **Parts (live)** lists part 1 as `Lute` and part 2 as `Mist Pad`.
+  </Step>
+
+  <Step title="Show the LCD in your UI" icon="monitor">
+    Create a TextMeshPro text (a monospaced font looks the part). On any GameObject, add **Add Component → Sonority → MT-32 Display Readout**:
+
+    | Field | Set to |
+    |---|---|
+    | **Synthesizer Asset** | `Adventure MT-32` |
+    | **Show Part Activity** | on, to light up the part digits on the status line |
+    | **On Text Changed** | your text component → `text` (under *Dynamic string*) |
+
+    The readout raises **On Text Changed** on the main thread whenever the 20 characters change, so the label shows the boot message, then every message a room sends.
+
+    <Lcd text="  THE LOST CRYPT" theme="green" caption="Style the label like the hardware: amber #FFB32E on #1C0F02, or green #9CFF57 on #0C1C0C." />
+  </Step>
+
+  <Step title="Change music and reverb room by room" icon="door-open">
+    Put a trigger collider on each room and add this component. When the player walks in, it queues the room's song to start at the next bar, switches the reverb, and prints the room's name on the LCD.
+
+    ```csharp RoomMusic.cs
+    using StefanWebb.Sound;
+    using StefanWebb.Sound.Midi;
+    using StefanWebb.Sound.Synths.LA;
+    using UnityEngine;
+
+    [RequireComponent(typeof(Collider))]
+    public class RoomMusic : MonoBehaviour
+    {
+        [SerializeField] MidiPlayer player;
+        [SerializeField] MidiFileAsset song;
+        [SerializeField] TransitionTiming timing = TransitionTiming.NextBar;
+
+        [Header("MT-32")]
+        [SerializeField] LAReverbMode reverbMode = LAReverbMode.Room;
+        [SerializeField, Range(0, 7)] int reverbTime = 4;
+        [SerializeField, Range(0, 7)] int reverbLevel = 3;
+        [SerializeField] string lcdMessage = "";   // up to 20 characters
+
+        static RoomMusic _current;
+        byte[] _reverb, _message;
+
+        void Awake()
+        {
+            // Build the SysEx once; sending a cached array doesn't allocate.
+            _reverb = LASysEx.Reverb(reverbMode, reverbTime, reverbLevel);
+            if (!string.IsNullOrEmpty(lcdMessage)) _message = LASysEx.DisplayMessage(lcdMessage);
+        }
+
+        void OnTriggerEnter(Collider other)
+        {
+            if (other.CompareTag("Player")) Enter();
+        }
+
+        public void Enter()
+        {
+            if (_current == this) return;
+            _current = this;
+
+            if (song != null && player.Song != song)
+                player.QueueSong(song, timing);   // seamless switch at the next bar
+            player.SendSysEx(_reverb);
+            if (_message != null) player.SendSysEx(_message);
+        }
+    }
+    ```
+
+    Some settings that suit classic locations:
+
+    | Room | Reverb | Time | Level | LCD message |
+    |---|---|---|---|---|
+    | Village square | `Room` | 3 | 2 | `Market day` |
+    | Tavern | `Room` | 2 | 3 | `The Prancing Goat` |
+    | Cathedral | `Hall` | 7 | 5 | `Sanctuary` |
+    | Crypt | `Hall` | 5 | 6 | `Entering the crypt` |
+    | Canyon | `TapDelay` | 6 | 4 | `Echo Canyon` |
+
+    <Lcd text="Entering the crypt" caption="A room's message replaces the whole line and stays until the next one." />
+
+    <Warning>
+    Changing the reverb **mode** clears the reverb, so a tail that is still ringing stops. Moving between two `Room` spaces (or two `Hall` ones) only changes time and level and is seamless. If a mode change sounds abrupt, set **Timing** to `Immediate` so the cut lands with the new music, or keep neighbouring rooms on the same mode.
+    </Warning>
+  </Step>
+
+  <Step title="Thunder on cue" icon="cloud-lightning">
+    The setup put a thunder timbre on rhythm key 87. Any Note On for that key on channel 10 (index `9`) plays it through the synth, mixed and reverberated with the music:
+
+    ```csharp Thunder.cs
+    using StefanWebb.Sound;
+    using StefanWebb.Sound.Midi;
+    using UnityEngine;
+
+    public class Thunder : MonoBehaviour
+    {
+        [SerializeField] MidiPlayer player;
+
+        // Rhythm part = channel index 9; key 87 = the uploaded Thunder timbre.
+        static readonly MidiMessage Strike = MidiMessage.NoteOn(9, 87, 120);
+
+        public void Play() => player.Send(Strike);   // call from a lightning flash, an animation event...
+    }
+    ```
+
+    No Note Off is needed: the timbre uses the *no sustain* envelope, so it rings out on its own, and the rhythm part's reserve of 8 partials keeps a busy score from silencing it.
+  </Step>
+
+  <Step title="Check the partial budget" icon="gauge">
+    Walk through every room in Play mode with the synth asset selected. The status line under the LCD shows `Running: n/32 partials, d dropped`. If notes drop, give the part that loses them a bigger reserve in the setup file (the values must total 32 or less), use leaner presets for accompaniment, or voice chords more tightly. See [partials, reserve and voice allocation](/synthesizers/la/guide#partials-reserve-and-voice-allocation).
+  </Step>
+</Steps>
+
+## Going further
+
+<Columns cols={2}>
+  <Card title="Adaptive MIDI" icon="git-branch" href="/adaptive-music/interactive-midi">
+    Branch and jump within one song at markers, in the style of iMUSE, instead of swapping whole songs.
+  </Card>
+  <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
+    Every builder, data requests, and how display messages behave.
+  </Card>
+  <Card title="Presets and rhythm map" icon="list-music" href="/synthesizers/la/presets">
+    Choose presets for parts 3–8 and see what's on every drum key.
+  </Card>
+  <Card title="LA synthesis and the MT-32" icon="graduation-cap" href="/synthesizers/la/la-synthesis">
+    The history behind the sound, and why games printed messages on the display.
+  </Card>
+</Columns>

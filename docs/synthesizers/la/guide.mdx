@@ -81,13 +81,13 @@ If you're new to LA synthesis, read [Linear Arithmetic synthesis and the MT-32](
 | Reverb | Room, Hall, Plate and Tap delay, each with time 0–7 and level 0–7 |
 | SysEx | Roland DT1 (data set) and RQ1 (request), model ID `16h`, device ID `10h` by default |
 | Display | 20 characters: power-up message, status line, SysEx messages and error notices |
-| Namespace | `StefanWebb.Sound.Synths.MT32` (engine), `StefanWebb.Sound` (Unity components) |
+| Namespace | `StefanWebb.Sound.Synths.LA` (engine), `StefanWebb.Sound` (Unity components) |
 
 ## Create the synthesizer asset
 
 <Steps>
   <Step title="Create the asset" icon="file-plus">
-    In the Project window choose **Create → Sonority → Synthesizers → MT-32 LA**. Unity creates `MT-32 LA Synth.asset`, an `MT32SynthesizerAsset`. The package also ships a ready-made one at `Packages/com.stefanwebb.sound/SoundBanks/MT32/MT-32 LA Synth.asset` with the default settings.
+    In the Project window choose **Create → Sonority → Synthesizers → MT-32 LA**. Unity creates `MT-32 LA Synth.asset`, an `LASynthesizerAsset`. The package also ships a ready-made one at `Packages/com.stefanwebb.sound/SoundBanks/LA/MT-32 LA Synth.asset` with the default settings.
   </Step>
   <Step title="Assign it to a player" icon="play">
     Drag the asset into the **Synthesizer** field of a [MIDI Player](/midi/midi-player) to play songs through it, or of a [Synthesizer Source](/midi/synthesizer-source) to play notes from code. To use it for only some channels of a song, add it as a [channel override](/midi/channel-routing) instead.
@@ -105,9 +105,9 @@ If you're new to LA synthesis, read [Linear Arithmetic synthesis and the MT-32](
 | Field | Type | Default | Description |
 |---|---|---|---|
 | **Startup Sys Ex** | `List<SysExAsset>` | empty | `.syx` files sent in order after every reset of the synthesizer (when it is created, and on `ResetSynthesizer`): custom timbres, patches, rhythm setup, reverb and display messages. |
-| **Channel Mapping** | `MT32ChannelMapping` | `Standard` | `Standard`: parts 1–8 on MIDI channels 2–9, rhythm on 10 (the MT-32 default). `Alternate`: parts 1–8 on channels 1–8, rhythm on 10. |
+| **Channel Mapping** | `LAChannelMapping` | `Standard` | `Standard`: parts 1–8 on MIDI channels 2–9, rhythm on 10 (the MT-32 default). `Alternate`: parts 1–8 on channels 1–8, rhythm on 10. |
 | **Partial Limit** | `bool` | on | Enforce the 32-partial limit with partial reserve and note stealing, so dense music drops notes like the real unit. Off lifts the limit to 256 partials. |
-| **Reverb Mode** | `MT32ReverbMode` | `Room` | Reverb mode at reset. Music written for the MT-32 usually sets its own over SysEx. |
+| **Reverb Mode** | `LAReverbMode` | `Room` | Reverb mode at reset. Music written for the MT-32 usually sets its own over SysEx. |
 | **Reverb Time** | `int` 0–7 | `5` | Reverb time at reset. |
 | **Reverb Level** | `int` 0–7 | `3` | Reverb level at reset. 0 turns the reverb off. |
 | **Master Volume** | `int` 0–100 | `100` | The MT-32 master volume (system area) at reset. SysEx in the music may change it. |
@@ -132,25 +132,25 @@ The **Reverb Mode** to **Master Volume** fields are under a *Defaults at reset* 
     public class TitleMusic : MonoBehaviour
     {
         [SerializeField] MidiPlayer player;
-        [SerializeField] MT32SynthesizerAsset mt32;
+        [SerializeField] LASynthesizerAsset la;
         [SerializeField] MidiFileAsset titleTheme;
 
         void Start()
         {
-            player.Synthesizer = mt32;   // recreates the synths if the player is already running
+            player.Synthesizer = la;   // recreates the synths if the player is already running
             player.Play(titleTheme);
         }
     }
     ```
   </Tab>
   <Tab title="Synthesizer Source" icon="keyboard-music">
-    ```csharp Mt32Chime.cs
+    ```csharp LAChime.cs
     using System.Collections;
     using StefanWebb.Sound;
     using UnityEngine;
 
     // Put a SynthesizerSource with the MT-32 LA asset on the same GameObject.
-    public class Mt32Chime : MonoBehaviour
+    public class LAChime : MonoBehaviour
     {
         [SerializeField] SynthesizerSource source;
 
@@ -174,15 +174,15 @@ The **Reverb Mode** to **Master Volume** fields are under a *Defaults at reset* 
   <Tab title="Core engine (no Unity)" icon="box">
     ```csharp OfflineRender.cs
     using StefanWebb.Sound.Midi;
-    using StefanWebb.Sound.Synths.MT32;
+    using StefanWebb.Sound.Synths.LA;
 
     public static class OfflineRender
     {
         public static void RenderOneSecond(float[] left, float[] right)   // 48 000 samples each
         {
-            var synth = new MT32Synthesizer { ChannelMapping = MT32ChannelMapping.Standard };
+            var synth = new LASynthesizer { ChannelMapping = LAChannelMapping.Standard };
             synth.Initialize(48000);
-            synth.ProcessSysEx(MT32SysEx.Reverb(MT32ReverbMode.Hall, 5, 4));
+            synth.ProcessSysEx(LASysEx.Reverb(LAReverbMode.Hall, 5, 4));
             synth.ProcessMidiMessage(MidiMessage.ProgramChange(1, 48));   // part 1: Str Sect 1
             synth.ProcessMidiMessage(MidiMessage.NoteOn(1, 60, 100));
             synth.Render(left, right);   // adds into the buffers
@@ -270,24 +270,24 @@ Each timbre has a structure for partials 1 and 2 and another for partials 3 and 
 | 12 | 11 | PCM | PCM | Ring modulation only |
 | 13 | 12 | Synth | Synth | Stereo: first partial left, second right |
 
-In code these are the constants of `MT32Structure` (`SS`, `SRingS`, `PS`, `PRingS`, `SP`, `SRingP`, `PP`, `PRingP`, `RingSS`, `RingPS`, `RingSP`, `RingPP`, `SSStereo`).
+In code these are the constants of `LAStructure` (`SS`, `SRingS`, `PS`, `PRingS`, `SP`, `SRingP`, `PP`, `PRingP`, `RingSS`, `RingPS`, `RingSP`, `RingPP`, `SSStereo`).
 
 ### Editing a timbre in code
 
-`MT32Timbre` and `MT32PartialParams` wrap the 246-byte layout with setters that take musical values. Start from a preset or from scratch, then send it to the synth (see [uploading a custom timbre](/synthesizers/la/sysex-and-display#upload-a-custom-timbre)):
+`LATimbre` and `LAPartialParams` wrap the 246-byte layout with setters that take musical values. Start from a preset or from scratch, then send it to the synth (see [uploading a custom timbre](/synthesizers/la/sysex-and-display#upload-a-custom-timbre)):
 
 ```csharp DarkBrass.cs
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 
 public static class DarkBrass
 {
     public static byte[] Build()
     {
-        var brass = MT32Presets.GetPreset(24);       // A25 "Syn Brass1", an editable copy
+        var brass = LAPresets.GetPreset(24);       // A25 "Syn Brass1", an editable copy
         brass.Name = "DarkBrass";
         brass[0].Filter(35, 8);                       // partial 1: lower cutoff, some resonance
         brass[1].Lfo(55, 12);                         // partial 2: a little vibrato
-        return MT32SysEx.TimbreTemp(3, brass);        // part 4 plays it from its next note
+        return LASysEx.TimbreTemp(3, brass);        // part 4 plays it from its next note
     }
 }
 ```
@@ -332,7 +332,7 @@ flowchart LR
   end
 ```
 
-The mapping lives in the system area, so music can also change it over SysEx with `MT32SysEx.MidiChannels`, part by part. Any part can be switched off (channel value 16) or share a channel with another part to layer two sounds. Setting the mapping in the Inspector writes the system area and re-applies it after every reset.
+The mapping lives in the system area, so music can also change it over SysEx with `LASysEx.MidiChannels`, part by part. Any part can be switched off (channel value 16) or share a channel with another part to layer two sounds. Setting the mapping in the Inspector writes the system area and re-applies it after every reset.
 
 <Callout icon="lightbulb">
 In the standard mapping nothing listens on MIDI channel 1. If a song sounds like it's missing its melody, check which channels it actually uses (the [MIDI importer](/midi/importer) lists them per track) and switch to the alternate mapping if it starts on channel 1.
@@ -344,7 +344,7 @@ The MT-32 predates General MIDI: its presets are in a different order and it has
 
 <Tabs>
   <Tab title="Translate GM programs" icon="languages">
-    Tick **Translate Gm Programs** and choose the **Alternate** channel mapping. Program changes are then treated as GM program numbers and mapped to the closest preset with `MT32Presets.GmToMT32` (GM 40 "Violin" plays "Violin 1", GM 33 "Electric Bass (finger)" plays "Elec Bass1", and so on; the [full table](/synthesizers/la/presets#general-midi-translation) is on the presets page). Channels 1–8 play on parts 1–8 and channel 10 on the rhythm part, whose default kit follows the GM drum positions for most common drums.
+    Tick **Translate Gm Programs** and choose the **Alternate** channel mapping. Program changes are then treated as GM program numbers and mapped to the closest preset with `LAPresets.GmToLA` (GM 40 "Violin" plays "Violin 1", GM 33 "Electric Bass (finger)" plays "Elec Bass1", and so on; the [full table](/synthesizers/la/presets#general-midi-translation) is on the presets page). Channels 1–8 play on parts 1–8 and channel 10 on the rhythm part, whose default kit follows the GM drum positions for most common drums.
 
     Channels 9 and 11–16 have no part. Route them to another synth with a [channel override](/midi/channel-routing), for example to the [SoundFont sampler](/synthesizers/soundfont/guide).
   </Tab>
@@ -382,7 +382,7 @@ Set the reserve over SysEx to match your arrangement:
 
 ```csharp PartialBudget.cs
 using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.MT32;
+using StefanWebb.Sound.Synths.LA;
 using UnityEngine;
 
 public class PartialBudget : MonoBehaviour
@@ -392,11 +392,11 @@ public class PartialBudget : MonoBehaviour
     // Parts 1-8, then rhythm. Strings on part 2 get 12, drums 8.
     static readonly byte[] Reserve = { 4, 12, 4, 2, 2, 0, 0, 0, 8 };
 
-    void Start() => player.SendSysEx(MT32SysEx.PartialReserve(Reserve));
+    void Start() => player.SendSysEx(LASysEx.PartialReserve(Reserve));
 }
 ```
 
-To see what's happening, select the synth asset in Play mode: the Inspector shows `Running: 24/32 partials, 3 dropped, 41 SysEx` and, under **Parts (live)**, each part's partials in use against its reserve. From code, `MT32Synthesizer` exposes `ActivePartialCount`, `ActiveNoteCount`, `GetPartPartialCount(part)`, `DroppedNoteCount` and `PartialLimit`.
+To see what's happening, select the synth asset in Play mode: the Inspector shows `Running: 24/32 partials, 3 dropped, 41 SysEx` and, under **Parts (live)**, each part's partials in use against its reserve. From code, `LASynthesizer` exposes `ActivePartialCount`, `ActiveNoteCount`, `GetPartPartialCount(part)`, `DroppedNoteCount` and `PartialLimit`.
 
 <Warning>
 Unticking **Partial Limit** raises the pool to 256 partials and ignores the reserve. Dense scores stop dropping notes, but they no longer sound the way their composers heard them, and CPU use grows with the number of sounding partials.
@@ -404,7 +404,7 @@ Unticking **Partial Limit** raises the pool to 256 partials and ignores the rese
 
 ## Reverb
 
-One stereo reverb is shared by everything. Each part's patch has a reverb switch, and each rhythm key has its own. The mode, time and level live in the system area: set defaults in the Inspector, and change them from the music or from game code with `MT32SysEx.Reverb`.
+One stereo reverb is shared by everything. Each part's patch has a reverb switch, and each rhythm key has its own. The mode, time and level live in the system area: set defaults in the Inspector, and change them from the music or from game code with `LASysEx.Reverb`.
 
 | Mode | Value | Character | Time 0 → 7 |
 |---|---|---|---|
@@ -416,7 +416,7 @@ One stereo reverb is shared by everything. Each part's patch has a reverb switch
 Level 0 turns the reverb off; levels 1–7 raise the wet signal. The reverb keeps running after notes end, so tails ring out naturally.
 
 ```csharp
-player.SendSysEx(MT32SysEx.Reverb(MT32ReverbMode.Hall, 6, 5));   // a big cave
+player.SendSysEx(LASysEx.Reverb(LAReverbMode.Hall, 6, 5));   // a big cave
 ```
 
 <Note>
@@ -439,7 +439,7 @@ Changing the reverb **mode** clears the reverb's delay lines, so a tail that is 
 | CC 121 | Resets controllers. |
 | SysEx | MT-32 DT1 and RQ1 for this unit's device ID. GM/GS/XG resets and universal master volume are ignored by default. |
 
-Bank select, aftertouch and NRPNs have no effect. RPN messages are received, but the bend range comes from the **patch**, so to change it write the patch's bender range over SysEx (`MT32SysEx.PatchTemp` or `MT32SysEx.PatchMemory` with `MT32Patch.BenderRange`).
+Bank select, aftertouch and NRPNs have no effect. RPN messages are received, but the bend range comes from the **patch**, so to change it write the patch's bender range over SysEx (`LASysEx.PatchTemp` or `LASysEx.PatchMemory` with `LAPatch.BenderRange`).
 
 ## Editor tools
 
@@ -501,13 +501,13 @@ Open **Window → Sonority → MT-32 Timbre Editor** (or the button in the Inspe
 
 <Columns cols={2}>
   <Card title="Warm up during loading" icon="timer">
-    The PCM bank and presets are generated once per process (about 0.1–0.3 s) and shared by every instance. The asset does this on the main thread when it creates a synth; call `MT32Synthesizer.WarmUp()` on a loading screen, or from a worker thread, so the first song doesn't hitch.
+    The PCM bank and presets are generated once per process (about 0.1–0.3 s) and shared by every instance. The asset does this on the main thread when it creates a synth; call `LASynthesizer.WarmUp()` on a loading screen, or from a worker thread, so the first song doesn't hitch.
   </Card>
   <Card title="Keep the limit on" icon="gauge">
     CPU scales with sounding partials. The 32-partial limit bounds the worst case; lifting it to 256 removes that bound.
   </Card>
   <Card title="Build SysEx once" icon="package">
-    The `MT32SysEx` builders allocate a new array per message. Build the messages you send often (reverb per room, display text) once and keep them.
+    The `LASysEx` builders allocate a new array per message. Build the messages you send often (reverb per room, display text) once and keep them.
   </Card>
   <Card title="Allocation-free audio" icon="cpu">
     Rendering, MIDI and SysEx handling don't allocate on the audio thread. The partial pool, notes and reverb buffers are allocated once when the synth is initialized.
@@ -526,7 +526,7 @@ Open **Window → Sonority → MT-32 Timbre Editor** (or the button in the Inspe
   <Card title="Address map" icon="map" href="/synthesizers/la/address-map">
     Every implemented address and byte layout.
   </Card>
-  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-mt32">
+  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-la">
     A boot setup, a message on the LCD and room-by-room music.
   </Card>
 </Columns>

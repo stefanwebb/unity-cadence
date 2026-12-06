@@ -81,7 +81,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
 
     - The **front-panel LCD**, drawn large, with a light for each of the 8 parts and the rhythm part. **Green / amber LCD** switches the backlight colour.
     - **Display messages**: *Insert Disk 2*, *Loading...*, *Game saved.*, *Thank you for playing* and *Sonority LA Synth*, or type up to 20 characters of your own and click **Send**. Each one is a Roland SysEx message to address `20 00 00`.
-    - **Load MT32 Example Setup.syx** uploads a game-style setup. It sets Hall reverb and partial reserves, puts four custom timbres (*SpaceBass*, *GlassPad*, *Laser*, *Thunder*) on programs 125 to 128, and adds two sound effects to rhythm keys. **FX: Laser (key 86)** and **FX: Thunder (key 87)** play them. **All parameters reset** puts everything back.
+    - **Load LA Example Setup.syx** uploads a game-style setup. It sets Hall reverb and partial reserves, puts four custom timbres (*SpaceBass*, *GlassPad*, *Laser*, *Thunder*) on programs 125 to 128, and adds two sound effects to rhythm keys. **FX: Laser (key 86)** and **FX: Thunder (key 87)** play them. **All parameters reset** puts everything back.
     - The **partial meter**. Each note uses 1 to 4 of the 32 partials. When you run out, notes get dropped, and the **Dropped notes** counter goes up.
   </Tab>
   <Tab title="OPL" icon="cpu">
@@ -133,7 +133,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
     Press <kbd>→</kbd> a few times to browse patches. Pick one with modulators, drag a violet operator's level down while you hold a note, and listen to the tone get purer. Then drag the **Algorithm** slider and watch the diagram redraw.
   </Step>
   <Step title="Be a 1990 adventure game">
-    Press <kbd>2</kbd> for the MT-32. Click **Insert Disk 2** and the LCD shows the message. Then click **Load MT32 Example Setup.syx**. A toast tells you how many SysEx messages were uploaded, and programs 125 to 128 in the browser change to `I-1 SpaceBass (custom)` and the other custom names. Play one, then click **FX: Thunder (key 87)**.
+    Press <kbd>2</kbd> for the MT-32. Click **Insert Disk 2** and the LCD shows the message. Then click **Load LA Example Setup.syx**. A toast tells you how many SysEx messages were uploaded, and programs 125 to 128 in the browser change to `I-1 SpaceBass (custom)` and the other custom names. Play one, then click **FX: Thunder (key 87)**.
   </Step>
   <Step title="Run out of partials">
     Still on the MT-32, hold as many keys as you can with a rich preset. Watch the partial meter fill to 32 and the **Dropped notes** counter climb. The real unit dropped notes the same way.
@@ -151,7 +151,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
 
 ## How it's built
 
-The scene has one `SynthesizerSource` on an `AudioSource`, routed to the Music bus. `SynthPlaygroundController` (`Scripts/Synth/SynthPlaygroundController.cs`) handles the keyboard, and each engine page is an `EnginePanel` subclass: `Dx7Panel`, `Mt32Panel`, `OplPanel`, `ChipPanel`, `SoundFontPanel` and `SinePanel`.
+The scene has one `SynthesizerSource` on an `AudioSource`, routed to the Music bus. `SynthPlaygroundController` (`Scripts/Synth/SynthPlaygroundController.cs`) handles the keyboard, and each engine page is an `EnginePanel` subclass: `Dx7Panel`, `LAPanel`, `OplPanel`, `ChipPanel`, `SoundFontPanel` and `SinePanel`.
 
 ### Loading an engine
 
@@ -203,23 +203,23 @@ private void TweakOp(int op, DX7OperatorParam param, int value)
 
 ### Talking to the MT-32
 
-Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.sound/SoundBanks/MT32/MT32 Example Setup.syx`:
+Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.sound/SoundBanks/LA/LA Example Setup.syx`:
 
-```csharp Scripts/Synth/Mt32Panel.cs
+```csharp Scripts/Synth/LAPanel.cs
 private void Show(string text)
 {
-    Host.Source.SendSysEx(MT32SysEx.DisplayMessage(text ?? ""));
+    Host.Source.SendSysEx(LASysEx.DisplayMessage(text ?? ""));
 }
 
 private void LoadSetup()
 {
-    if (Host.Mt32Setup == null) return;
-    foreach (var m in Host.Mt32Setup.GetMessages()) Host.Source.SendSysEx(m);
+    if (Host.LASetup == null) return;
+    foreach (var m in Host.LASetup.GetMessages()) Host.Source.SendSysEx(m);
     // ...
 }
 ```
 
-The page reads the LCD text, partial count, dropped notes and reverb settings back from the running `MT32Synthesizer` every frame, through properties like `DisplayText`, `ActivePartialCount` and `DroppedNoteCount`.
+The page reads the LCD text, partial count, dropped notes and reverb settings back from the running `LASynthesizer` every frame, through properties like `DisplayText`, `ActivePartialCount` and `DroppedNoteCount`.
 
 ### What you see is what you hear
 

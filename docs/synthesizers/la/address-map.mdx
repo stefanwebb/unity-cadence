@@ -43,23 +43,23 @@ Packed addresses are linear: the byte after `03 01 7F` is `03 02 00`, and adding
 
 | Helper | Returns |
 |---|---|
-| `MT32Address.Pack(aa, bb, cc)` / `Unpack(address, out aa, out bb, out cc)` | Packs or splits an address |
-| `MT32Address.ToHex(address)` | `"aa bb cc"` |
-| `MT32Address.PatchTempAddress(part, offset)` | Patch temp of part 0–7, or 8 for rhythm |
-| `MT32Address.RhythmKeyAddress(key, offset)` | Rhythm setup of key 24–108 |
-| `MT32Address.TimbreTempAddress(part, offset)` | Timbre temp of part 0–7 |
-| `MT32Address.PatchMemoryAddress(patch, offset)` | Patch memory entry 0–127 |
-| `MT32Address.TimbreMemoryAddress(slot, offset)` | Timbre memory slot 0–63 |
-| `MT32Address.SystemAddress(offset)` | System area |
-| `MT32Address.Decode(address, out index, out offset)` | The `MT32Area` an address falls in, the entry index (part, key, patch or slot) and the byte offset within it |
+| `LAAddress.Pack(aa, bb, cc)` / `Unpack(address, out aa, out bb, out cc)` | Packs or splits an address |
+| `LAAddress.ToHex(address)` | `"aa bb cc"` |
+| `LAAddress.PatchTempAddress(part, offset)` | Patch temp of part 0–7, or 8 for rhythm |
+| `LAAddress.RhythmKeyAddress(key, offset)` | Rhythm setup of key 24–108 |
+| `LAAddress.TimbreTempAddress(part, offset)` | Timbre temp of part 0–7 |
+| `LAAddress.PatchMemoryAddress(patch, offset)` | Patch memory entry 0–127 |
+| `LAAddress.TimbreMemoryAddress(slot, offset)` | Timbre memory slot 0–63 |
+| `LAAddress.SystemAddress(offset)` | System area |
+| `LAAddress.Decode(address, out index, out offset)` | The `LAArea` an address falls in, the entry index (part, key, patch or slot) and the byte offset within it |
 
-Offsets within entries are constants in `MT32PatchOffset`, `MT32SystemOffset`, `MT32TimbreOffset` and `MT32PartialOffset`.
+Offsets within entries are constants in `LAPatchOffset`, `LASystemOffset`, `LATimbreOffset` and `LAPartialOffset`.
 
 ## Memory areas
 
 <MemoryMap />
 
-| Area | `MT32Area` | First address | Last address | Layout |
+| Area | `LAArea` | First address | Last address | Layout |
 |---|---|---|---|---|
 | Patch temp | `PatchTemp` | `03 00 00` | `03 01 0F` | 9 entries × 16 bytes: parts 1–8, then rhythm |
 | Rhythm setup temp | `RhythmSetupTemp` | `03 01 10` | `03 03 63` | 85 keys × 4 bytes: keys 24–108 |
@@ -116,7 +116,7 @@ At reset, each melodic part holds the patch for its default program (see [defaul
 
 `05 00 00 + patch × 8`. Patch *n* is what program change *n* selects: patch 0 at `05 00 00`, patch 64 at `05 04 00`, patch 127 at `05 07 78`. Each entry is the first 8 bytes of the patch temp layout above (offsets 0–7). At reset, patch *n* selects group A number *n* for *n* below 64 and group B number *n* − 64 above, with a bend range of 12 and reverb on.
 
-`MT32Patch` reads and writes this layout with musical values: `MT32Patch.FromBytes(bytes)`, `patch.ToBytes()`, `MT32Patch.Default(program)`.
+`LAPatch` reads and writes this layout with musical values: `LAPatch.FromBytes(bytes)`, `patch.ToBytes()`, `LAPatch.Default(program)`.
 
 ## Rhythm setup
 
@@ -137,7 +137,7 @@ At reset, each melodic part holds the patch for its default program (see [defaul
 | 38 | `03 01 48` | 87 | `03 03 0C` |
 | 42 | `03 01 58` | 108 | `03 03 60` |
 
-`MT32RhythmKey` wraps the 4 bytes. The default values for every key are on the [presets page](/synthesizers/la/presets#rhythm-key-map).
+`LARhythmKey` wraps the 4 bytes. The default values for every key are on the [presets page](/synthesizers/la/presets#rhythm-key-map).
 
 ## Timbres
 
@@ -170,11 +170,11 @@ Slot I-*n* starts at `08` (2*n* − 2, in hex) `00`. At reset, timbre memory hol
 | 130–187 (`01 02`–`01 3B`) | | | Partial 3 |
 | 188–245 (`01 3C`–`01 75`) | | | Partial 4 |
 
-Partial *n* (0–3) starts at `MT32TimbreOffset.FirstPartial + n × MT32PartialParams.Size`, that is 14 + 58*n*.
+Partial *n* (0–3) starts at `LATimbreOffset.FirstPartial + n × LAPartialParams.Size`, that is 14 + 58*n*.
 
 ### Partial parameters
 
-The 58 bytes of each partial. **Shown as** is the value an editor displays (raw value plus an offset), as the Timbre Editor and `MT32Parameters.Partial` present it. Envelope times map 0–100 onto roughly 1 ms to 12 s on an exponential curve.
+The 58 bytes of each partial. **Shown as** is the value an editor displays (raw value plus an offset), as the Timbre Editor and `LAParameters.Partial` present it. Envelope times map 0–100 onto roughly 1 ms to 12 s on an exponential curve.
 
 | Offset | Hex | Group | Parameter | Raw | Shown as | Notes |
 |---|---|---|---|---|---|---|
@@ -220,7 +220,7 @@ The 58 bytes of each partial. **Shown as** is the value an editor displays (raw 
 | 54–56 | `36`–`38` | TVA ENV | Level 1–3 | 0–100 | | |
 | 57 | `39` | TVA ENV | Sustain Level | 0–100 | | |
 
-`MT32PartialParams` has fluent setters that take musical values for each group (`Square`, `Saw`, `Pcm`, `Pitch`, `Lfo`, `PitchEnv`, `Filter`, `FilterBias`, `FilterEnv`, `Level`, `LevelBias`, `AmpEnv`), plus an indexer for raw bytes. `MT32Parameters.Partial` describes every parameter (group, name, offset, maximum, display offset) for building your own editors.
+`LAPartialParams` has fluent setters that take musical values for each group (`Square`, `Saw`, `Pcm`, `Pitch`, `Lfo`, `PitchEnv`, `Filter`, `FilterBias`, `FilterEnv`, `Level`, `LevelBias`, `AmpEnv`), plus an indexer for raw bytes. `LAParameters.Partial` describes every parameter (group, name, offset, maximum, display offset) for building your own editors.
 
 ## System area
 
@@ -244,15 +244,15 @@ The reverb, master volume and channel defaults come from the synth asset's Inspe
 
 ## Reset
 
-Any write to `7F xx xx` restores all areas to their power-on values. `MT32SysEx.AllParametersReset()` sends `F0 41 10 16 12 7F 00 00 01 00 F7`.
+Any write to `7F xx xx` restores all areas to their power-on values. `LASysEx.AllParametersReset()` sends `F0 41 10 16 12 7F 00 00 01 00 F7`.
 
 ## Reading memory from code
 
 | API | Thread | Notes |
 |---|---|---|
-| `synth.EnqueueSysEx(MT32SysEx.Request(address, size))`, then `synth.TryDequeueReply(out reply)` | Any | RQ1 round trip; replies are DT1 messages with up to 256 data bytes each. See [data requests](/synthesizers/la/sysex-and-display#data-requests-rq1). |
+| `synth.EnqueueSysEx(LASysEx.Request(address, size))`, then `synth.TryDequeueReply(out reply)` | Any | RQ1 round trip; replies are DT1 messages with up to 256 data bytes each. See [data requests](/synthesizers/la/sysex-and-display#data-requests-rq1). |
 | `synth.ReadMemory(address, span)` | Audio thread | Reads up to `span.Length` bytes, stopping at the first unmapped address. Returns the number read. |
-| `synth.Memory` | Audio thread | The `MT32Memory` object: raw arrays per area (`PatchTemp`, `RhythmSetup`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`) and accessors such as `GetPatchTemp(part)`, `GetTimbreTemp(part)`, `GetPatch(n)`, `GetMemoryTimbre(slot)`, `GetRhythmKey(key)`, `Read` and `ReadByte`. Reading it from another thread is fine for display purposes, but values may be mid-update. |
+| `synth.Memory` | Audio thread | The `LAMemory` object: raw arrays per area (`PatchTemp`, `RhythmSetup`, `TimbreTemp`, `PatchMemory`, `TimbreMemory`, `System`, `Display`) and accessors such as `GetPatchTemp(part)`, `GetTimbreTemp(part)`, `GetPatch(n)`, `GetMemoryTimbre(slot)`, `GetRhythmKey(key)`, `Read` and `ReadByte`. Reading it from another thread is fine for display purposes, but values may be mid-update. |
 | `synth.WriteMemory(address, data)` | Audio thread | Writes exactly like a DT1 message, with all side effects, without building one. |
 
-An `MT32Memory` can also be created on its own (`new MT32Memory()` starts at power-on defaults) and turned into a setup file with `MT32SysEx.CreateDump`.
+An `LAMemory` can also be created on its own (`new LAMemory()` starts at power-on defaults) and turned into a setup file with `LASysEx.CreateDump`.

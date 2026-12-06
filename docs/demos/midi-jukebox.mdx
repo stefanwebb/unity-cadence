@@ -134,19 +134,19 @@ private void SelectSynth(int index, bool toast = true)
 
 ### The MT-32 title
 
-When the MT-32 is active, the controller builds a display message with `MT32SysEx.DisplayMessage` and sends it through the player. It reads the LCD back from the running synth every frame:
+When the MT-32 is active, the controller builds a display message with `LASysEx.DisplayMessage` and sends it through the player. It reads the LCD back from the running synth every frame:
 
 ```csharp Scripts/Jukebox/JukeboxController.cs
 private void SendLcdTitle()
 {
-    if (_song < 0 || !(player.Synthesizer is MT32SynthesizerAsset)) return;
+    if (_song < 0 || !(player.Synthesizer is LASynthesizerAsset)) return;
     var title = _assets.songs[_song].title;
     if (title.StartsWith("The ")) title = title.Substring(4);
-    player.SendSysEx(MT32SysEx.DisplayMessage(title.Length > 20 ? title.Substring(0, 20) : title));
+    player.SendSysEx(LASysEx.DisplayMessage(title.Length > 20 ? title.Substring(0, 20) : title));
 }
 
 // In Update:
-if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && player.Synthesizer is MT32SynthesizerAsset mt && mt.TryGetRunningInstance(out var synth))
+if (_lcdPanel.resolvedStyle.display == DisplayStyle.Flex && player.Synthesizer is LASynthesizerAsset mt && mt.TryGetRunningInstance(out var synth))
     _lcd.Text = synth.DisplayText;
 ```
 
@@ -174,7 +174,7 @@ Tempo, transpose and seeking are plain properties and methods: `player.TempoScal
   <Card title="Channel routing" icon="split" href="/midi/channel-routing">
     Send different channels to different synths at the same time.
   </Card>
-  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-mt32">
+  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-la">
     Custom timbres, LCD messages and room-by-room music.
   </Card>
   <Card title="Synth Playground" icon="keyboard-music" href="/demos/synth-playground">
