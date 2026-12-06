@@ -51,21 +51,21 @@ namespace StefanWebb.Sound.Synths.OPL
         public static readonly byte[] KslBase = new byte[16];
 
         /// <summary>Envelope increment patterns for the four fractional rate steps (rates up to 12).</summary>
-        private static readonly byte[,] EgPatternLow =
+        private static readonly byte[] EgPatternLow =
         {
-            { 0, 1, 0, 1, 0, 1, 0, 1 },
-            { 0, 1, 0, 1, 1, 1, 0, 1 },
-            { 0, 1, 1, 1, 0, 1, 1, 1 },
-            { 0, 1, 1, 1, 1, 1, 1, 1 },
+            0, 1, 0, 1, 0, 1, 0, 1,
+            0, 1, 0, 1, 1, 1, 0, 1,
+            0, 1, 1, 1, 0, 1, 1, 1,
+            0, 1, 1, 1, 1, 1, 1, 1,
         };
 
         /// <summary>Envelope increment patterns for rates 13 and above (doubled per rate).</summary>
-        private static readonly byte[,] EgPatternHigh =
+        private static readonly byte[] EgPatternHigh =
         {
-            { 1, 1, 1, 1, 1, 1, 1, 1 },
-            { 1, 1, 1, 2, 1, 1, 1, 2 },
-            { 1, 2, 1, 2, 1, 2, 1, 2 },
-            { 1, 2, 2, 2, 1, 2, 2, 2 },
+            1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 2, 1, 1, 1, 2,
+            1, 2, 1, 2, 1, 2, 1, 2,
+            1, 2, 2, 2, 1, 2, 2, 2,
         };
 
         static OPLTables()
@@ -163,9 +163,9 @@ namespace StefanWebb.Sound.Synths.OPL
             {
                 var shift = 12 - r;
                 if ((counter & ((1u << shift) - 1)) != 0) return 0;
-                return EgPatternLow[lo, (int)(counter >> shift) & 7];
+                return EgPatternLow[(lo << 3) | ((int)(counter >> shift) & 7)];
             }
-            return EgPatternHigh[lo, (int)(counter & 7)] << (r - 13);
+            return EgPatternHigh[(lo << 3) | (int)(counter & 7)] << (r - 13);
         }
 
         /// <summary>

@@ -207,6 +207,24 @@ namespace StefanWebb.Sound.Tests.OPL
             Assert.Equal(0, s.ActiveVoiceCount);
         }
 
+        [Theory]
+        [InlineData(OPLRenderMode.Authentic)]
+        [InlineData(OPLRenderMode.Clean)]
+        public void EighteenVoices_RenderMuchFasterThanRealTime(OPLRenderMode mode)
+        {
+            var s = Make(mode);
+            for (var i = 0; i < 9; i++) s.ProcessMidiMessage(MidiMessage.NoteOn(0, 48 + i * 3, 100));
+            s.ProcessMidiMessage(MidiMessage.ProgramChange(1, 88)); // 4-op pad
+            for (var i = 0; i < 4; i++) s.ProcessMidiMessage(MidiMessage.NoteOn(1, 60 + i * 4, 100));
+            TestUtil.Render(s, 0.2);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            TestUtil.Render(s, 5.0);
+            sw.Stop();
+            var speed = 5.0 / sw.Elapsed.TotalSeconds;
+            _out.WriteLine($"{mode}: {speed:F0}x real time");
+            Assert.True(speed > 3, $"only {speed:F1}x real time"); // loose: debug build on a shared machine
+        }
+
         [Fact]
         public void BuiltInBank_IsComplete()
         {
