@@ -11,7 +11,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
 
 <AccordionGroup>
   <Accordion title="What is Sonority?" icon="info">
-    A complete sound subsystem for Unity 6, shipped as one UPM package (`com.stefanwebb.sound`). It covers pooled sound effects with buses and ducking, an event-bus integration, a MIDI file reader/writer and sample-accurate sequencer, five synthesizers (SoundFont, DX7-compatible FM, MT-32-style LA, OPL and chiptune PSG) and adaptive music systems. See the [Introduction](/).
+    A complete sound subsystem for Unity 6, shipped as one UPM package (`com.stefanwebb.sound`). It covers pooled sound effects with buses and ducking, an event-bus integration, a MIDI file reader/writer and sample-accurate sequencer, five synthesizers (SoundFont, DX7-compatible FM, LA-like, OPL and chiptune PSG) and adaptive music systems. See the [Introduction](/).
   </Accordion>
   <Accordion title="Do I need FMOD or Wwise?" icon="puzzle">
     No. Sonority is built on Unity's own audio engine: sound effects play through pooled `AudioSource`s, synthesizers render through `OnAudioFilterRead`, and everything can be routed to your `AudioMixer` groups and their effects. It complements Unity audio rather than replacing it, so you keep the Unity Profiler, the AudioMixer and every platform Unity supports.
@@ -66,7 +66,10 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     Yes. Because the synths and sequencer are engine-free, you can render faster than real time in a test, a console app or an Editor script and write the result with the core's `WavFile` helper. See [Test it without Unity](/synthesizers/custom-synthesizers#test-it-without-unity).
   </Accordion>
   <Accordion title="Why does my General MIDI file sound odd on the LA synth?" icon="music-2">
-    MT-32-era music was written for that module's own instrument map, which predates General MIDI. GM files expect GM program numbers, so on an MT-32-style synth some instruments come out wrong. To play a GM file on the LA synth anyway, tick **Translate Gm Programs** on the MT-32 synthesizer asset (`LASynthesizer.TranslateGmPrograms` in code) and choose the **Alternate** channel mapping: program changes are then read as General MIDI programs and mapped to the closest MT-32 preset (GM 40 "Violin" plays "Violin 1"), with channel 10 on the rhythm part. Leave it off for music written for the MT-32, where program *n* means preset *n*. The SoundFont or OPL synths remain the more faithful choice for GM files. See [Playing General MIDI files](/synthesizers/la/guide#playing-general-midi-files) and [Choosing a synth](/synthesizers/choosing-a-synth).
+    MT-32-era music was written for that module's own instrument map, which predates General MIDI. GM files expect GM program numbers, so on the LA-like synth some instruments come out wrong. To play a GM file on the LA synth anyway, tick **Translate Gm Programs** on the LA-like synthesizer asset (`LASynthesizer.TranslateGmPrograms` in code) and choose the **Alternate** channel mapping: program changes are then read as General MIDI programs and mapped to the closest LA preset (GM 40 "Violin" plays "Violin 1"), with channel 10 on the rhythm part. Leave it off for music written for the MT-32, where program *n* means preset *n*. The SoundFont or OPL synths remain the more faithful choice for GM files. See [Playing General MIDI files](/synthesizers/la/guide#playing-general-midi-files) and [Choosing a synth](/synthesizers/choosing-a-synth).
+  </Accordion>
+  <Accordion title="Does the LA-like synth sound like a real MT-32?" icon="monitor-speaker">
+    No. It's an original synth in the Linear Arithmetic style with its own PCM waves and presets, and no ROM data. It's compatible with the MT-32 at the MIDI and SysEx level: it accepts MT-32-format SysEx (Roland model ID `16h` and the same address map), and its presets use the MT-32's standard instrument names, so music written for the MT-32 picks sensible sounds. It doesn't sound like the hardware. For hardware-accurate MT-32 sound from ROM images you own, see the [MT-32 (Munt) add-on](/synthesizers/munt).
   </Accordion>
   <Accordion title="Can I write my own synthesizer?" icon="code">
     Yes. Derive from `SynthesizerBase`, implement voices, and wrap it in a `SynthesizerAsset`. It then works with every player and music system. See [Writing a custom synthesizer](/synthesizers/custom-synthesizers).
@@ -111,7 +114,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     Yes. Sonority GM, Sonority FM 1 and the other built-in banks, samples and patches are original work, generated or designed for Sonority, and covered by the same MIT licence.
   </Accordion>
   <Accordion title="Can I say my game uses a DX7 or an MT-32?" icon="badge-info">
-    Describe it accurately: Sonority provides a "DX7-compatible" FM synth and an "MT-32-style" LA synth. These names are trademarks of their owners and Sonority isn't affiliated with or endorsed by them. Don't use their logos.
+    Describe it accurately: Sonority provides a "DX7-compatible" FM synth and an "LA-like" synth that accepts MT-32-format SysEx. The LA-like synth doesn't reproduce the MT-32's sound, so don't claim it does. These names are trademarks of their owners and Sonority isn't affiliated with or endorsed by them. Don't use their logos.
   </Accordion>
 </AccordionGroup>
 

@@ -144,7 +144,7 @@ Jumping into the middle of a song is only useful if every instrument sounds as t
     Note Offs for every sounding note, and sustain and sostenuto pedals lifted.
   </Step>
   <Step title="Send any SysEx not yet sent">
-    Setup messages near the start of a song (a GM reset, an MT-32-style patch upload) are sent first, in order.
+    Setup messages near the start of a song (a GM reset, an MT-32-format patch upload) are sent first, in order.
   </Step>
   <Step title="Chase each channel to the target">
     For each of the 16 channels, the sequencer computes the state the song would have just before the target tick and sends whatever differs from what the synth last received: bank select and program, controllers (volume, pan, expression, modulation, sustain, effect sends...), RPN 0–2 (pitch-bend range, fine and coarse tuning), pitch bend and channel pressure.

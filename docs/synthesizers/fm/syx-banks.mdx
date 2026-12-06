@@ -35,7 +35,7 @@ The **checksum** is the two's complement of the 7-bit sum of the data bytes. Pac
 
 <Steps>
   <Step title="Copy it into Assets">
-    Drop the `.syx` file anywhere under `Assets`. The importer turns it into a `SysExAsset`: the raw bytes plus the individual `F0 ... F7` messages it contains. (The same asset type carries MT-32 setups and any other device data.)
+    Drop the `.syx` file anywhere under `Assets`. The importer turns it into a `SysExAsset`: the raw bytes plus the individual `F0 ... F7` messages it contains. (The same asset type carries MT-32-format setups and any other device data.)
   </Step>
   <Step title="Add it to a DX7 FM asset">
     Select your `DX7SynthesizerAsset` and add the asset to **Voice Banks (.syx)**. The list order decides the program ranges: the first bank answers programs 0–31, the second 32–63, and so on.
@@ -120,7 +120,7 @@ public sealed class FmSysExDemo : MonoBehaviour
 ```
 
 <Note>
-  In a `MidiPlayer` with [channel routing](/midi/channel-routing), SysEx goes to **every** synthesizer by default. Other synths ignore Yamaha messages, so DX7 dumps are safe to send alongside MT-32 setups.
+  In a `MidiPlayer` with [channel routing](/midi/channel-routing), SysEx goes to **every** synthesizer by default. Other synths ignore Yamaha messages, so DX7 dumps are safe to send alongside MT-32-format setups for the LA-like synth.
 </Note>
 
 <Callout icon="lightbulb">

@@ -53,7 +53,7 @@ public class WarmUpMusic : MonoBehaviour
 | **Loop Count** | `int` (≥ −1) | −1 | How many times to jump back before playing on to the end. −1 loops forever. |
 | **Synthesizer** | `SynthesizerAsset` | none (Sonority GM) | The default synthesizer for all channels. Empty = the built-in General MIDI SoundFont synth. |
 | **Channel Overrides** | list of `ChannelSynthOverride` | empty | Send ranges of channels to other synthesizers, for example channel 10 to a chip synth. See [Channel routing](/midi/channel-routing). |
-| **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synthesizers every time they're created, before the song starts (for example a setup dump an MT-32-style synth expects). |
+| **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synthesizers every time they're created, before the song starts (for example an MT-32-format setup dump for the LA-like synth). |
 | **Tempo Scale** | `float` 0.25–4 | 1 | Playback speed multiplier. The `TempoScale` property clamps to the same range (`MidiPlayer.MinTempoScale`–`MaxTempoScale`). |
 | **Transpose** | `int` −24–24 | 0 | Transposition in semitones. The drum channel (10) is never transposed. The `Transpose` property clamps to ±`MidiPlayer.MaxTranspose`. |
 | **Volume** | `float` 0–2 | 1 | Output gain applied after the synthesizer. |

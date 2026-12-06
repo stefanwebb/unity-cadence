@@ -10,7 +10,7 @@ Each synthesizer engine lives in its own namespace in the engine-free core and i
 | --- | --- | --- |
 | [`StefanWebb.Sound.Synths.SoundFont`](#soundfont-engine) | SF2/DLS model, reader and writer, sampler, Sonority GM generator | [`SoundFontSynthesizerAsset`](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset), [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset), [`WaveSoundBankAsset`](/api-reference/unity/midi-and-synths#wavesoundbankasset) |
 | [`StefanWebb.Sound.Synths.DX7`](#dx7-engine) | FM engine, voice and bank formats, built-in banks | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) |
-| [`StefanWebb.Sound.Synths.LA`](#mt-32-engine) | LA engine, timbres, address map, SysEx, LCD | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset), [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) |
+| [`StefanWebb.Sound.Synths.LA`](#la-engine) | LA engine, timbres, address map, SysEx, LCD | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset), [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) |
 | [`StefanWebb.Sound.Synths.OPL`](#opl-engine) | OPL2/OPL3-style FM engine, register-level chip, SBI/IBK/OP2/WOPL banks | `OPLSynthesizerAsset`, `OPLBankAsset` |
 | [`StefanWebb.Sound.Synths.Chip`](#chiptune-engine) | PSG engine, instruments, macros, drum kits | `ChipSynthesizerAsset` |
 
@@ -329,13 +329,13 @@ The `Queue…` methods return false if the lock-free command queue is full.
 | `DX7LfoWave` | `Triangle`, `SawDown`, `SawUp`, `Square`, `Sine`, `SampleAndHold`. |
 | `DX7ControllerAssign` | Flags: `None`, `Pitch` 1, `Amplitude` 2, `EgBias` 4. |
 
-## MT-32 engine
+## LA engine
 
 ```csharp
 using StefanWebb.Sound.Synths.LA;
 ```
 
-An MT-32-style Linear Arithmetic engine: 8 melodic parts plus a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures, a 32-partial limit with partial reserve, the MT-32 SysEx address map, four reverb modes and a 20-character LCD. All sounds (128 presets, rhythm timbres and the PCM bank) are original designs; no ROM data. Guides: [LA synthesis](/synthesizers/la/la-synthesis), [MT-32 guide](/synthesizers/la/guide), [SysEx and the display](/synthesizers/la/sysex-and-display), [Address map](/synthesizers/la/address-map).
+The LA-like synthesizer: an original Linear Arithmetic engine, MT-32-compatible at the MIDI and SysEx level but not sound-accurate. 8 melodic parts plus a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures, a 32-partial limit with partial reserve, the MT-32 SysEx address map, four reverb modes and a 20-character LCD. All sounds (128 presets, rhythm timbres and the PCM bank) are original designs; no ROM data. Guides: [LA synthesis](/synthesizers/la/la-synthesis), [MT-32 guide](/synthesizers/la/guide), [SysEx and the display](/synthesizers/la/sysex-and-display), [Address map](/synthesizers/la/address-map).
 
 | Type | Kind | Summary |
 | --- | --- | --- |
@@ -345,8 +345,8 @@ An MT-32-style Linear Arithmetic engine: 8 melodic parts plus a rhythm part, tim
 | [`LASysEx`](#lasysex) | static class | DT1/RQ1 builders, display messages, setup dumps. |
 | [`LAMemory`](#lamemory) · [`LAAddress`](#laaddress) | sealed class · static class | Raw parameter memory and the address map. |
 | [`LALcd`](#lalcd) · `LALcdMode` | sealed class · enum | The LCD model. |
-| [Data and presets](#mt-32-data-and-presets) | | `LAPatch`, `LARhythmKey`, `LAPresets`, `LARhythmBank`, `LAPcmBank`, `LAPcmSample`, `LAPcm`, `LAReverb`. |
-| [Offsets, metadata and enums](#mt-32-offsets-metadata-and-enums) | | `LAPartialOffset`, `LAPatchOffset`, `LASystemOffset`, `LATimbreOffset`, `LAKeyFollow`, `LAParameters`, `LAParameterInfo`, `LAArea`, `LATimbreGroup`, `LAChannelMapping`, `LAReverbMode`, `LADumpContent`, `LASysExReplyHandler`. |
+| [Data and presets](#la-data-and-presets) | | `LAPatch`, `LARhythmKey`, `LAPresets`, `LARhythmBank`, `LAPcmBank`, `LAPcmSample`, `LAPcm`, `LAReverb`. |
+| [Offsets, metadata and enums](#la-offsets-metadata-and-enums) | | `LAPartialOffset`, `LAPatchOffset`, `LASystemOffset`, `LATimbreOffset`, `LAKeyFollow`, `LAParameters`, `LAParameterInfo`, `LAArea`, `LATimbreGroup`, `LAChannelMapping`, `LAReverbMode`, `LADumpContent`, `LASysExReplyHandler`. |
 
 ### LASynthesizer
 
@@ -368,7 +368,7 @@ la.EnqueueSysEx(LASysEx.Reverb(LAReverbMode.Hall, 6, 4));
 | --- | --- |
 | `const int PartCount` (9) · `RhythmPart` (8) · `HardwarePartialLimit` (32) · `UnlimitedPartialCount` (256) | Constants. |
 | `static void WarmUp()` | Generates the shared PCM bank, presets and rhythm timbres now. Thread-safe. |
-| `string Name` | `"MT-32 LA"`. |
+| `string Name` | `"LA-like"`. |
 | `int ActiveVoiceCount` · `ActivePartialCount` · `ActiveNoteCount` · `GetPartPartialCount(int part)` | Partials and notes sounding. |
 | `int DroppedNoteCount` · `SysExCount` · `ChecksumErrorCount` | Counters since the last reset. |
 | `bool PartialLimitEnabled` · `int PartialLimit` | Enforce the 32-partial limit with reserve and stealing (default true); false lifts it to 256. |
@@ -437,7 +437,7 @@ Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g
 
 ### LASysEx
 
-`public static class LASysEx` builds Roland MT-32 messages (default device ID 0x10; `MaxDataPerMessage` = 256):
+`public static class LASysEx` builds MT-32-format (Roland model 0x16) messages (default device ID 0x10; `MaxDataPerMessage` = 256):
 
 | Member | Description |
 | --- | --- |
@@ -461,7 +461,7 @@ Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g
 
 `public sealed class LALcd`: the 20-character LCD (`Width` = 20, `DefaultPowerUpMessage` = `"Sonority LA Synth"`). Written by the synth on the audio thread without allocating; `Text`, `CopyTo(Span<char>)` and `ChangeCount` are safe from any thread (a sequence lock guarantees a consistent snapshot). `PowerUpSeconds` (1.5) and `MessageTimeoutSeconds` (0 = until replaced) control timing; `Mode` is an `LALcdMode`: `PowerUp`, `Status`, `Message`, `Error`. `SetPowerUpMessage(string)` sets the power-up text.
 
-### MT-32 data and presets
+### LA data and presets
 
 | Type | Summary |
 | --- | --- |
@@ -473,7 +473,7 @@ Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g
 | `LAPcm` (static) | Wave-number constants: `Kick1` 0 … `BottleLoop` 103, `SpecRandomFirst` 104. |
 | `LAReverb` | The reverb unit (`Mode`, `Time`, `Level`, `Set`, `Clear`, `Process` adds the wet signal). |
 
-### MT-32 offsets, metadata and enums
+### LA offsets, metadata and enums
 
 | Type | Summary |
 | --- | --- |

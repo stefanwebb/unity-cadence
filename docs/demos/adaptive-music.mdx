@@ -29,7 +29,7 @@ Sonority has three ways to make music follow the game, and each one has its own 
 | **Vertical (layers)** | Five layers: channels grouped and faded by states and parameters | Hooks enable parts or change their volume | Five stems faded by the same states and parameters |
 | **Horizontal (sections)** | Battle state switches song on the next bar, at the same bar position | Cue changes wait for a decision point, then play a bridge | Segment changes on the next beat, bar or decision point, through transition segments |
 | **Driven by** | Event bus: `MusicEventMap` and music requests | Direct calls: `RequestCue` and `SetHook` | Direct calls on the `MusicDirector` |
-| **Synth** | SoundFont | SoundFont or MT-32, switchable | None, it plays recorded audio |
+| **Synth** | SoundFont | SoundFont or LA-like, switchable | None, it plays recorded audio |
 
 The Overworld and Stems scenes play the same score, *Wide Fields*, with the same `MusicStateProfile`. Play one, then the other, to hear what you gain and lose by rendering the music live as MIDI instead of streaming it as audio.
 

@@ -5,7 +5,7 @@ description: "Interactive MIDI in the style of iMUSE. Walk between four location
 icon: "anchor"
 ---
 
-In the early 1990s, LucasArts' iMUSE system let the music follow the player around a game world without ever cutting off mid-phrase. Harbour Town does the same with Sonority's `InteractiveMusicPlayer`. The town has four locations, each with its own piece of music. When you walk to a new one, the transition waits for the next **decision point** written into the MIDI, then plays a short composed **bridge** that leads into the next piece. A guard, a bard, the fog and a lighthouse beam arm **hooks** that change the music while it plays. You can switch the whole score to an MT-32 and watch the location names appear on its LCD.
+In the early 1990s, LucasArts' iMUSE system let the music follow the player around a game world without ever cutting off mid-phrase. Harbour Town does the same with Sonority's `InteractiveMusicPlayer`. The town has four locations, each with its own piece of music. When you walk to a new one, the transition waits for the next **decision point** written into the MIDI, then plays a short composed **bridge** that leads into the next piece. A guard, a bard, the fog and a lighthouse beam arm **hooks** that change the music while it plays. You can switch the whole score to the LA-like synth and watch the location names appear on its LCD.
 
 <Frame caption="Harbour Town, halfway through the bridge from the Harbour to the Market. The hooks panel shows fog and suspicious armed, the log shows the queued transition, and the timeline shows the decision points.">
   <img src="/images/demos/harbour-town.jpg" alt="Harbour Town with a transition card reading Harbour to Market, a hooks panel, an event log and a cue timeline" />
@@ -21,7 +21,7 @@ In the early 1990s, LucasArts' iMUSE system let the music follow the player arou
     Why music that waits for the right moment sounds so much better than a crossfade.
   </Card>
   <Card title="SysEx and the LCD" icon="monitor-speaker" href="/synthesizers/la/sysex-and-display">
-    On the MT-32, each location's name appears on the front-panel display.
+    On the LA-like synth, each location's name appears on its LCD.
   </Card>
   <Card title="MIDI player" icon="play" href="/midi/midi-player">
     The interactive player runs on a `MidiPlayer`, so it can use any synthesizer.
@@ -51,7 +51,7 @@ Neighbouring locations have a composed bridge in each direction. Crossing diagon
 | <kbd>F</kbd> | Toggle fog over the town, which arms the `fog` hook |
 | <kbd>L</kbd> | Toggle the `lift` hook |
 | <kbd>E</kbd> | Light or put out the lighthouse beacon, which arms the `beam` hook. Works near the lighthouse |
-| <kbd>M</kbd> | Switch between the SoundFont and MT-32 synths |
+| <kbd>M</kbd> | Switch between the SoundFont and LA-like synths |
 | **Go to …** buttons | Teleport to a location and request its cue |
 | <kbd>Esc</kbd> / <kbd>Tab</kbd> | Back to the hub / hide the panels |
 
@@ -89,8 +89,8 @@ Neighbouring locations have a composed bridge in each direction. Crossing diagon
   <Step title="Cut across the square">
     From the Harbour, click **Go to Tavern**. There's no bridge for this diagonal, so the default transition changes cue at the next decision point without one. Compare it with the composed bridges.
   </Step>
-  <Step title="Play it on an MT-32">
-    Press <kbd>M</kbd>. The same cues now play on the MT-32, and an **MT-32 display** panel shows `~ Tavern ~`, or wherever you are. Each time a transition lands, the new location's name is sent to the LCD.
+  <Step title="Play it on the LA-like synth">
+    Press <kbd>M</kbd>. The same cues now play on the LA-like synth, and an **LA-like display** panel shows `~ Tavern ~`, or wherever you are. Each time a transition lands, the new location's name is sent to the LCD.
   </Step>
 </Steps>
 
@@ -176,7 +176,7 @@ var secs = dsp > 0 ? (float)(dsp - AudioSettings.dspTime) : -1f;
 
 ### The LCD
 
-Switching synths sets `town.MidiPlayer.Synthesizer`. When the MT-32 is active, each landed cue sends the location's name as a display message:
+Switching synths sets `town.MidiPlayer.Synthesizer`. When the LA-like synth is active, each landed cue sends the location's name as a display message:
 
 ```csharp Scripts/Music/TownController.cs
 private void SendLcd(string text)
@@ -191,7 +191,7 @@ private void SendLcd(string text)
   <Card title="Adaptive music overview" icon="git-branch" href="/adaptive-music/overview">
     How interactive, layered and stem music fit together in Sonority.
   </Card>
-  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-la">
+  <Card title="An adventure-game score on the LA-like synth" icon="monitor-speaker" href="/cookbook/adventure-game-la">
     Room-by-room music with custom timbres and LCD messages.
   </Card>
   <Card title="Adaptive Overworld" icon="map" href="/demos/adaptive-overworld">

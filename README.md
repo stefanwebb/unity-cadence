@@ -1,7 +1,7 @@
 # Sonority Sound System
 
 A complete game sound subsystem for Unity 6: event-driven sound effects, a sample-accurate MIDI
-player, SoundFont, DX7-style FM, MT-32-style LA, OPL (AdLib) and chiptune synthesizers, and
+player, SoundFont, DX7-style FM, LA-like, OPL (AdLib) and chiptune synthesizers, and
 adaptive music in the style of iMUSE and classic console sequencers. It integrates with
 [Zero-Alloc Events](https://github.com/stefanwebb/unity-events) as the event bus.
 
@@ -24,7 +24,7 @@ adaptive music in the style of iMUSE and classic console sequencers. It integrat
 | Sound Effects Playground | Sound events, voice stealing, 3D and occlusion, ambient zones, footsteps, a bus mixer with ducking, a live sfxr generator |
 | Event Bus Integration | Sounds bound to Zero-Alloc Events three ways, and MIDI beats/markers coming back over the bus |
 | MIDI Jukebox | Original songs on seven synths, a 16-channel mixer, a piano roll |
-| Synth Playground | A playable keyboard for DX7 (algorithms, envelopes), MT-32 (LCD, SysEx), OPL, Chip and SoundFont |
+| Synth Playground | A playable keyboard for DX7 (algorithms, envelopes), LA-like (LCD, SysEx), OPL, Chip and SoundFont |
 | Adaptive Overworld | Zelda-64-style layered music: running, danger, battle with stingers, day/night, beat-pulsing lights |
 | Harbour Town | iMUSE-style interactive MIDI: transitions on decision points, composed bridges, hooks |
 | Stems & Stingers | AudioClip stems on the DSP clock, segment switching, quantized stingers |

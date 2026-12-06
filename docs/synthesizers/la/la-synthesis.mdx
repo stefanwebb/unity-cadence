@@ -1,11 +1,11 @@
 ---
-title: "Linear Arithmetic synthesis and the MT-32"
-sidebarTitle: "LA synthesis and the MT-32"
+title: "Linear Arithmetic synthesis"
+sidebarTitle: "LA synthesis"
 description: "Partials, structures, PCM attacks with synthesized sustain, and why a 1987 desktop sound module became the voice of a generation of PC adventure games."
 icon: "graduation-cap"
 ---
 
-For a few years at the end of the 1980s, the best-sounding PC games weren't heard through the PC at all. They came out of a small grey box with a green-backlit display: a desktop sound module that cost more than many players' computers, and that game studios wrote some of their richest scores for. This page explains the synthesis technique inside it, Linear Arithmetic, and the habits of the games that targeted it. Sonority's [MT-32-style LA synthesizer](/synthesizers/la/guide) models that architecture with original sounds and no ROM data.
+For a few years at the end of the 1980s, the best-sounding PC games weren't heard through the PC at all. They came out of a small grey box with a green-backlit display: a desktop sound module that cost more than many players' computers, and that game studios wrote some of their richest scores for. This page explains the synthesis technique inside it, Linear Arithmetic, and the habits of the games that targeted it. Sonority's [LA-like synthesizer](/synthesizers/la/guide) models that architecture with original sounds and no ROM data.
 
 ## The problem LA solved
 
@@ -108,7 +108,7 @@ Story-driven adventure games, with their long scenes and cinematic ambitions, em
     The MT-32's preset timbres were only a starting point. Because the module's memory was writable over SysEx, a game would send dozens of custom timbres and a rhythm setup before the title screen. Every game could have its own palette of sounds, designed by its composer. Early units had a small receive buffer and could fail with an overflow if data arrived too quickly, so games learned to pace their uploads.
   </Step>
   <Step title="Messages on the LCD">
-    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages, and you can mirror the display in your UI with the **MT-32 Display Readout** component (a UnityEvent with the new text) or by polling `LADisplay` from a script.
+    The module had a 20-character display, and games could write any text to it. Many printed a cheeky greeting or the game's title while they loaded, a little secret for players who owned the hardware. Sonority's LA synth supports display messages, and you can mirror the display in your UI with the **LA Display Readout** component (a UnityEvent with the new text) or by polling `LADisplay` from a script.
   </Step>
   <Step title="Per-scene mixing over SysEx">
     Reverb mode, partial reserves and part levels could all be changed on the fly, so a cave could get a long hall and a cramped room a short one, without any extra hardware.
@@ -172,7 +172,7 @@ Building these messages by hand is rarely necessary. The [SysEx and the LCD disp
 
 ## How Sonority does it
 
-Sonority's LA synthesizer is a model of the *architecture*, not a copy of the hardware:
+Sonority's LA-like synthesizer is an original model of the *architecture*, not an emulation of the hardware:
 
 <Columns cols={2}>
   <Card title="Same building blocks" icon="blocks">
@@ -181,16 +181,16 @@ Sonority's LA synthesizer is a model of the *architecture*, not a copy of the ha
   <Card title="Real limits" icon="gauge">
     A shared partial pool with per-part partial reserves, so voice stealing and polyphony behave the way scores written for this kind of hardware expect.
   </Card>
-  <Card title="Roland-style SysEx" icon="binary">
-    A Roland-style address map with checksummed DT1 messages, reverb modes (room, hall, plate, tap delay) and the 20-character display.
+  <Card title="MT-32-format SysEx" icon="binary">
+    The MT-32's address map (Roland model ID `16h`) with checksummed DT1 messages, reverb modes (room, hall, plate, tap delay) and the 20-character display.
   </Card>
   <Card title="Display messages in your UI" icon="monitor">
-    Text written to the display is mirrored on the main thread: wire the **MT-32 Display Readout** component's **On Text Changed** UnityEvent to a text label, or poll `LADisplay.Poll()` from a script. See [SysEx and the LCD display](/synthesizers/la/sysex-and-display#display-messages).
+    Text written to the display is mirrored on the main thread: wire the **LA Display Readout** component's **On Text Changed** UnityEvent to a text label, or poll `LADisplay.Poll()` from a script. See [SysEx and the LCD display](/synthesizers/la/sysex-and-display#display-messages).
   </Card>
 </Columns>
 
 <Warning>
-Sonority contains **no ROM data**. The original module's PCM samples and preset timbres are copyrighted, so Sonority's LA synth uses its own original waveforms and timbres. It is in the spirit of the MT-32, not a replacement for one. Scores that depend on a specific unit's presets will sound different; scores that upload their own timbres over SysEx come closest.
+Sonority contains **no ROM data**. The original module's PCM samples and preset timbres are copyrighted, so Sonority's LA-like synth uses its own original waveforms and timbres. It's compatible with the MT-32 at the MIDI and SysEx level, but it isn't a replacement for one and doesn't sound like the hardware. Scores that depend on a specific unit's presets will sound different; scores that upload their own timbres over SysEx come closest. For hardware-accurate MT-32 sound from ROM images you own, see the [MT-32 (Munt) add-on](/synthesizers/munt).
 </Warning>
 
 Like every Sonority synth it derives from `SynthesizerBase`, renders allocation-free on the audio thread, and is created from a `SynthesizerAsset` you configure in the Inspector, so you can drop it into a `MidiPlayer` or a `SynthesizerSource` like any other synth.
@@ -202,7 +202,7 @@ Like every Sonority synth it derives from `SynthesizerBase`, renders allocation-
   <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
     The address map, setup files and display messages.
   </Card>
-  <Card title="An MT-32 adventure game" icon="castle" href="/cookbook/adventure-game-la">
+  <Card title="An adventure-game score" icon="castle" href="/cookbook/adventure-game-la">
     Upload a setup, greet the player on the LCD and mix each room over SysEx.
   </Card>
   <Card title="MIDI in 5 minutes" icon="graduation-cap" href="/midi/midi-in-5-minutes">

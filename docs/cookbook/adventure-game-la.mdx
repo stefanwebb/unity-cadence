@@ -1,6 +1,6 @@
 ---
-title: "An adventure-game MT-32 score"
-sidebarTitle: "Adventure-game MT-32"
+title: "An adventure-game score on the LA-like synth"
+sidebarTitle: "Adventure-game LA score"
 description: "Recreate the late-80s adventure game experience: upload custom timbres at boot, print the title on the LCD and in your UI, and change music and reverb room by room."
 icon: "monitor-speaker"
 ---
@@ -24,7 +24,7 @@ export const Lcd = ({ text = "", theme = "amber", caption }) => {
   );
 };
 
-In 1988 the most impressive moment of a PC adventure game often came before the title screen: the music module's display lit up with a greeting while the game quietly uploaded its own instruments, and then the score began, with harps and choirs that the PC speaker could never have made. This recipe recreates that whole experience with Sonority's [MT-32-style LA synth](/synthesizers/la/guide):
+In 1988 the most impressive moment of a PC adventure game often came before the title screen: the music module's display lit up with a greeting while the game quietly uploaded its own instruments, and then the score began, with harps and choirs that the PC speaker could never have made. This recipe recreates that whole experience with Sonority's [LA-like synth](/synthesizers/la/guide):
 
 - a **setup file** with custom timbres, a rhythm sound effect, a partial budget and a boot message, sent every time the synth starts;
 - the **LCD text** mirrored into your UI;
@@ -38,12 +38,12 @@ In 1988 the most impressive moment of a PC adventure game often came before the 
 ```mermaid
 flowchart LR
   ED["Editor script<br/>builds the setup"] --> SYX[("Adventure Setup.syx")]
-  SYX --> AS["MT-32 LA asset<br/>Startup Sys Ex"]
+  SYX --> AS["LA-like asset<br/>Startup Sys Ex"]
   AS --> MP["MIDI Player<br/>(Music GameObject)"]
   ROOMS["RoomMusic triggers"] -- "QueueSong + reverb + message" --> MP
   SFX["Thunder"] -- "Note On, channel 10, key 87" --> MP
   MP --> LCD["Synth LCD"]
-  LCD --> RO["MT-32 Display Readout"] --> UI["TextMeshPro label"]
+  LCD --> RO["LA Display Readout"] --> UI["TextMeshPro label"]
 ```
 
 You need Sonority [installed](/get-started/installation), a few MIDI files for your rooms (written for the MT-32 channel layout, see step 1), and TextMeshPro for the label.
@@ -67,7 +67,7 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
   </Step>
 
   <Step title="Build the setup file" icon="file-cog">
-    A game's MT-32 setup is just a list of SysEx messages. This editor script builds one with the `LASysEx` builders and saves it as a `.syx` file in your project. Put it in a folder named `Editor`.
+    A game's setup is just a list of MT-32-format SysEx messages. This editor script builds one with the `LASysEx` builders and saves it as a `.syx` file in your project. Put it in a folder named `Editor`.
 
     ```csharp Assets/Editor/BuildAdventureSetup.cs
     using System.Collections.Generic;
@@ -79,7 +79,7 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
     {
         const string OutputPath = "Assets/Audio/LA/Adventure Setup.syx";
 
-        [MenuItem("Tools/Adventure/Build MT-32 Setup")]
+        [MenuItem("Tools/Adventure/Build LA Setup")]
         static void Build()
         {
             // Part 1: a lute. A PCM guitar pluck for the attack, a filtered sawtooth for the body.
@@ -137,17 +137,17 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
     }
     ```
 
-    Run **Tools → Adventure → Build MT-32 Setup**. `Assets/Audio/LA/Adventure Setup.syx` appears, imported as a `SysExAsset`.
+    Run **Tools → Adventure → Build LA Setup**. `Assets/Audio/LA/Adventure Setup.syx` appears, imported as a `SysExAsset`.
 
     <Callout icon="lightbulb">
-    Prefer designing sounds by ear? The [Timbre Editor](/synthesizers/la/guide#the-timbre-editor) (**Window → Sonority → MT-32 Timbre Editor**) auditions timbres on the running synth and saves the same kind of setup file. Or start from the shipped `LA Example Setup.syx`, which is [decoded here](/synthesizers/la/sysex-and-display#the-shipped-examples).
+    Prefer designing sounds by ear? The [Timbre Editor](/synthesizers/la/guide#the-timbre-editor) (**Window → Sonority → LA Timbre Editor**) auditions timbres on the running synth and saves the same kind of setup file. Or start from the shipped `LA Example Setup.syx`, which is [decoded here](/synthesizers/la/sysex-and-display#the-shipped-examples).
     </Callout>
   </Step>
 
   <Step title="Create the synth and the music player" icon="monitor-speaker">
-    1. **Create → Sonority → Synthesizers → MT-32 LA**, and name the asset `Adventure MT-32`.
+    1. **Create → Sonority → Synthesizers → LA-like**, and name the asset `Adventure LA`.
     2. Add `Adventure Setup.syx` to its **Startup Sys Ex** list. Leave **Channel Mapping** on *Standard*.
-    3. Create a `Music` GameObject with an **Audio Source** and a **MIDI Player**. Set the player's **Synthesizer** to `Adventure MT-32`, its **Song** to the title theme, and leave **Loop** and **Play On Awake** on.
+    3. Create a `Music` GameObject with an **Audio Source** and a **MIDI Player**. Set the player's **Synthesizer** to `Adventure LA`, its **Song** to the title theme, and leave **Loop** and **Play On Awake** on.
 
     The setup is sent after every reset of the synth: when the player creates it, and again if the player rebuilds it after an audio device change. The synth applies its startup setup as part of the reset, before it renders any audio, so the uploads are in place before the first note and no pacing is needed.
 
@@ -155,11 +155,11 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
   </Step>
 
   <Step title="Show the LCD in your UI" icon="monitor">
-    Create a TextMeshPro text (a monospaced font looks the part). On any GameObject, add **Add Component → Sonority → MT-32 Display Readout**:
+    Create a TextMeshPro text (a monospaced font looks the part). On any GameObject, add **Add Component → Sonority → LA Display Readout**:
 
     | Field | Set to |
     |---|---|
-    | **Synthesizer Asset** | `Adventure MT-32` |
+    | **Synthesizer Asset** | `Adventure LA` |
     | **Show Part Activity** | on, to light up the part digits on the status line |
     | **On Text Changed** | your text component → `text` (under *Dynamic string*) |
 
@@ -184,7 +184,7 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
         [SerializeField] MidiFileAsset song;
         [SerializeField] TransitionTiming timing = TransitionTiming.NextBar;
 
-        [Header("MT-32")]
+        [Header("LA-like synth")]
         [SerializeField] LAReverbMode reverbMode = LAReverbMode.Room;
         [SerializeField, Range(0, 7)] int reverbTime = 4;
         [SerializeField, Range(0, 7)] int reverbLevel = 3;
@@ -274,7 +274,7 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
   <Card title="Presets and rhythm map" icon="list-music" href="/synthesizers/la/presets">
     Choose presets for parts 3–8 and see what's on every drum key.
   </Card>
-  <Card title="LA synthesis and the MT-32" icon="graduation-cap" href="/synthesizers/la/la-synthesis">
+  <Card title="Linear Arithmetic synthesis" icon="graduation-cap" href="/synthesizers/la/la-synthesis">
     The history behind the sound, and why games printed messages on the display.
   </Card>
 </Columns>

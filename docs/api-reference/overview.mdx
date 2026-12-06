@@ -191,36 +191,36 @@ Every public type in the package, generated from the source: 391 types in four a
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`LAAddress`](/api-reference/core/synths#laaddress) | static class | The MT-32 parameter address map, as documented in the unit's MIDI implementation. |
-    | [`LAArea`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | enum | The memory areas of the MT-32-style parameter address space. |
-    | [`LAChannelMapping`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | enum | Which MIDI channels the parts listen on. |
-    | [`LADumpContent`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | enum | What to include in a setup dump built by `CreateDump`. |
-    | [`LAKeyFollow`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | static class | Key follow values (index into the table for `PitchKeyFollow` / TVF key follow). |
-    | [`LALcd`](/api-reference/core/synths#lalcd) | sealed class | The 20-character LCD of the MT-32-style module. |
+    | [`LAArea`](/api-reference/core/synths#la-offsets-metadata-and-enums) | enum | The memory areas of the MT-32-compatible parameter address space. |
+    | [`LAChannelMapping`](/api-reference/core/synths#la-offsets-metadata-and-enums) | enum | Which MIDI channels the parts listen on. |
+    | [`LADumpContent`](/api-reference/core/synths#la-offsets-metadata-and-enums) | enum | What to include in a setup dump built by `CreateDump`. |
+    | [`LAKeyFollow`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Key follow values (index into the table for `PitchKeyFollow` / TVF key follow). |
+    | [`LALcd`](/api-reference/core/synths#lalcd) | sealed class | The 20-character LCD of the LA synthesizer, modelled on the MT-32's. |
     | [`LALcdMode`](/api-reference/core/synths#lalcd) | enum | What the LCD is currently showing. |
     | [`LAMemory`](/api-reference/core/synths#lamemory) | sealed class | The MT-32 parameter memory as raw bytes, laid out exactly like the unit's address map (see `LAAddress`): patch temp, rhythm setup temp, timbre temp, patch memory,… |
     | [`LAPairMix`](/api-reference/core/synths#lastructure) | enum | How the two partials of a pair are combined. |
-    | [`LAParameterInfo`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | readonly struct | Describes one partial parameter: its byte offset, range and how it is displayed. |
-    | [`LAParameters`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | static class | Metadata for building editors of MT-32 timbres. |
-    | [`LAPartialOffset`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | static class | Byte offsets of the 58 parameters of one partial, in MT-32 timbre layout. |
+    | [`LAParameterInfo`](/api-reference/core/synths#la-offsets-metadata-and-enums) | readonly struct | Describes one partial parameter: its byte offset, range and how it is displayed. |
+    | [`LAParameters`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Metadata for building editors of LA timbres. |
+    | [`LAPartialOffset`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Byte offsets of the 58 parameters of one partial, in MT-32 timbre layout. |
     | [`LAPartialParams`](/api-reference/core/synths#latimbre-and-lapartialparams) | sealed class | The 58 parameters of one partial, stored in the exact MT-32 byte layout (see `LAPartialOffset`), with fluent setters that take musical values. |
-    | [`LAPatch`](/api-reference/core/synths#mt-32-data-and-presets) | struct | One patch: what a program change selects (an entry of patch memory, and the first 8 bytes of a part's patch temp area). |
-    | [`LAPatchOffset`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | static class | Byte offsets within a patch (patch memory entry or the first 8 bytes of a patch temp entry). |
-    | [`LAPcm`](/api-reference/core/synths#mt-32-data-and-presets) | static class | Well-known wave numbers of the procedural PCM bank (0–127). |
-    | [`LAPcmBank`](/api-reference/core/synths#mt-32-data-and-presets) | sealed class | The procedural PCM bank: 128 original waves synthesised in code (no ROM data) — drum and percussion one-shots, tonal attack transients that give LA synthesis its… |
-    | [`LAPcmSample`](/api-reference/core/synths#mt-32-data-and-presets) | sealed class | One PCM wave of the procedural bank: mono float samples at `SampleRate`. |
-    | [`LAPresets`](/api-reference/core/synths#mt-32-data-and-presets) | static class | The 128 preset timbres (group A = 0–63, group B = 64–127). |
-    | [`LAReverb`](/api-reference/core/synths#mt-32-data-and-presets) | sealed class | The MT-32-style reverb unit with four modes — Room, Hall, Plate and Tap Delay — each with its own topology settings (pre-delay, early reflections, diffusion, comb… |
-    | [`LAReverbMode`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | enum | The four reverb types. |
-    | [`LARhythmBank`](/api-reference/core/synths#mt-32-data-and-presets) | static class | The rhythm timbres (group R, selected by rhythm setup timbre numbers 64 and up) and the default drum kit key map. |
-    | [`LARhythmKey`](/api-reference/core/synths#mt-32-data-and-presets) | struct | One key of the rhythm setup map. |
+    | [`LAPatch`](/api-reference/core/synths#la-data-and-presets) | struct | One patch: what a program change selects (an entry of patch memory, and the first 8 bytes of a part's patch temp area). |
+    | [`LAPatchOffset`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Byte offsets within a patch (patch memory entry or the first 8 bytes of a patch temp entry). |
+    | [`LAPcm`](/api-reference/core/synths#la-data-and-presets) | static class | Well-known wave numbers of the procedural PCM bank (0–127). |
+    | [`LAPcmBank`](/api-reference/core/synths#la-data-and-presets) | sealed class | The procedural PCM bank: 128 original waves synthesised in code (no ROM data) — drum and percussion one-shots, tonal attack transients that give LA synthesis its… |
+    | [`LAPcmSample`](/api-reference/core/synths#la-data-and-presets) | sealed class | One PCM wave of the procedural bank: mono float samples at `SampleRate`. |
+    | [`LAPresets`](/api-reference/core/synths#la-data-and-presets) | static class | The 128 preset timbres (group A = 0–63, group B = 64–127). |
+    | [`LAReverb`](/api-reference/core/synths#la-data-and-presets) | sealed class | The LA synthesizer's reverb unit with the MT-32's four modes — Room, Hall, Plate and Tap Delay — each with its own topology settings (pre-delay, early reflections, diffusion, comb… |
+    | [`LAReverbMode`](/api-reference/core/synths#la-offsets-metadata-and-enums) | enum | The four reverb types. |
+    | [`LARhythmBank`](/api-reference/core/synths#la-data-and-presets) | static class | The rhythm timbres (group R, selected by rhythm setup timbre numbers 64 and up) and the default drum kit key map. |
+    | [`LARhythmKey`](/api-reference/core/synths#la-data-and-presets) | struct | One key of the rhythm setup map. |
     | [`LAStructure`](/api-reference/core/synths#lastructure) | static class | The 13 partial-pair structures of LA synthesis. |
-    | [`LASynthesizer`](/api-reference/core/synths#lasynthesizer) | sealed class | A Roland MT-32-style Linear Arithmetic (LA) synthesizer: 8 melodic parts and a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures… |
-    | [`LASysEx`](/api-reference/core/synths#lasysex) | static class | Builds Roland MT-32 SysEx messages: DT1 data sets for every area of the address map, RQ1 requests, LCD display messages and complete setup dumps (.syx files). |
-    | [`LASysExReplyHandler`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | delegate | Receives an RQ1 reply (a complete DT1 message) on the audio thread. |
-    | [`LASystemOffset`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | static class | Byte offsets within the system area. |
+    | [`LASynthesizer`](/api-reference/core/synths#lasynthesizer) | sealed class | The LA-like synthesizer: an original Linear Arithmetic (LA) style synth that is MT-32-compatible at the MIDI and SysEx level but not sound-accurate. 8 melodic parts and a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures… |
+    | [`LASysEx`](/api-reference/core/synths#lasysex) | static class | Builds MT-32-format (Roland model 0x16) SysEx messages: DT1 data sets for every area of the address map, RQ1 requests, LCD display messages and complete setup dumps (.syx files). |
+    | [`LASysExReplyHandler`](/api-reference/core/synths#la-offsets-metadata-and-enums) | delegate | Receives an RQ1 reply (a complete DT1 message) on the audio thread. |
+    | [`LASystemOffset`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Byte offsets within the system area. |
     | [`LATimbre`](/api-reference/core/synths#latimbre-and-lapartialparams) | sealed class | A complete timbre: a name, two pair structures, a partial mute mask, an envelope mode and four partials, convertible to and from the 246-byte MT-32 timbre layout. |
-    | [`LATimbreGroup`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | enum | Timbre groups a patch can select from. |
-    | [`LATimbreOffset`](/api-reference/core/synths#mt-32-offsets-metadata-and-enums) | static class | Byte offsets of the timbre common parameters (the 14 bytes before the four partials). |
+    | [`LATimbreGroup`](/api-reference/core/synths#la-offsets-metadata-and-enums) | enum | Timbre groups a patch can select from. |
+    | [`LATimbreOffset`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Byte offsets of the timbre common parameters (the 14 bytes before the four partials). |
   </Accordion>
   <Accordion title="StefanWebb.Sound.Synths.OPL (17)" icon="braces">
     | Type | Kind | Summary |
@@ -367,16 +367,16 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) | sealed class | Configures a `DX7Synthesizer`: a DX7-compatible 6-operator FM synth, 16-part multitimbral. |
     | [`MidiFileAsset`](/api-reference/unity/midi-and-synths#midifileasset) | sealed class | A Standard MIDI File in the project (.mid, .midi, .rmi, .kar import as this), or created at runtime from a `MidiFile` or `MidiBuilder`. |
     | [`MidiPlayer`](/api-reference/unity/midi-and-synths#midiplayer) | sealed class | Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synthesizer on this GameObject's `AudioSource`, sample-accurately, with looping, tempo,… |
-    | [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) | sealed class | Main-thread view of a running MT-32 synthesizer's LCD, for game UI. |
-    | [`LADisplayReadout`](/api-reference/unity/midi-and-synths#ladisplayreadout) | sealed class | Mirrors the LCD of a running MT-32 synthesizer into a `UnityEvent\{T\}`, so a UI label can show it without code (wire `onTextChanged` to a Text/TMP "text" setter). |
+    | [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) | sealed class | Main-thread view of a running LA synthesizer's LCD, for game UI. |
+    | [`LADisplayReadout`](/api-reference/unity/midi-and-synths#ladisplayreadout) | sealed class | Mirrors the LCD of a running LA synthesizer into a `UnityEvent\{T\}`, so a UI label can show it without code (wire `onTextChanged` to a Text/TMP "text" setter). |
     | [`LADisplayReadout.TextEvent`](/api-reference/unity/midi-and-synths#ladisplayreadout) | sealed class (nested) | Event carrying the new LCD text. |
-    | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset) | sealed class | Creates an MT-32-style LA synthesizer (`LASynthesizer`). |
+    | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset) | sealed class | Creates an LA-like synthesizer (`LASynthesizer`). |
     | [`OPLBankAsset`](/api-reference/unity/midi-and-synths#oplbankasset) | sealed class | An OPL instrument bank stored as an asset. |
     | [`OPLSynthesizerAsset`](/api-reference/unity/midi-and-synths#oplsynthesizerasset) | sealed class | Creates an `OPLSynthesizer`: a General MIDI synth in the style of an AdLib (OPL2) or Sound Blaster (OPL3) FM card. |
     | [`SineSynthesizerAsset`](/api-reference/unity/midi-and-synths#sinesynthesizerasset) | sealed class | Creates a `SineSynthesizer`: a dependency-free fallback synth. |
     | [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset) | sealed class | A SoundFont 2 bank in the project: the raw .sf2 bytes (imported by the .sf2 importer, or created in code with `Create`/`Create`). |
     | [`SoundFontSynthesizerAsset`](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset) | sealed class | Creates a `SoundFontSynthesizer`: a General MIDI / GS wavetable sampler. |
-    | [`SynthesizerAsset`](/api-reference/unity/midi-and-synths#synthesizerasset) | abstract class | A project asset that configures and creates a synthesizer (a SoundFont sampler, a DX7, an MT-32...). |
+    | [`SynthesizerAsset`](/api-reference/unity/midi-and-synths#synthesizerasset) | abstract class | A project asset that configures and creates a synthesizer (a SoundFont sampler, a DX7-compatible FM synth, an LA-like synth...). |
     | [`SynthesizerSource`](/api-reference/unity/midi-and-synths#synthesizersource) | sealed class | Hosts a synthesizer on an `AudioSource` so it can be played live from scripts (instruments, procedural music, UI sounds) and routed through Unity's mixer groups. |
     | [`SysExAsset`](/api-reference/unity/midi-and-synths#sysexasset) | sealed class | A .syx file imported into the project: the raw bytes plus the individual F0…F7 messages. |
     | [`WaveSoundBankAsset`](/api-reference/unity/midi-and-synths#wavesoundbankasset) | sealed class | A designer-friendly "wave soundbank": General MIDI instruments and a drum kit built from your own `AudioClip`s, played by the `SoundFontSynthesizer`. |
@@ -508,8 +508,8 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`MidiFileImporterEditor`](/api-reference/unity/editor#midi-tools) | sealed class | Inspector for imported MIDI files: song information, tracks, markers, loop points and preview. |
     | [`MidiPlayerEditor`](/api-reference/unity/editor#midi-tools) | sealed class | Inspector for `MidiPlayer`: settings grouped with events folded away, an edit-mode preview, and in Play mode transport controls, a seekable position bar and a… |
     | [`MinMaxRangeDrawer`](/api-reference/unity/editor#property-drawers) | sealed class | Draws `MinMaxRangeAttribute` Vector2 fields as a min/max slider with numeric fields. |
-    | [`LASynthesizerAssetEditor`](/api-reference/unity/editor#mt-32) | sealed class | Inspector for `LASynthesizerAsset`: a retro LCD showing the running instance's display in Play mode, the settings, the 128 preset timbres, the rhythm key map, and… |
-    | [`LATimbreEditorWindow`](/api-reference/unity/editor#mt-32-timbre-editor) | sealed class | Window/Sonority/MT-32 Timbre Editor: edit LA timbres parameter by parameter, audition them on a running MT-32 synthesizer (uploaded to a part's timbre temp area, as… |
+    | [`LASynthesizerAssetEditor`](/api-reference/unity/editor#la-like-synth) | sealed class | Inspector for `LASynthesizerAsset`: a retro LCD showing the running instance's display in Play mode, the settings, the 128 preset timbres, the rhythm key map, and… |
+    | [`LATimbreEditorWindow`](/api-reference/unity/editor#la-timbre-editor) | sealed class | Window/Sonority/LA Timbre Editor: edit LA timbres parameter by parameter, audition them on a running LA-like synthesizer (uploaded to a part's timbre temp area, as… |
     | [`MusicDebuggerWindow`](/api-reference/unity/editor#music-debugger) | sealed class | Play-mode Music Debugger: pick a music player (interactive MIDI, layered MIDI or stems) and see its current cue/state, the pending transition, the bar:beat position,… |
     | [`MusicDirectorEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `MusicDirector`: the regular fields plus the active player's live status in play mode. |
     | [`MusicStateProfileEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `MusicStateProfile`: a states × layers volume table (editable), a parameter preview and validation, above the regular fields. |

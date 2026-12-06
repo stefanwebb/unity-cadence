@@ -33,7 +33,7 @@ export const Lcd = ({ text = "", theme = "amber", active = [], caption }) => {
   );
 };
 
-MT-32-era games configured the synth by writing bytes into its memory with Roland SysEx, and famously printed messages on its front-panel LCD. Sonority's LA synth implements the same address map and message formats. This page shows how to send SysEx from game code, which builders write which areas, how to read data back, how setup files load, and how to put the LCD on screen.
+MT-32-era games configured the synth by writing bytes into its memory with Roland SysEx, and famously printed messages on its front-panel LCD. Sonority's LA-like synth accepts MT-32-format SysEx: it implements the same address map (Roland model ID `16h`) and message formats. This page shows how to send SysEx from game code, which builders write which areas, how to read data back, how setup files load, and how to put the LCD on screen.
 
 ## How a SysEx message travels
 
@@ -60,7 +60,7 @@ sequenceDiagram
 
 | From | Call | Thread | Notes |
 |---|---|---|---|
-| A [MIDI Player](/midi/midi-player) | `player.SendSysEx(byte[])` | Main | Queued to the player's engine and handled in order with the song's own MIDI. Goes to every synth the player uses; other synths ignore MT-32 messages. |
+| A [MIDI Player](/midi/midi-player) | `player.SendSysEx(byte[])` | Main | Queued to the player's engine and handled in order with the song's own MIDI. Goes to every synth the player uses; other synths ignore MT-32-format messages. |
 | A [Synthesizer Source](/midi/synthesizer-source) | `source.SendSysEx(byte[])` | Main | Same, for a single synth. |
 | The synth itself | `synth.EnqueueSysEx(byte[])` | Any | Applied at the start of the next audio block, before queued MIDI. |
 | The synth itself | `synth.ProcessSysEx(span)`, `WriteMemory`, `ShowMessage` | Audio thread only | For offline rendering, tests, or before the synth starts playing. |
@@ -87,7 +87,7 @@ public class FindTheSynth : MonoBehaviour
         if (la.TryGetRunningInstance(out LASynthesizer fromAsset))
             Debug.Log("Partials in use: " + fromAsset.ActivePartialCount);
 
-        // A SynthesizerSource hosting the MT-32 asset.
+        // A SynthesizerSource hosting the LA-like synth asset.
         var fromSource = source.SynthesizerInstance as LASynthesizer;
         if (fromSource != null) fromSource.EnqueueSysEx(LASysEx.DisplayMessage("Found you"));
     }
@@ -371,8 +371,8 @@ How writes to the display area behave:
 ### Show the LCD in your UI
 
 <Tabs>
-  <Tab title="No code: MT-32 Display Readout" icon="mouse-pointer-click">
-    Add **Add Component → Sonority → MT-32 Display Readout** to any GameObject and assign your synth asset. Wire **On Text Changed** to a text component, for example a TextMeshPro text's `text` property under *Dynamic string*. The event fires on the main thread only when the text changes.
+  <Tab title="No code: LA Display Readout" icon="mouse-pointer-click">
+    Add **Add Component → Sonority → LA Display Readout** to any GameObject and assign your synth asset. Wire **On Text Changed** to a text component, for example a TextMeshPro text's `text` property under *Dynamic string*. The event fires on the main thread only when the text changes.
 
     | Field | Type | Default | Description |
     |---|---|---|---|
@@ -421,7 +421,7 @@ For an authentic panel, use a monospaced font and the Inspector's colours: amber
 For allocation-free polling, `synth.DisplayChangeCount` increments whenever the text changes and `synth.Lcd.CopyTo(span)` copies the 20 characters into a `Span<char>` you own. `DisplayText` allocates a new string only when the text changed. All of these are safe from any thread.
 
 <Note>
-Display text isn't published on the event bus. Poll it with `LADisplay`, or use the **MT-32 Display Readout** component's UnityEvent, and raise your own event from there if other systems need it.
+Display text isn't published on the event bus. Poll it with `LADisplay`, or use the **LA Display Readout** component's UnityEvent, and raise your own event from there if other systems need it.
 </Note>
 
 ## Loading .syx setup files
@@ -430,7 +430,7 @@ Every `.syx` file in your project is imported as a `SysExAsset`: the raw bytes (
 
 | Where | Field | When it's sent |
 |---|---|---|
-| The LA synth asset | **Startup Sys Ex** | After every reset of each synth the asset creates: when a player or source creates it, when it's rebuilt after an audio device change, and on `ResetSynthesizer()`. The best place for a game's MT-32 setup. |
+| The LA synth asset | **Startup Sys Ex** | After every reset of each synth the asset creates: when a player or source creates it, when it's rebuilt after an audio device change, and on `ResetSynthesizer()`. The best place for a game's MT-32-format setup. |
 | A MIDI Player | **Startup Sys Ex** | To all of the player's synths each time it builds them. |
 | A Synthesizer Source | **Startup Sys Ex** | To its synth each time it is created. |
 
@@ -506,7 +506,7 @@ Order still matters within a setup: the synth applies messages exactly in the or
   <Card title="Presets and rhythm map" icon="list-music" href="/synthesizers/la/presets">
     Preset names and numbers, rhythm timbres and the default kit.
   </Card>
-  <Card title="An adventure-game MT-32 score" icon="monitor-speaker" href="/cookbook/adventure-game-la">
+  <Card title="An adventure-game score on the LA-like synth" icon="monitor-speaker" href="/cookbook/adventure-game-la">
     Put it all together: a boot setup, an LCD message in UI, music per room.
   </Card>
   <Card title="LA synth guide" icon="monitor-speaker" href="/synthesizers/la/guide">

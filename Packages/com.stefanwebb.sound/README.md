@@ -27,9 +27,10 @@ sequencers. Every synth ships with original sounds, so everything works with zer
     *Sonority GM* (128 programs, 8 drum kits), plus wave soundbanks built from your AudioClips.
   - **DX7-compatible 6-operator FM**: 32 algorithms, loads DX7 `.syx` banks, two original
     32-voice banks, and a **DX7 Patch Editor** window.
-  - **MT-32-style LA synthesizer**: partials and structures, the Roland SysEx address map,
-    custom timbre uploads, LCD display messages, partial limits, four reverb modes, and an
-    **MT-32 Timbre Editor** window. No ROM data.
+  - **LA-like synthesizer**: an original Linear Arithmetic style synth with partials and
+    structures, custom timbre uploads, LCD display messages, partial limits, four reverb modes,
+    and an **LA Timbre Editor** window. It accepts MT-32-format SysEx (same address map), but
+    its sounds are original (no ROM data), so it is not sound-accurate to the hardware.
   - **OPL2/OPL3-style (AdLib) FM**: all eight waveforms, 2- and 4-operator voices, an original
     GM bank, and SBI/IBK/OP2/WOPL bank import.
   - **Chiptune PSG**: pulse, triangle, noise and wavetable channels with tracker-style macros.
