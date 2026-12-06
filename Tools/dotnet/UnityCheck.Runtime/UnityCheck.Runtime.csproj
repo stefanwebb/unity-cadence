@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fast compile check of all package Runtime code (Core + Unity + Events) against the Unity 6.6
+       engine assemblies and .NET Standard 2.1, like a player build. Not a substitute for
+       Tools/unity-compile.sh, but parallel-safe and ~5 s. Run: dotnet build Tools/dotnet/UnityCheck.Runtime -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <DefineConstants>$(DefineConstants);UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER;SONORITY_EVENTS;ENABLE_INPUT_SYSTEM</DefineConstants>
+    <AssemblyName>UnityCheck.Runtime</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageRoot)Runtime/**/*.cs" LinkBase="Runtime" />
+    <!-- Zero-Alloc Events source, as resolved by the Unity Package Manager in the main checkout -->
+    <Compile Include="$(RepoRoot)Library/PackageCache/com.stefanwebb.events@*/Runtime/**/*.cs" LinkBase="Events" />
+    <Compile Include="/Users/stefanwebb/Unity/sound-subsystem/Library/PackageCache/com.stefanwebb.events@*/Runtime/**/*.cs" LinkBase="Events" Condition="!Exists('$(RepoRoot)Library/PackageCache')" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)UnityEngine/UnityEngine*.dll" Exclude="$(UnityManaged)UnityEngine/UnityEditor*.dll" Private="false" />
+  </ItemGroup>
+</Project>

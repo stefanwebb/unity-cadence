@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fast compile check of package Editor code. Run: dotnet build Tools/dotnet/UnityCheck.Editor -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER;SONORITY_EVENTS</DefineConstants>
+    <AssemblyName>UnityCheck.Editor</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageRoot)Editor/**/*.cs" LinkBase="Editor" />
+    <ProjectReference Include="../UnityCheck.Runtime/UnityCheck.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)UnityEngine/*.dll" Private="false" />
+  </ItemGroup>
+</Project>
