@@ -210,6 +210,13 @@
               "adaptive-music/stingers",
               "adaptive-music/beat-clock"
             ]
+          },
+          {
+            "group": "Examples",
+            "icon": "music",
+            "pages": [
+              "adaptive-music/compositions"
+            ]
           }
         ]
       },

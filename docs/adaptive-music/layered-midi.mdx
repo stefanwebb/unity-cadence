@@ -1,16 +1,298 @@
 ---
 title: "Layered MIDI"
-description: "Fade MIDI channels in and out with game state, Ocarina-style: percussion while riding, strings near enemies."
+description: "Zelda-64-style vertical layering: group MIDI channels into layers, stack music states by priority, map game parameters onto layers through curves, and switch songs on the bar while every part stays in sync."
 icon: "blend"
 ---
 
-Layered MIDI plays one sequence continuously and fades channels in and out as game state changes. Because every layer is part of the same sequence, they stay perfectly in sync.
+Layered MIDI plays one sequence continuously and fades groups of channels in and out as the game changes. Mount the horse and a galloping rhythm section joins the field theme. An enemy notices you and low horns creep in under the melody. Night falls and a celesta and choir take over. Because every layer is part of the same sequence, they can never drift apart, and because a layer is just a channel volume, changes are as smooth and as quick as you like.
 
-## On this page
+<Columns cols={3}>
+  <Card title="Layers" icon="layers">
+    Named groups of MIDI channels that fade together: `base`, `melody`, `riding`, `danger`, `night`.
+  </Card>
+  <Card title="States" icon="list-ordered">
+    Target mixes ("Explore", "Battle") that **stack by priority**, with fade times in seconds, beats or bars. Overlays can be **additive**.
+  </Card>
+  <Card title="Parameters" icon="gauge">
+    Continuous game values ("danger" 0–1, "speed") mapped onto layer volumes through **curves**, combined with the state's mix.
+  </Card>
+</Columns>
 
-- Defining layers as channel groups
-- Binding layers to game parameters
-- Fade times and curves
-- Combining layering with interactive transitions
+<Info>
+  The same state profile drives recorded audio too: [stem music](/adaptive-music/stem-music) uses identical layers, states and parameters with `AudioClip` stems instead of MIDI channels. Everything on this page about states, priorities, fades and curves applies to both.
+</Info>
 
-{/* TODO(phase2) */}
+## The worked example: Wide Fields
+
+The demo project ships an original overworld theme, *Wide Fields*, written for layering in the spirit of late-90s 3D adventure games: D major, 120 BPM, 4/4, a 16-bar (32 s) loop, with every part playing all the time on its own channel. Its battle variation, *Steel on the Plains* (D minor, 8 bars), uses **the same channel layout**, so the player can switch songs on a bar line and keep its mix.
+
+| Layer | Channels in *Wide Fields* | Channels in *Steel on the Plains* |
+| --- | --- | --- |
+| `base` | 0 acoustic bass · 1 string pad · 3 harp arpeggios | 0 finger bass · 1 string ostinato · 3 timpani |
+| `melody` | 2 flute | 2 brass section |
+| `riding` | 4 galloping pizzicato · 9 march drums | 4 low strings · 9 battle drums |
+| `danger` | 5 low horns · 6 tremolo strings | 5 horns · 6 tremolo strings |
+| `night` | 7 celesta · 8 soft choir | (silent: no channels 7–8) |
+
+The mix lives in the **Overworld States** profile (`Assets/Sonority Demos/Music/Overworld`):
+
+| State | Priority | Kind | base | melody | riding | danger | night | Fade | Song |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Explore** | 0 | full | 1 | 1 | · | · | · | 2 s | |
+| **Riding** | 1 | full | 1 | 1 | 1 | · | · | 1 s | |
+| **Night** | 3 | additive | | 0.35 | 0 | | 1 | 4 s | |
+| **EnemyNear** | 5 | full | 1 | 0.5 | 0.6 | 1 | · | 2 beats | |
+| **Battle** | 10 | full | 1 | 1 | 1 | 1 | · | 0.25 s | `battle`, next bar, same bar |
+
+A dot means "not listed, so the state's **Default Layer Volume** (0)". An empty cell in the additive Night row means "not listed, so inherited from the state below".
+
+Two parameters add continuous control on top:
+
+| Parameter | Range | Layer | Curve | Blend |
+| --- | --- | --- | --- | --- |
+| `danger` | 0–1 | `danger` | 0 below 0.2, rising to 1 at 0.8 | Max |
+| `speed` | 0–10 | `riding` | 0 below 2, rising to 1 at 6 | Max |
+
+```mermaid
+gantt
+    title Wide Fields: one piece, five layers, driven by game state
+    dateFormat X
+    axisFormat %s s
+    section State
+    Explore                 :done, s1, 0, 16
+    Riding                  :active, s2, 16, 40
+    EnemyNear (2-beat fade) :crit, s3, 40, 56
+    Battle (song switch)    :crit, s4, 56, 72
+    Explore + Night         :done, s5, 72, 96
+    section base
+    always                  :b1, 0, 96
+    section melody
+    full                    :m1, 0, 40
+    half                    :m2, 40, 56
+    full (battle brass)     :m3, 56, 72
+    35 %                    :m4, 72, 96
+    section riding
+    gallop and drums        :r1, 16, 72
+    section danger
+    horns and tremolo       :crit, d1, 40, 72
+    section night
+    celesta and choir       :n1, 72, 96
+```
+
+### Try it
+
+<Steps>
+  <Step title="Drop in the prefab">
+    Drag `Assets/Sonority Demos/Music/Prefabs/Overworld Layered Music.prefab` into a scene and enter Play Mode. It's a `MidiPlayer` with a `LayeredMusicPlayer` using the Overworld States profile and the songs `overworld` and `battle`.
+  </Step>
+  <Step title="Open the Music Debugger">
+    **Window > Sonority > Music Debugger** lists the states as buttons (click to set the base state, toggle to stack an overlay), a live bar per layer showing its current and target volume, sliders for `danger` and `speed`, and all 16 channels with their volumes and level meters.
+  </Step>
+  <Step title="Play with it">
+    Set **Riding**, toggle **Night** on, drag `danger` up, then toggle **Battle**: the music switches to the battle variation at the next bar line, at the same bar, with the same layers up. Toggle Battle off and the fields return.
+  </Step>
+</Steps>
+
+## Setting it up
+
+<Steps>
+  <Step title="Write the music in layers">
+    Put each layer's instruments on their own MIDI channels and make every combination sound finished on its own: the base layer alone should already be music.
+  </Step>
+  <Step title="Create a state profile">
+    **Create > Sonority > Music > Music State Profile**. Add the **Layers**, then the **States** with their layer volumes, then **Parameters** and **Mappings**. The inspector has a **States × layers** grid for editing the whole mix at a glance, warns about duplicate names, unknown layers and a missing initial state, and has a **Preview the mix** panel: pick a state, drag the parameter sliders, and see the resolved volume of every layer right in the Inspector.
+  </Step>
+  <Step title="Add the player">
+    **Add Component > Sonority > Music > Layered Music Player** (it adds a `MidiPlayer`). Assign the profile, add your **Songs** with an id each, and under **Layer Channels** list the zero-based MIDI channels of every layer. Channels that belong to no layer always play at full volume. The inspector warns about layers without channels.
+  </Step>
+  <Step title="Drive it">
+    Call `SetState`, `SetStateActive` and `SetParameter` from gameplay, or go through the [Music Director](/adaptive-music/overview#the-music-director) and the [event bus](/events/music-events#adaptive-music-events).
+  </Step>
+</Steps>
+
+### Layered Music Player fields
+
+| Field | Default | Description |
+| --- | --- | --- |
+| **Profile** | none | The `MusicStateProfile`: layers, states, parameters, mappings. |
+| **Songs** | empty | Each entry has an **Id** (what states refer to), a **Song** (`MidiFileAsset`) and **Loop**. The profile's **Default Song** plays first, else the first entry. |
+| **Layer Channels** | empty | For each layer name, its zero-based MIDI channels (9 = GM drums). |
+| **Play On Start** | on | Start the default song in the profile's initial state. |
+| **On State Changed** | | `UnityEvent<string>`: the top state changed. |
+
+## States
+
+A state is a target mix plus how fast to get there. States **stack**: one **base state** (`SetState`) at the bottom, and any number of **overlays** (`SetStateActive(name, true)`) on top, ordered by priority. The highest-priority active state is the *current* state; when it's deactivated, the one below takes over again.
+
+```csharp
+music.SetState("Explore");                // the base of the stack
+music.SetStateActive("EnemyNear", true);  // stacks on top (priority 5)
+music.SetStateActive("Battle", true);     // stacks above that (priority 10)
+music.SetStateActive("Battle", false);    // back to EnemyNear
+music.SetStateActive("EnemyNear", false); // back to Explore
+```
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| **Priority** | 0 | Orders the active overlays: higher priority overrides lower, and on equal priority the most recently activated wins. Overlays always sit above the base state. |
+| **Additive** | off | Only override the layers this state lists; the others come from the state below. |
+| **Default Layer Volume** | 0 | For full (non-additive) states: the volume of layers the state doesn't list. |
+| **Layers** | | The layer volumes this state lists (0–1). |
+| **Fade Time** · **Fade Unit** | 2 · Seconds | How long the mix takes to reach this state, in **Seconds**, **Beats** or **Bars** of the music's current tempo. |
+| **Tempo Scale** | 0 | Tempo multiplier while this state applies (0 = inherit from below, 1 = as written). MIDI only. |
+| **Override Transpose** · **Transpose** | off · 0 | Transpose the music (−12 to 12 semitones) while this state applies. MIDI only. |
+| **Song** | empty | Switch to the song with this id while this state applies; empty = inherit. |
+| **Song Timing** | Next Bar | When the song switch happens. |
+| **Song Mapping** | Keep Position | Where the new song starts: **Start**, **Keep Position** or **Same Bar**. See [position mapping](/adaptive-music/interactive-midi#position-mapping). |
+| **Entry Marker** | empty | With **Start** mapping: the marker label where the new song starts. |
+
+### How a layer's volume is resolved
+
+For every layer, the state machine walks the stack from the top:
+
+```mermaid
+flowchart TD
+    A["Top active state"] --> B{"Lists this layer?"}
+    B -- yes --> V["Use its volume"]
+    B -- no --> C{"Additive?"}
+    C -- "no (full state)" --> D["Use its Default Layer Volume"]
+    C -- yes --> E["Next state down"]
+    E --> B
+    V --> P["Apply parameter mappings<br/>(Multiply, Max, Min, Add, Override)"]
+    D --> P
+    P --> L["× layer's mix volume, clamp 0–1"]
+    L --> F["Glide to the target over the fade time"]
+```
+
+Some consequences worth knowing, all visible in the Overworld profile:
+
+- **Explore + Night**: Night is additive, so it sets `night` 1, `melody` 0.35 and `riding` 0, and `base` comes from Explore. A night-time version of whatever is playing, without writing a Night variant of every state.
+- **Explore + Night + EnemyNear**: EnemyNear is a full state with higher priority, so it defines everything; `night` falls to its default (0). Danger drowns out the night ambience, and when the enemy leaves, the night layers fade back in.
+- **Tempo, transpose and song** come from the highest state that sets them, so a Battle overlay's song wins over everything below it, and the default song returns when no active state names one.
+
+### Fades
+
+When the stack changes, every layer glides **linearly** from its current volume to its new target over the fade time of the state that changed (the one activated, deactivated or made the base). A Battle overlay with a 0.25 s fade slams in; deactivating it also takes 0.25 s. EnemyNear fades over **2 beats**, so at 120 BPM it takes one second and at a slower tempo it takes longer, always in proportion to the music. A new change mid-fade starts a fresh glide from wherever the volumes are.
+
+Volumes reach the synthesizer as channel volume multipliers on the [sequencer](/midi/sequencer#channel-mute-solo-volume-and-fades), updated every frame with a short ramp, so there's no zipper noise. The first update after the music starts snaps straight to the initial state.
+
+## Parameters
+
+Parameters are continuous game values, like distance to the nearest enemy or the horse's speed. A **mapping** sends a parameter through a curve onto one layer, and a **blend mode** says how the curve's value combines with the state's volume for that layer:
+
+| Blend | Result | Good for |
+| --- | --- | --- |
+| **Multiply** | state × curve | Thinning a layer as a value rises (0 mutes it). |
+| **Max** | the larger of the two | Bringing a layer *in* as a value rises, whatever the state says. The default for new mappings. |
+| **Min** | the smaller of the two | Capping a layer. |
+| **Add** | state + curve (clamped) | Gentle boosts. |
+| **Override** | the curve alone | Handing a layer entirely to a parameter. |
+
+Several mappings can target one layer; they apply in order. Curves are Unity `AnimationCurve`s (x = parameter value, y = volume 0–1). In the Overworld profile, `speed` uses **Max** on `riding`, so galloping fast brings the rhythm section in even in the Explore state; in the **Dungeon States** profile, `tension` uses **Max** to bring the tension layer in and **Multiply** to thin the bell melody to 40 %.
+
+```csharp ThreatToMusic.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public sealed class ThreatToMusic : MonoBehaviour
+{
+    [SerializeField] private LayeredMusicPlayer music;
+    [SerializeField] private Transform player;
+    [SerializeField] private float dangerRadius = 30f;
+
+    private void Update()
+    {
+        // 0 when the nearest enemy is far away, 1 when it's on top of us.
+        var nearest = float.MaxValue;
+        foreach (var enemy in GameObject.FindGameObjectsWithTag("Enemy"))
+            nearest = Mathf.Min(nearest, Vector3.Distance(player.position, enemy.transform.position));
+        music.SetParameter("danger", Mathf.Clamp01(1f - nearest / dangerRadius));
+    }
+}
+```
+
+Parameter changes glide over the profile's **Parameter Smoothing** (0.25 s by default), so jittery game values don't produce jittery music, and a parameter change never cuts a longer state fade short. For values that flicker on and off, smooth them in your own code (hysteresis, minimum durations) before handing them over.
+
+## Songs and tempo
+
+A layered player can hold several songs and switch between them when the state stack asks for a different one. The Battle state names the song `battle` with **Next Bar** timing and **Same Bar** mapping: when it activates, the player waits for the next bar line and continues in the battle theme at the same bar number, with the same layers up. When Battle deactivates, no state names a song, so the profile's **Default Song** (`overworld`) returns the same way.
+
+Under the hood the songs are [interactive cues](/adaptive-music/interactive-midi), so everything there works here too: decision points and hooks in marker scripts, a state with **Next Decision Point** song timing, and `RequestCue("battle")` to switch songs directly (next bar, keeping the position).
+
+States can also change **tempo** (gliding over the fade, through `MidiPlayer.TempoScale`, multiplied by the tempo set on the player, and limited to the player's 0.25–4 range) and **transposition** (through `MidiPlayer.Transpose`, drums excluded). A "hurry up" overlay with Tempo Scale 1.25, or a "flashback" overlay transposed down, is one state away.
+
+## Scripting reference
+
+| Member | Description |
+| --- | --- |
+| `Play()` · `Stop()` | Start the default song in the profile's initial state; stop. |
+| `bool SetState(string state)` | Set the base state. False if unknown. |
+| `bool SetStateActive(string state, bool active)` | Activate or deactivate an overlay. False if unknown. |
+| `bool IsStateActive(string state)` | True for the base state and active overlays. |
+| `void SetParameter(string parameter, float value)` · `float GetParameter(string parameter)` | Continuous parameters. |
+| `float GetLayerVolume(string layer)` | A layer's current (gliding) volume. |
+| `bool RequestCue(string songId)` | Switch to a song at the next bar, keeping the position. |
+| `void SetHook(string hook, int value)` | Hooks for marker scripts inside the songs. |
+| `void Rebuild()` | Rebuild songs, layers and the state machine after editing them at runtime. |
+| `MusicStateMachine StateMachine` · `InteractiveMusicEngine Engine` · `MidiPlayer MidiPlayer` | The pieces underneath. |
+| `CurrentStateName` · `CurrentCueName` · `IsPlaying` | Live state. |
+| `event Action<string, string> StateChanged` · `CueChanged` · `event Action<string> MusicMarker` | Top state changed; song changed; marker reached. All on the main thread. |
+
+## Without a component
+
+The state logic is the engine-free [`MusicStateMachine`](/api-reference/core/music#musicstatemachine), so you can drive any mixer with it, in Unity or out:
+
+```csharp MiniLayers.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Music;
+using UnityEngine;
+
+public sealed class MiniLayers : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;   // plays a song with drums on channel 9 and strings on 4
+    private MusicStateMachine _sm;
+
+    private void Awake()
+    {
+        _sm = new MusicStateMachine(
+            new[] { new MusicLayer("drums"), new MusicLayer("strings") },
+            new[]
+            {
+                new MusicState("Calm").SetLayer("strings", 1f),
+                new MusicState("Action", 5) { FadeTime = 1, FadeUnit = MusicTimeUnit.Bars }
+                    .SetLayer("strings", 1f).SetLayer("drums", 1f),
+            },
+            new[] { new MusicParameterMapping("heat", "drums", MusicCurve.FadeIn(0.3f, 0.9f), ParameterBlend.Max) });
+        _sm.SetState("Calm");
+    }
+
+    public void SetAction(bool on) => _sm.SetStateActive("Action", on);
+    public void SetHeat(float heat) => _sm.SetParameter("heat", heat);
+
+    private void Update()
+    {
+        _sm.Update(Time.deltaTime, secondsPerBeat: 0.5, beatsPerBar: 4);   // 120 BPM in 4/4
+        player.SetChannelVolume(9, _sm.GetLayerVolume("drums"));
+        player.SetChannelVolume(4, _sm.GetLayerVolume("strings"));
+    }
+}
+```
+
+The state machine is single-threaded (use it from the main thread) and evaluating it doesn't allocate.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Combat music that builds" icon="swords" href="/cookbook/combat-music-layers">
+    A complete recipe: threat → layers, a battle overlay, and a victory stinger on the bar.
+  </Card>
+  <Card title="Stem music" icon="audio-lines" href="/adaptive-music/stem-music">
+    The same profile, driving recorded stems.
+  </Card>
+  <Card title="The included compositions" icon="music" href="/adaptive-music/compositions">
+    Every layer and channel of Wide Fields, Steel on the Plains and Below the Old Well.
+  </Card>
+  <Card title="Interactive MIDI" icon="git-branch" href="/adaptive-music/interactive-midi">
+    Horizontal re-sequencing with decision points, hooks and bridges.
+  </Card>
+</Columns>
