@@ -189,7 +189,7 @@ public void Render(Span<float> left, Span<float> right)
 }
 ```
 
-If you drive a `MidiSequencer` yourself (in a console tool, say), those three calls, `ProcessDueEvents()`, `FramesUntilNextEvent(max)` and `Advance(frames)`, are the whole contract. See [The sequencer](/midi/sequencer).
+If you drive a `MidiSequencer` yourself (in a console tool, say), those three calls, `ProcessDueEvents()`, `FramesUntilNextEvent(max)` and `Advance(frames)`, are the whole contract. See [Sample-accurate scheduling](/midi/sequencer#sample-accurate-scheduling).
 
 ### Sound effects take a different path
 

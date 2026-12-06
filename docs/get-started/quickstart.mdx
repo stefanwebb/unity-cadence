@@ -157,7 +157,7 @@ Synthesizers speak MIDI, so playing one from code means sending it `MidiMessage`
 </Steps>
 
 <Note>
-  `SynthesizerSource` rebuilds its synth when Unity's audio configuration changes (for example when the output device switches), which resets programs and controllers. If you set up instruments from code, do it in a handler for its `SynthesizerCreated` event as well. See [Synthesizer source](/midi/synthesizer-source).
+  `SynthesizerSource` rebuilds its synth when Unity's audio configuration changes (for example when the output device switches), which resets programs and controllers. If you set up instruments from code, do it in a handler for its `SynthesizerCreated` event as well. See [Lifecycle and audio configuration changes](/midi/synthesizer-source#lifecycle-and-audio-configuration-changes).
 </Note>
 
 ## Where to next

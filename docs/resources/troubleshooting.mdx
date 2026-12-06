@@ -24,7 +24,7 @@ If nothing in the game makes a sound, the problem is almost always upstream of S
     If you route to an `AudioMixer`, select the mixer and check that no group on the path is muted, soloed elsewhere or attenuated to -80 dB. A snapshot transition or an exposed parameter set from a script can leave a group silent.
   </Step>
   <Step title="Check Sonority's buses">
-    A bus at zero volume or muted silences everything under it, including Master. Bus volumes can be **persisted** between sessions, so a slider you dragged to zero last week may still be at zero. Reset the saved volumes, or check the bus levels in the voice monitor.
+    A bus at zero volume or muted silences everything under it, including Master. A bus with **Persist Volume** on saves its live volume and mute to `PlayerPrefs` (under its **Persistence Key**, or `Sonority.Bus.` plus the asset name), so a slider you dragged to zero last week may still be at zero. Check the bus levels in the [voice monitor](/sound-effects/voice-monitor), and delete the saved key (or all `PlayerPrefs`) to reset it.
   </Step>
   <Step title="Check the output device">
     Plugging in or switching headphones while the Editor runs can leave Unity outputting to a device you're not listening to. Restart Play mode, or the Editor if needed.
@@ -43,10 +43,14 @@ Sound effects play but a `MidiPlayer` or `SynthesizerSource` makes no sound. Syn
     - There's an **`AudioSource` on the same GameObject**, and it's **enabled** and **playing**. A disabled or stopped source doesn't pull audio through its filters.
     - Audio isn't paused (`AudioListener.pause`) and the source isn't paused.
 
-    Sonority's hosting components manage their `AudioSource` for you, but if you disable that source, stop it from a script, or move the component to a different GameObject, rendering stops.
+    `MidiPlayer` and `SynthesizerSource` manage their `AudioSource` for you: when they're enabled they assign it a looping "carrier" clip (named **Sonority Synth Carrier**) and start it. If you stop that source from a script, replace its clip, or disable it, rendering stops. Disable and re-enable the component, or call its `Rebuild()` method, to restart it.
   </Accordion>
-  <Accordion title="No synthesizer asset, or no song" icon="file-x">
-    Check that the component has a synthesizer asset assigned and, for a `MidiPlayer`, a MIDI asset. A song with only meta events, or whose notes are all on muted channels, plays silence.
+  <Accordion title="No song, muted channels, or a sine where you expected an instrument" icon="file-x">
+    - A `MidiPlayer` with no **Song** (or a song with only meta events) plays nothing. If **Play On Awake** is off, call `Play()`.
+    - Check the channel strips in the `MidiPlayer` Inspector in Play mode: a channel that's muted, or another channel that's soloed, plays silence. So does a channel faded to 0 with `FadeChannel` or `SetChannelVolume`.
+    - With **no synthesizer asset**, the component quietly uses a plain **sine** synth. An asset that fails to create its synth also falls back to the sine synth, and logs an error naming the asset. If everything sounds like a test tone, check the **Synthesizer** field and the console.
+    - `SynthesizerSource` drops MIDI sent before the component is enabled (for example from another script's `Awake`). Check `IsReady`, or send your setup from `Start` or the `SynthesizerCreated` event.
+    - A `.mid` file that fails to parse logs a warning that it "is not a valid MIDI file", and its asset Inspector shows the error.
   </Accordion>
   <Accordion title="An exception on the audio thread" icon="triangle-alert">
     If code inside `OnAudioFilterRead` throws, Unity logs it (sometimes only once) and the filter outputs silence. Look for exceptions in the console from the audio thread. This most often happens in a custom synthesizer: an index out of range on a voice array, or a `NaN` that propagates.
@@ -55,7 +59,16 @@ Sound effects play but a `MidiPlayer` or `SynthesizerSource` makes no sound. Syn
     Breakpoints inside `OnAudioFilterRead` stall the audio thread and produce glitches or silence that aren't there in normal play, and `Debug.Log` from the audio thread allocates, locks and can itself cause dropouts. Prefer counters or flags that the audio thread writes and a MonoBehaviour displays in `Update`, or test the synth outside Unity by rendering to a WAV file (see [Test it without Unity](/synthesizers/custom-synthesizers#test-it-without-unity)).
   </Accordion>
   <Accordion title="The voice is muted downstream" icon="volume-x">
-    The synth's `AudioSource` may be routed to a muted mixer group, have its volume at 0, or be a 3D source far from the listener. Set spatial blend to 2D temporarily to rule out distance.
+    The synth's `AudioSource` may be routed to a muted mixer group or bus. Check the component's own **Volume** too.
+
+    How the `AudioSource`'s settings apply depends on **Spatialize**:
+
+    | Spatialize | AudioSource volume, 3D distance and panning | Mixer group output |
+    | --- | --- | --- |
+    | Off (default) | **Ignored.** The synth's stereo output replaces the source's signal. | Applies |
+    | On | Applied: the synth is multiplied by the source's signal, so a 3D source far from the listener gets quiet. | Applies |
+
+    With **Spatialize** on, set the source's spatial blend to 2D temporarily to rule out distance.
   </Accordion>
 </AccordionGroup>
 
@@ -114,13 +127,24 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
 
 <AccordionGroup>
   <Accordion title="Everything is slightly sharp, flat, fast or slow" icon="gauge-circle">
-    The output sample rate changed under a synth that was initialized at a different rate. Unity's rate is `AudioSettings.outputSampleRate`, and it can change when the output device changes (for example plugging in headphones or switching to a USB interface). Unity raises `AudioSettings.OnAudioConfigurationChanged` when that happens. Any synthesizer must then be re-initialized at the new rate. If you host a synth yourself, listen for that event and call `Initialize` again. {/* TODO(phase2): confirm how SynthesizerSource handles configuration changes. */}
+    The output sample rate changed under a synth that was initialized at a different rate. Unity's rate is `AudioSettings.outputSampleRate`, and it can change when the output device changes (for example plugging in headphones or switching to a USB interface). Unity raises `AudioSettings.OnAudioConfigurationChanged` when that happens, and any synthesizer must then be re-initialized at the new rate.
+
+    Sonority's components handle this for you. Both subscribe to `OnAudioConfigurationChanged` while enabled and call `Rebuild()`, which creates fresh synthesizers at the new rate:
+
+    | Component | What survives a rebuild |
+    | --- | --- |
+    | `MidiPlayer` | The current song, the playback position, whether it was playing or paused, and channel mute, solo and volume. Startup SysEx is re-sent and controllers are chased from the song, so playback carries on. Scheduled jumps and queued songs that hadn't happened yet, and MIDI you sent from code, are lost. |
+    | `SynthesizerSource` | Only the asset and Inspector settings. The new synth starts from power-on state: programs, controllers and held notes you sent from code are gone. Startup SysEx is re-sent and the `SynthesizerCreated` event fires, so set up instruments in a handler for that event. |
+
+    If you host a synth yourself, listen for the same event and call `Initialize` again with the new rate. See [Lifecycle and audio configuration changes](/midi/synthesizer-source#lifecycle-and-audio-configuration-changes).
   </Accordion>
   <Accordion title="Slow motion doesn't slow the music" icon="timer">
-    `Time.timeScale` affects game time, not the audio thread. Synthesizers and the sequencer run on the DSP clock and keep playing at normal speed. If you want music to follow slow motion, change the sequencer's tempo or the source's pitch explicitly.
+    `Time.timeScale` affects game time, not the audio thread. Synthesizers and the sequencer run on the DSP clock and keep playing at normal speed. If you want music to follow slow motion, set the `MidiPlayer`'s `TempoScale` (for example to `Time.timeScale`, clamped above zero); for sound effects, use `SoundHandle.SetPitch`.
   </Accordion>
   <Accordion title="Notes are an octave off or out of tune" icon="music">
-    Check the channel's coarse and fine tuning (RPN 1 and 2), the synth's master tune, and any transposition set on the player or channel route. A song that sends unusual RPN messages can retune a channel until the next reset.
+    Check the `MidiPlayer`'s **Transpose** setting (it shifts every channel except the drum channel), the channel's coarse and fine tuning (RPN 1 and 2) and the synth's master tune. A song that sends unusual RPN messages can retune a channel until the next reset.
+
+    If a part plays with the **wrong instrument or as drums**, check the **Channel Offset** of any channel override on the `MidiPlayer`: an offset moves the channel number on the way to that synth, and moving a channel onto or off channel 10 changes whether it's treated as percussion.
   </Accordion>
 </AccordionGroup>
 
@@ -146,6 +170,29 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
   </Accordion>
 </AccordionGroup>
 
+## OPL and chiptune synths
+
+<AccordionGroup>
+  <Accordion title="I edited the synth asset but nothing changed" icon="refresh-cw">
+    `MidiPlayer` and `SynthesizerSource` build their synthesizer from the asset when they're enabled. Changing an asset's settings or instruments while a player runs doesn't reach the running synth. Disable and re-enable the component, or call its `Rebuild()` method. (Assigning a different asset to the `Synthesizer` property rebuilds automatically.)
+  </Accordion>
+  <Accordion title="An OPL bank plays silence, or every program sounds the same" icon="file-warning">
+    - A bank file that fails to import becomes an **empty** bank, and the console shows `Could not read OPL bank '…'`. Check the file is really SBI, IBK, DMX OP2 or WOPL; see [Supported formats](/synthesizers/opl/instrument-banks#supported-formats).
+    - **IBK and SBI files have no drums**, so channel 10 is silent with them. Mix in a drum kit from another bank; see [Mixing banks](/synthesizers/opl/instrument-banks#mixing-banks).
+    - An **SBI** file holds a single instrument, loaded as program 0. Empty programs fall back to the first non-empty one, so every program plays that instrument.
+  </Accordion>
+  <Accordion title="Notes drop out on the OPL synth" icon="list-x">
+    With **Voice Budget** set to **Authentic**, the synth has the real chip's channels: 9 on OPL2, 18 on OPL3. Dense General MIDI files steal voices, and double-voice and four-operator instruments use two channels each. Switch to OPL3, or choose a **Custom** or **Unlimited** budget. See [Channel budget and voice stealing](/synthesizers/opl/guide#channel-budget-and-voice-stealing).
+  </Accordion>
+  <Accordion title="The chiptune synth ignores velocity, or plays very few notes" icon="gamepad-2">
+    - In **Authentic** mode, triangle-wave instruments are on or off, like the NES triangle channel: velocity and volume macros don't change their level.
+    - **Limit Voices** squeezes a whole song into the chip's handful of channels (by default 2 pulse, 1 triangle, 1 noise and 1 wave). It's off by default; turn it off again if a General MIDI file loses most of its notes.
+    - Noise pitch moves in coarse steps, so neighbouring drum notes can sound identical.
+
+    See [Authentic limits versus modern conveniences](/synthesizers/chip/guide#authentic-limits-versus-modern-conveniences).
+  </Accordion>
+</AccordionGroup>
+
 ## Event bus
 
 <AccordionGroup>
@@ -153,10 +200,18 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
     The `StefanWebb.Sound.Events` assembly compiles only when `SONORITY_EVENTS` is defined, which happens automatically when `com.stefanwebb.events` **1.0.0 or later** is installed. Check `Packages/manifest.json` for the `com.stefanwebb.events` entry and its version, and look at the Package Manager for resolution errors. If your own scripts use `#if SONORITY_EVENTS`, they need the version define too; see [Installation](/get-started/installation#add-the-event-bus-optional).
   </Accordion>
   <Accordion title="Raising an event doesn't play a sound" icon="send">
-    - For request events, a request listener must be active in the scene.
-    - Event subscribers subscribe in `OnEnable`, so a disabled component doesn't hear anything.
-    - Open **Window > Analysis > Event Bus Debugger**: it shows each event type, its subscribers and how many times it's been raised. If the count goes up but there are no subscribers, nothing is listening; if the count doesn't move, the event isn't being raised.
+    - **Is anyone listening?** Open **Window > Analysis > Event Bus Debugger**: it shows each event type, its subscribers and how many times it's been raised. If the count goes up but there are no subscribers, nothing is listening; if the count doesn't move, the event isn't being raised.
+    - **Request events need no scene setup.** `SoundEventBusListener` subscribes to `PlaySoundRequest` and the other requests automatically before the first scene loads. If you called `SoundEventBusListener.Uninstall()`, call `Install()` again.
+    - **Components subscribe in `OnEnable`.** A disabled `SoundOnEvent<T>` or **Sound Event Trigger** doesn't hear anything.
+    - **Bus requests find buses by name**, case-sensitively, and only among buses that are loaded. List buses you control by name in the Sound Manager's **Buses** field so they're loaded from the start.
+    - **MIDI requests** need a **MIDI Player Event Bridge** whose **Player Id** matches the request's `PlayerId`. A request with an empty `PlayerId` goes to every bridge; a bridge with an empty **Player Id** uses its GameObject's name.
+    - **Beat and bar events** need both the bridge's **Raise Beats** option and the `MidiPlayer`'s **Beat Events** option.
     - If a request reaches Sonority but nothing plays, the cause is on the sound-effects side; see below.
+  </Accordion>
+  <Accordion title="A designer binding says (missing), or a filter stopped working" icon="unlink">
+    A **Sound Event Trigger** or **Event Sound Map** stores the event type as text, `Namespace.Type, Assembly`. Renaming the struct, changing its namespace or moving it to another assembly breaks that link: the Inspector shows the type name with **(missing)**, and at runtime the console logs `[Sonority] Event type '…' was not found or is not an IEvent struct; binding ignored.` Pick the type again in the dropdown (or search and replace the stored `typeName` in your scene and asset files). Unity's `[MovedFrom]` attribute doesn't apply to these strings.
+
+    Filters name event fields the same way. If a filter's field no longer exists, the filter is dropped with a warning and **the binding plays unfiltered**, so a "headshot only" sound may suddenly play on every kill. Re-pick the field after renaming it. See [How the type is stored](/events/designer-event-sounds#how-the-type-is-stored).
   </Accordion>
 </AccordionGroup>
 
@@ -166,11 +221,28 @@ When one particular sound doesn't play, open the [voice monitor](/sound-effects/
 
 | Cause | What's happening | Fix |
 | --- | --- | --- |
-| **Cooldown** | The sound played too recently and the request was rejected. | Shorten the cooldown, or accept it: that's what stops machine-gunning. |
-| **Instance limit** | The maximum number of simultaneous instances is already playing. | Raise the limit, or choose what happens at the limit (reject the new one or replace the oldest). |
-| **Voice stolen** | The pool was full and a higher-priority sound took the voice. | Raise the sound's priority, or enlarge the pool. |
+| **Cooldown** | The sound played too recently and the request was rejected (`Play` returns `SoundHandle.None`). | Shorten the **Cooldown**, or accept it: that's what stops machine-gunning. |
+| **Instance limit** | **Max Instances** of this event are already playing. The event's **Steal Policy** picks one of its own instances to fade out (**Oldest**, **Quietest** or **Furthest**); with **None**, the new request is dropped instead. | Raise the limit, or pick a steal policy that suits the sound. |
+| **Pool full** | Every voice in the Sound Manager's pool is busy. A new sound steals the lowest-priority voice whose **Priority** is at most its own; if every voice has a higher priority, the new sound is dropped. | Raise the sound's priority, or enlarge **Max Voices** on the Sound Manager. |
+| **Voice stolen** | Your sound was playing, but a newer sound of equal or higher priority took its voice. Stolen voices are cut immediately and their handle becomes invalid. | Raise its priority, or enlarge the pool. |
+| **Missing clip** | The event has no entries, or every entry's clip is empty. The console logs `[Sonority] Sound event '…' has no playable clips.` once. | Check the **Entries** list. |
+| **Edit mode or disabled manager** | Outside Play mode, or with the Sound Manager component disabled, every play call returns `SoundHandle.None`. | Use the sound event Inspector's **Play** button to audition in Edit mode. |
 | **Too far away** | A 3D sound is beyond its maximum distance or its rolloff makes it inaudible. | Check spatial blend, min/max distance and rolloff. |
 | **Bus muted or ducked** | The sound's bus is at zero, muted, or ducked under another bus. | Check bus levels and ducking rules. |
+
+Every one of these rejections is silent: the play call just returns `SoundHandle.None`. Check `handle.IsValid` right after playing if you need to know.
+
+<AccordionGroup>
+  <Accordion title="Music ignores the Music bus" icon="sliders-horizontal">
+    Buses scale the `AudioSource`s that Sonority plays, and sources you tag with **Sound Bus Routing**. A `MidiPlayer` or `SynthesizerSource` with **Spatialize** off writes its output straight into the buffer, so its `AudioSource` volume, and therefore the bus, has no effect. Either turn **Spatialize** on and set the source's **Spatial Blend** to 0 (2D), or drive the player's `Volume` from the bus in your own script. The [ducking recipe](/cookbook/duck-music-for-dialogue) shows both.
+  </Accordion>
+  <Accordion title="A volume slider doesn't stick between sessions" icon="save">
+    Only buses with **Persist Volume** on save their level. Setting a volume writes to `PlayerPrefs` but doesn't flush to disk; call `SoundBus.SaveAll()` when the options menu closes. Renaming a bus asset changes its default persistence key, so its old saved value is no longer found.
+  </Accordion>
+  <Accordion title="Sounds keep playing while the game is paused" icon="pause-circle">
+    Fades, delays, cooldowns and ducking run on unscaled time, so `Time.timeScale = 0` doesn't pause them. Use the Sound Manager's `PauseAll`, or `AudioListener.pause`, which pauses every non-UI voice. Sounds played with `PlayUI` keep playing so your pause menu still clicks.
+  </Accordion>
+</AccordionGroup>
 
 ## WebGL
 
@@ -188,7 +260,8 @@ Workarounds:
 ## IL2CPP and AOT
 
 - **Generics are fine.** Subclasses of `SoundOnEvent<TEvent>` are concrete, closed types that IL2CPP compiles ahead of time.
-- **Designer event sounds store type names.** The designer-driven component lets you pick an `IEvent` type from a dropdown and stores that choice by name. With managed code stripping set high, an event type that's never referenced directly in code can be stripped from the build, and the component can't find it. Keep those types with a `link.xml` entry or the `[Preserve]` attribute, or lower **Managed Stripping Level** in **Project Settings > Player**.
+- **Designer event sounds store type names**, and look the type up with reflection when they're enabled. An event type that your code raises is referenced, so it survives managed code stripping; you don't need a `link.xml` entry for Sonority. Sonority's own relay and filter types, which are created with `MakeGenericType`, are marked `[Preserve]`.
+- **Filters on properties.** A filter can read an event's fields or properties. A property getter that *only* a designer filter reads might be stripped at **High** stripping; mark it `[Preserve]` (from `UnityEngine.Scripting`) if a filter on it stops matching in builds.
 - **Audio-thread code** uses no reflection, so stripping doesn't affect rendering.
 
 ## Mobile and consoles
