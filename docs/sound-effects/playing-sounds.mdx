@@ -7,12 +7,223 @@ icon: "play"
 
 Most of the time you play a sound event with one call. This page covers that call and its variants: playing at a position, attached to a moving transform, looping until stopped, and adjusting a sound while it plays through the handle you get back.
 
-## On this page
+Everything goes through the **Sound Manager** (`SoundManager`), the pooled voice service. You never have to create it: the first time anything plays a sound in Play mode, Sonority finds the `SoundManager` in your scene or creates a `Sonority Sound Manager` GameObject with default settings and keeps it alive across scene loads. Add one to your first scene yourself when you want to [configure it](/sound-effects/voices-and-priorities#the-sound-manager).
 
-- One-shot playback in 2D and at a world position
-- Following a transform
-- Looping sounds and stopping them with a fade
-- Voice handles: why they stay safe after the voice is recycled
-- Per-play overrides for volume, pitch and bus
+<Warning>
+  Call the playback API from the **main thread** only (MonoBehaviour callbacks, coroutines, event-bus handlers). In Edit mode `SoundManager.Instance` is `null` and every play call returns an invalid handle; use the sound event Inspector's preview instead.
+</Warning>
 
-{/* TODO(phase2) */}
+## The one-liners
+
+`SoundEvent` has shortcut methods, so a serialized reference is all you need:
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class Pickup : MonoBehaviour
+{
+    [SerializeField] SoundEvent collect;   // 3D, short
+    [SerializeField] SoundEvent jingle;    // 2D fanfare
+    [SerializeField] SoundEvent menuClick; // UI
+
+    void OnTriggerEnter(Collider other)
+    {
+        collect.Play(transform.position); // positioned at the pickup, stays where it is
+        jingle.Play();                    // non-positional (2D)
+        Destroy(gameObject);
+    }
+
+    public void OnButton() => menuClick.PlayUI(); // 2D, UI bus, plays while paused
+}
+```
+
+| Call | Positioning | Notes |
+| --- | --- | --- |
+| `evt.Play()` | 2D | Always non-positional, even for a 3D event. Uses the event's Stereo Pan. |
+| `evt.Play(Vector3 position)` | 3D at a point | The sound stays where it started. 2D events ignore the position. |
+| `evt.Play(Transform follow)` | 3D, attached | Follows the transform every frame while playing. |
+| `evt.PlayUI()` | 2D | On the Sound Manager's **UI Bus** unless the event has its own bus, and ignores `AudioListener.pause`. |
+| `evt.StopAll(fadeOut)` | | Stops every playing instance of the event. A negative fade uses the event's Fade Out. |
+
+## Per-play volume and pitch
+
+The `SoundManager` methods take optional **volume** and **pitch multipliers**. They're applied on top of the event's randomized values, so the variation is kept:
+
+```csharp
+var sm = SoundManager.Instance;
+
+sm.Play(footstep, transform.position, volume: 0.6f);          // a softer step
+sm.Play(hit, contactPoint, volume: 1f, pitch: 0.8f);          // a heavier hit
+sm.Play(engineLoop, carTransform, volume: 1f, pitch: 1.2f);   // attached
+sm.PlayUI(click, volume: 0.5f);
+```
+
+| Method | Returns |
+| --- | --- |
+| `Play(SoundEvent e, float volume = 1, float pitch = 1)` | 2D playback |
+| `Play(SoundEvent e, Vector3 position, float volume = 1, float pitch = 1)` | At a position |
+| `Play(SoundEvent e, Transform follow, float volume = 1, float pitch = 1)` | Following a transform |
+| `PlayUI(SoundEvent e, float volume = 1, float pitch = 1)` | UI sound |
+| `PlayClip(AudioClip clip, Vector3 position, SoundBus bus = null, float volume = 1, float pitch = 1)` | A plain clip in 3D, default 3D settings |
+| `PlayClip2D(AudioClip clip, SoundBus bus = null, float volume = 1, float pitch = 1)` | A plain clip in 2D |
+
+Every method returns a `SoundHandle`.
+
+<Note>
+  **Per-play bus override:** a sound event always plays on its own **Bus** (or the manager's default bus). Only `PlayClip` and `PlayClip2D` take a bus argument, because a plain clip has no event to carry one. If the same sound needs to play on different buses, make one sound event per bus.
+</Note>
+
+### Plain clips
+
+`PlayClip` and `PlayClip2D` are for clips that don't deserve their own asset, such as a voice line loaded at runtime or a clip [generated procedurally](/cookbook/procedural-pickups). They still use a pooled voice and a bus, but skip everything a sound event adds: no randomization, cooldown or instance limit, priority 50, a 0.02 s fade-out, and default 3D settings (logarithmic rolloff, 1 m to 50 m).
+
+## Handles
+
+A `SoundHandle` is a small struct that refers to **one play** of a sound. Keep it to control the sound while it plays:
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class CarEngine : MonoBehaviour
+{
+    [SerializeField] SoundEvent engineLoop; // Loop on, Max Instances 1
+    [SerializeField] Rigidbody body;
+
+    SoundHandle _engine;
+
+    void OnEnable() => _engine = engineLoop.Play(transform);
+
+    void Update()
+    {
+        var speed = body.linearVelocity.magnitude;
+        _engine.SetPitch(0.8f + speed * 0.02f);          // rev with speed
+        _engine.SetVolume(Mathf.Lerp(0.5f, 1f, speed / 30f));
+    }
+
+    void OnDisable() => _engine.Stop(fadeOut: 0.5f);
+}
+```
+
+| Member | Description |
+| --- | --- |
+| `IsValid` | True while the sound exists: delayed, playing, paused or fading out. |
+| `IsPlaying` | True while delayed or playing (not paused, not fading out to stop). |
+| `Event` | The sound event being played (`null` for plain clips or invalid handles). |
+| `Time` | Playback position in seconds. |
+| `Stop(float fadeOut = -1)` | Stops with a fade. Negative uses the event's Fade Out. A delayed or paused sound stops immediately. |
+| `SetVolume(float volume, float fadeTime = 0)` | Sets a volume multiplier on top of the randomized volume, optionally fading to it. |
+| `SetPitch(float pitch)` | Sets a pitch multiplier on top of the randomized pitch. |
+| `SetPosition(Vector3 position)` | Moves the sound and stops it following a transform. |
+| `SetFollow(Transform target)` | Attaches the sound to a transform (`null` leaves it where it is). |
+| `SetOcclusion(float gain, float lowPassHz)` | Applies an extra gain and a low-pass cutoff (≥ 22000 Hz = off). Used by [occlusion](/sound-effects/occlusion). |
+| `Pause()` / `Resume()` | Pauses and resumes this sound. |
+| `SoundHandle.None` | The invalid handle, also `default(SoundHandle)`. |
+
+### Why handles are always safe
+
+Voices are recycled. The voice that played your explosion a second ago may be playing a footstep now. A handle stores both the voice's index and a **unique id for that play**, and every call checks that the voice still carries that id. Once your sound has finished, been stopped or been stolen, the handle quietly becomes invalid:
+
+- every method does nothing (stopping a finished sound is harmless),
+- queries return defaults (`IsValid == false`, `Time == 0`, `Event == null`),
+- it never controls somebody else's sound.
+
+So you can store handles in fields without bookkeeping, and you never need to null-check them. Handles are value types and compare by id, so `==` works and they can be dictionary keys.
+
+<Info>
+  A play that was **rejected** (cooldown, instance limit with policy None, no voice to steal, no playable clip, or a disabled Sound Manager) returns `SoundHandle.None`. Check `handle.IsValid` right after playing if your logic depends on the sound actually starting.
+</Info>
+
+## Following a transform
+
+`Play(Transform)` attaches the sound: its position is copied from the transform every frame (in `LateUpdate`, after your movement code). If the transform is destroyed while the sound plays, the sound **stays where it was** and finishes normally, so an exploding barrel's sound isn't cut off when the barrel is destroyed.
+
+```csharp
+var h = whoosh.Play(projectile.transform);
+
+h.SetPosition(impactPoint); // detach and pin to a point
+h.SetFollow(player);        // re-attach to something else
+```
+
+## Looping sounds
+
+Tick **Loop** on the sound event. A looping sound plays until you stop it, so always keep the handle (or use `StopAll`):
+
+```csharp
+SoundHandle _alarm;
+
+public void StartAlarm()
+{
+    if (!_alarm.IsValid) _alarm = alarmLoop.Play(transform.position);
+}
+
+public void StopAlarm() => _alarm.Stop(fadeOut: 1.5f);
+```
+
+Give looping events **Max Instances 1** so an accidental second `Play` can't stack loops (the Inspector warns about this). Use **Fade In** for loops that should swell in, and a longer **Fade Out** so `Stop()` without an argument sounds smooth.
+
+<Callout icon="lightbulb">
+  For loops tied to a GameObject's lifetime (a torch, a machine hum), a [SoundEmitter](/sound-effects/emitters) with the **Enable** trigger and **Stop On Disable** does all of this without code.
+</Callout>
+
+## Stopping and pausing in bulk
+
+```csharp
+var sm = SoundManager.Instance;
+
+sm.StopAll(fadeOut: 0.5f);         // everything
+sm.StopAll(explosionEvent);        // every instance of one event
+sm.StopBus(sfxBus, fadeOut: 0.2f); // a bus and all its child buses
+
+sm.PauseAll();  // pause menus: UI sounds keep playing
+sm.ResumeAll();
+```
+
+`PauseAll()` skips voices that ignore listener pause (UI sounds, events with **Ignore Listener Pause**) unless you pass `exceptIgnoringListenerPause: false`.
+
+### Interaction with AudioListener.pause and Time.timeScale
+
+- Sonority runs fades, delays, cooldowns and ducking on **unscaled time**, so setting `Time.timeScale = 0` for a pause menu doesn't freeze them.
+- Setting `AudioListener.pause = true` pauses every AudioSource except those that ignore listener pause. Sonority notices: paused voices aren't released as "finished", and delayed sounds wait. UI sounds keep playing.
+
+## Notifications
+
+The Sound Manager raises static C# events you can subscribe to, for example to drive subtitles or analytics:
+
+```csharp
+void OnEnable()
+{
+    SoundManager.SoundStarted += OnSoundStarted;   // after any start delay
+    SoundManager.SoundFinished += OnSoundFinished; // finished, stopped or stolen
+}
+
+void OnDisable()
+{
+    SoundManager.SoundStarted -= OnSoundStarted;
+    SoundManager.SoundFinished -= OnSoundFinished;
+}
+
+void OnSoundStarted(SoundHandle handle, SoundEvent evt, Vector3 position) { }
+void OnSoundFinished(SoundHandle handle, SoundEvent evt) { }
+```
+
+`evt` is `null` for plain clips. `SoundManager.Initialized` fires once the voice pool exists. With Zero-Alloc Events installed, the manager can also raise these as [event-bus notifications](/events/request-events).
+
+<Note>
+  For sounds without a start delay, `SoundStarted` fires *inside* the `Play` call, before the handle is returned to you. To react to a specific play starting, check the handle right after calling `Play`; use `SoundFinished` to react to it ending.
+</Note>
+
+## Other ways to play
+
+<Columns cols={3}>
+  <Card title="Emitters" icon="speaker" href="/sound-effects/emitters">
+    No-code playback on enable, collision, trigger or from UnityEvents.
+  </Card>
+  <Card title="Event bus requests" icon="radio-tower" href="/events/request-events">
+    `EventBus.Raise(PlaySoundRequest.At(sound, position))` from anywhere.
+  </Card>
+  <Card title="Sound on event" icon="zap" href="/events/sound-on-event">
+    Bind game events to sounds without writing playback code.
+  </Card>
+</Columns>

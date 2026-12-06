@@ -1,15 +1,210 @@
 ---
 title: "Volume settings menu"
-description: "Bind sliders to bus volumes and persist the player's choices."
+description: "Bind sliders to bus volumes with perceptual scaling, add mute toggles, and persist the player's choices."
 icon: "sliders-horizontal"
 ---
 
-Every game needs Master, Music and SFX sliders. This recipe binds sliders to buses using perceptual (decibel) scaling and saves the result.
+Every game needs Master, Music and SFX sliders. This recipe binds sliders to buses using perceptual (decibel) scaling and saves the result, so the player's settings survive a restart.
 
-## On this page
+<Info>
+  **You'll use:** [SoundBus](/sound-effects/buses-and-ducking) with **Persist Volume**, `SoundMath`, uGUI or UI Toolkit sliders. **Time:** 15 minutes.
+</Info>
 
-- Perceptual slider mapping
-- Saving and restoring
-- Mute toggles
+## Prerequisites
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="A bus hierarchy with persistence">
+    **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** gives you six buses with **Persist Volume** already on. For your own buses, tick **Persist Volume** on each one the player can adjust.
+  </Step>
+  <Step title="Buses loaded at startup">
+    On the [Sound Manager](/sound-effects/voices-and-priorities#the-sound-manager), assign **Master Bus**, **Default Bus** (SFX) and **UI Bus**, and add Music, Voice and Ambience to **Buses**. Buses restore their saved values when they first load, so this makes the player's settings apply from the first frame, before the menu is ever opened.
+  </Step>
+  <Step title="Music on the Music bus">
+    Sound events on the Music bus are covered automatically. A [MIDI player](/midi/midi-player) or plain AudioSource needs a **Sound Bus Routing** component; see [routing other audio](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus).
+  </Step>
+</Steps>
+
+## Perceptual slider mapping
+
+Hearing is logarithmic. If a slider sets linear volume directly, the top half of its travel barely changes anything and everything interesting happens in the bottom 10 %. Map the slider onto **decibels** instead, so equal slider steps sound like equal changes:
+
+| Slider | Decibels | Linear gain |
+| --- | --- | --- |
+| 1.0 | 0 dB | 1.0 |
+| 0.8 | −10 dB | 0.32 |
+| 0.5 | −25 dB | 0.056 |
+| 0.2 | −40 dB | 0.01 |
+| 0 | silent | 0 |
+
+```csharp VolumeCurve.cs
+using StefanWebb.Sound.Sfxr;
+using UnityEngine;
+
+/// <summary>Maps a 0..1 slider to bus volume on a decibel scale, so equal slider steps sound like equal changes.</summary>
+public static class VolumeCurve
+{
+    /// <summary>The slider spans −RangeDb .. 0 dB; the very bottom is silence.</summary>
+    public const float RangeDb = 50f;
+
+    public static float SliderToLinear(float slider) =>
+        slider <= 0.001f ? 0f : SoundMath.DbToLinear((slider - 1f) * RangeDb);
+
+    public static float LinearToSlider(float linear) =>
+        linear <= 0f ? 0f : Mathf.Clamp01(1f + SoundMath.LinearToDb(linear) / RangeDb);
+}
+```
+
+`SoundMath` lives in `StefanWebb.Sound.Sfxr` and converts between linear gain and decibels (−80 dB counts as silence). A 40 to 60 dB range feels natural; widen it for very dynamic games.
+
+## The slider component
+
+<Tabs>
+  <Tab title="uGUI">
+    ```csharp BusVolumeSlider.cs
+    using StefanWebb.Sound;
+    using UnityEngine;
+    using UnityEngine.UI;
+
+    /// <summary>Binds a uGUI Slider (and optional mute Toggle) to a SoundBus.</summary>
+    [RequireComponent(typeof(Slider))]
+    public class BusVolumeSlider : MonoBehaviour
+    {
+        [SerializeField] SoundBus bus;
+        [SerializeField] Toggle muteToggle;      // optional
+        [SerializeField] SoundEvent previewSound; // optional: plays while dragging (e.g. on the SFX slider)
+
+        Slider _slider;
+
+        void Awake()
+        {
+            _slider = GetComponent<Slider>();
+            _slider.minValue = 0f;
+            _slider.maxValue = 1f;
+        }
+
+        void OnEnable()
+        {
+            Refresh();
+            _slider.onValueChanged.AddListener(OnSliderChanged);
+            if (muteToggle != null) muteToggle.onValueChanged.AddListener(OnMuteChanged);
+        }
+
+        void OnDisable()
+        {
+            _slider.onValueChanged.RemoveListener(OnSliderChanged);
+            if (muteToggle != null) muteToggle.onValueChanged.RemoveListener(OnMuteChanged);
+        }
+
+        /// <summary>Shows the bus's current (restored) values without triggering callbacks.</summary>
+        public void Refresh()
+        {
+            _slider.SetValueWithoutNotify(VolumeCurve.LinearToSlider(bus.Volume));
+            if (muteToggle != null) muteToggle.SetIsOnWithoutNotify(bus.Mute);
+        }
+
+        void OnSliderChanged(float value)
+        {
+            bus.Volume = VolumeCurve.SliderToLinear(value); // saved to PlayerPrefs if Persist Volume is on
+            if (previewSound != null) previewSound.PlayUI(); // give the event a cooldown of ~0.15 s
+        }
+
+        void OnMuteChanged(bool muted) => bus.Mute = muted;
+    }
+    ```
+
+    Set up the menu:
+
+    1. Create a Slider per bus (Master, Music, SFX, Voice) and add **BusVolumeSlider** to each. Assign its **Bus**.
+    2. Optionally add a Toggle next to each slider and assign it to **Mute Toggle**.
+    3. On the SFX slider, assign a short **Preview Sound** with a 0.15 s **Cooldown**, so dragging plays a sample at the new level without buzzing.
+  </Tab>
+  <Tab title="UI Toolkit">
+    Name your sliders in UXML (`master-volume`, `music-volume`, …) and bind them:
+
+    ```csharp AudioOptionsDocument.cs
+    using StefanWebb.Sound;
+    using UnityEngine;
+    using UnityEngine.UIElements;
+
+    public class AudioOptionsDocument : MonoBehaviour
+    {
+        [SerializeField] UIDocument document;
+        [SerializeField] SoundBus master, music, sfx, voice;
+
+        void OnEnable()
+        {
+            var root = document.rootVisualElement;
+            Bind(root.Q<Slider>("master-volume"), master);
+            Bind(root.Q<Slider>("music-volume"), music);
+            Bind(root.Q<Slider>("sfx-volume"), sfx);
+            Bind(root.Q<Slider>("voice-volume"), voice);
+        }
+
+        void OnDisable() => SoundBus.SaveAll();
+
+        static void Bind(Slider slider, SoundBus bus)
+        {
+            slider.lowValue = 0f;
+            slider.highValue = 1f;
+            slider.SetValueWithoutNotify(VolumeCurve.LinearToSlider(bus.Volume));
+            slider.RegisterValueChangedCallback(e => bus.Volume = VolumeCurve.SliderToLinear(e.newValue));
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Saving and restoring
+
+With **Persist Volume** on, the bus does most of the work:
+
+- Setting `bus.Volume` or `bus.Mute` writes the value to PlayerPrefs under `Sonority.Bus.<asset name>` (and `.mute`), or the bus's custom **Key**.
+- When the bus loads in Play mode, it restores the saved values. The asset's own Volume is only the default for players who never touched the slider.
+- PlayerPrefs is written to disk when Unity quits normally, but a crash or a force-quit on mobile loses unsaved changes. Flush explicitly when the menu closes:
+
+```csharp AudioOptionsPanel.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+/// <summary>The options panel: flushes settings to disk when it closes, and resets them on request.</summary>
+public class AudioOptionsPanel : MonoBehaviour
+{
+    [SerializeField] SoundBus[] buses;
+
+    void OnDisable() => SoundBus.SaveAll(); // writes PlayerPrefs to disk
+
+    public void ResetToDefaults()
+    {
+        foreach (var bus in buses) bus.ResetToDefaults();
+        foreach (var slider in GetComponentsInChildren<BusVolumeSlider>()) slider.Refresh();
+    }
+}
+```
+
+Put it on the panel's root and wire a **Reset to defaults** button to `ResetToDefaults`. `ResetToDefaults()` deletes the bus's saved keys and returns it to the asset's default volume and mute.
+
+<Warning>
+  Renaming a bus asset changes its default PlayerPrefs key, so players lose that setting. Set an explicit **Key** (for example `audio.music`) on shipped buses to make renames safe.
+</Warning>
+
+## Mute toggles
+
+`bus.Mute` is separate from the volume, so unmuting restores the exact level the player had. It's persisted along with the volume. Muting a parent silences all its children (muting Master silences everything) without touching their own settings.
+
+<Callout icon="lightbulb">
+  A common pattern on mobile: a single speaker icon that toggles `masterBus.Mute`, and the full sliders tucked into a settings screen.
+</Callout>
+
+## Variations
+
+<AccordionGroup>
+  <Accordion title="Show the value in dB or percent" icon="percent">
+    `bus.VolumeDb` gives the live level in decibels for a label (`-12 dB`). For players, a percentage of the *slider* position (`Mathf.RoundToInt(slider.value * 100)`) is usually friendlier than a percentage of linear gain.
+  </Accordion>
+  <Accordion title="Fade instead of jumping" icon="trending-down">
+    `bus.FadeVolume(target, seconds)` ramps the live volume, handy for a "mute music" button. Persistent buses save the final value when the fade completes.
+  </Accordion>
+  <Accordion title="Change volumes from anywhere with the event bus" icon="radio-tower">
+    With Zero-Alloc Events installed, `SetBusVolumeRequest` and `MuteBusRequest` let any script change a bus without a reference to the asset. See [Request events](/events/request-events).
+  </Accordion>
+</AccordionGroup>

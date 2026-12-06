@@ -188,11 +188,11 @@ Every idea on this page has a home in Sonority's sound effects system.
 
 | Concept | Where it lives |
 | --- | --- |
-| Clip selection (random, sequential, shuffle), pitch and volume randomization, cooldowns, instance limits, priority, 2D/3D settings | [Sound events](/sound-effects/sound-events) |
-| Pooled voices, global limits, priority-based stealing and virtual voices | [Voices and priorities](/sound-effects/voices-and-priorities) |
+| Clip selection (random, random without repeats, sequential, shuffle), pitch and volume randomization, cooldowns, instance limits, priority, 2D/3D settings | [Sound events](/sound-effects/sound-events) |
+| Pooled voices, global limits and priority-based stealing (Sonority stops a stolen sound rather than virtualizing it; Unity's own virtualization still runs underneath) | [Voices and priorities](/sound-effects/voices-and-priorities) |
 | The Master / Music / SFX / UI / Voice / Ambience hierarchy, ducking rules and persisted player volumes | [Buses and ducking](/sound-effects/buses-and-ducking) |
 | Raycast occlusion with smoothed low-pass and attenuation | [Occlusion](/sound-effects/occlusion) |
-| Seeing all of the above live: voices, steals, bus levels and ducking | [Voice monitor](/sound-effects/voice-monitor) |
+| Seeing all of the above live: active voices, bus levels and ducking | [Voice monitor](/sound-effects/voice-monitor) |
 
 <Columns cols={2}>
   <Card title="Sound effects overview" icon="volume-2" href="/sound-effects/overview">

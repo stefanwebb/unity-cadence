@@ -1,18 +1,206 @@
 ---
 title: "Procedural SFX generator"
 sidebarTitle: "SFX generator"
-description: "Generate retro sound effects (coins, jumps, lasers, explosions, power-ups) in an sfxr-style Editor window and save them as AudioClips or sound events."
+description: "Generate retro sound effects (coins, jumps, lasers, explosions, power-ups) in an sfxr-style Editor window and save them as WAV files, Sfxr Clip assets or sound events."
 icon: "wand-sparkles"
 ---
 
-Not every game needs recorded sound. The SFX Generator window is an sfxr-style synthesizer for instant retro effects: press "Pickup" or "Laser" for a random preset in that family, nudge the sliders, mutate until it is right, and save it as a WAV-backed AudioClip.
+Not every game needs recorded sound. The SFX Generator window is an sfxr-style synthesizer for instant retro effects: press **Pickup / Coin** or **Laser / Shoot** for a random sound in that family, nudge the sliders, mutate until it's right, and save it as a WAV file or as a tiny **Sfxr Clip** asset that generates its audio at load time.
 
-## On this page
+## Opening the window
 
-- Opening the window from the Sonority menu
-- Preset families and the mutate button
-- Waveform, envelope, frequency slide, vibrato, arpeggio, duty, retrigger, flanger and filters
-- Exporting WAVs and creating a sound event from the result
-- Generating effects at runtime from saved parameters
+Choose **Window > Sonority > SFX Generator**. You can also click **Open in SFX Generator** in an Sfxr Clip's Inspector, which opens the window *editing that asset*.
 
-{/* TODO(phase2) */}
+```text
+┌ Toolbar: New · Open… · [asset field] · editing asset / unsaved · 44100 Hz · Auto-play · Export ▾ ┐
+├──────────────┬────────────────────────────────────────────────────────────────────────────────┤
+│ GENERATE     │  ╭─ waveform (click to play) ───────────────────────────────────────────────╮  │
+│ Pickup / Coin│  ╰──────────────────────────────────────────────────────────────────────────╯  │
+│ Laser / Shoot│  [▶ Play (Space)]  0.412 s  peak −3.1 dB  rms −14.2 dB                         │
+│ Explosion    │  Square | Saw | Sine | Noise | Triangle | Pink                                  │
+│ …            │                                                                                 │
+│ VARY         │  Envelope     Frequency    Vibrato   Arpeggio   Duty    (sliders with units)    │
+│ Mutate (M)   │  Repeat       Phaser       Filter    Output                                     │
+│ Randomize (R)│                                                                                 │
+│ HISTORY ◀ ▶  │                                                                                 │
+├──────────────┴────────────────────────────────────────────────────────────────────────────────┤
+│ Code  sfxr1:AQAH…                                                           [Copy] [Paste]    │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## Your first sound in ten seconds
+
+<Steps>
+  <Step title="Generate">
+    Click a preset in the **GENERATE** column, say **Pickup / Coin**. A new random coin sound is generated and played (with **Auto-play** on).
+  </Step>
+  <Step title="Vary">
+    Not quite right? Click the same preset again for another variation, **Again: Pickup / Coin** to stay in the family, **Mutate** (or press **M**) to nudge it slightly, or **Randomize** (**R**) for something completely different. **◀ Back** and **Fwd ▶** walk through the last 200 sounds.
+  </Step>
+  <Step title="Refine">
+    Drag sliders. Each slider shows its value in real units (seconds, Hz, semitones), and changes play when you release the mouse. Values that differ from the default are highlighted; **↺** resets one.
+  </Step>
+  <Step title="Save">
+    **Export ▾ > Sfxr Clip Asset + Sound Event…** saves the parameters and a ready-to-play sound event. Drop the event in a script field and call `Play()`.
+  </Step>
+</Steps>
+
+Keyboard shortcuts work while no text field is focused: **Space** plays, **M** mutates, **R** randomizes. Clicking the waveform plays too.
+
+## Presets
+
+| Preset | Character |
+| --- | --- |
+| **Pickup / Coin** | Bright arpeggiated blip: coins, gems, pick-ups. |
+| **Laser / Shoot** | Fast downward zap: lasers, blasters. |
+| **Explosion** | Noisy rumble with punch: explosions, impacts. |
+| **Power-up** | Rising, often vibrating or repeating tone: power-ups, level-ups. |
+| **Hit / Hurt** | Short harsh downward burst: damage, hits. |
+| **Jump** | Short upward sweep. |
+| **Blip / Select** | Short neutral beep: menu selection. |
+| **Footstep** | Short low filtered noise thud. |
+| **UI Click** | Very short, high, clean tick: buttons, toggles. |
+| **Door** | A creaking hinge or a heavy slam. |
+| **Magic** | Shimmering, phased, rising tone: spells, sparkles. |
+| **Tone** | A plain sustained sine tone, useful for testing. |
+| **Random** | Anything goes (same as Randomize). |
+
+Every click draws a new random seed, so each press gives a different sound in the family. The same parameters always render exactly the same samples.
+
+## Parameters
+
+All parameters are **normalized**: 0 to 1, or −1 to 1 for the bipolar ones (the slider shows a centre line), so randomizing and mutating stay musical. The window shows each value converted into real units.
+
+### Waveform
+
+| Wave | Sound |
+| --- | --- |
+| **Square** | Pulse wave with variable duty cycle. The classic chip sound. |
+| **Saw** | Rising sawtooth. Buzzy and bright. |
+| **Sine** | Pure tone. |
+| **Noise** | White noise, re-sampled at the oscillator frequency: lower pitch is rougher. Explosions, hits. |
+| **Triangle** | Soft, flute-like; chip-style bass. |
+| **Pink** | Pink (−3 dB/octave) noise. Wind, surf, rumbles and soft impacts. |
+
+### Sliders
+
+| Group | Slider | Range | Maps to |
+| --- | --- | --- | --- |
+| Envelope | **Attack**, **Sustain**, **Decay** | 0 to 1 | 0 to 2.25 s each (quadratic). Total length = attack + sustain + decay. |
+| | **Punch** | 0 to 1 | Extra level at the start of the sustain that falls back to 1 (up to 3×): a "pop". |
+| Frequency | **Start Frequency** | 0 to 1 | About 4 Hz to 3.5 kHz (quadratic). The base pitch. |
+| | **Min Frequency** | 0 to 1 | The sound stops when a downward slide falls below this. |
+| | **Slide** | −1 to 1 | Pitch glide down or up (cubic; ±0.2 ≈ ±5 octaves per second). |
+| | **Delta Slide** | −1 to 1 | Acceleration of the slide. |
+| Vibrato | **Vibrato Depth** | 0 to 1 | Up to ±50 % frequency wobble. |
+| | **Vibrato Speed** | 0 to 1 | 0 to 70 Hz. |
+| Arpeggio | **Change Amount** | −1 to 1 | A pitch jump partway through: up to 10× higher, or down to 1/11. |
+| | **Change Speed** | 0 to 1 | How soon the jump happens (1 = almost immediately, 0 = after about 0.45 s). |
+| Duty | **Square Duty** | 0 to 1 | Pulse width, square wave only: 0 = 50 % square, 1 = very thin pulse. |
+| | **Duty Sweep** | −1 to 1 | Pulse width change over time. |
+| Repeat | **Repeat Speed** | 0 to 1 | Retrigger pitch, slide, duty and arpeggio periodically, for "boing-boing" power-ups. 0 = off. |
+| Phaser | **Phaser Offset**, **Phaser Sweep** | −1 to 1 | A flanger: delay up to 23 ms, and its change over time. |
+| Filter | **LP Cutoff** | 0 to 1 | Low-pass 20 Hz to 22 kHz (cubic). 1 with no sweep = off. |
+| | **LP Sweep** | −1 to 1 | Cutoff change, up to ±6 octaves per second. |
+| | **LP Resonance** | 0 to 1 | Resonance peak (Q 0.5 to 10). |
+| | **HP Cutoff** | 0 to 1 | High-pass 0 to 6 kHz. 0 with no sweep = off. |
+| | **HP Sweep** | −1 to 1 | Cutoff change, up to ±6 octaves per second. |
+| Output | **Volume** | 0 to 1 | Output gain. |
+| | **Noise Seed** | integer | Seed for the noise generator; **New Noise Seed** picks another. |
+
+The engine runs 4× oversampled and decimates through an anti-aliasing filter, so high, bright sounds stay clean. Output is always finite and within ±1.
+
+## Saving your sound
+
+The toolbar's **Export ▾** menu offers four options:
+
+| Export | Creates |
+| --- | --- |
+| **WAV File…** | A 16-bit mono WAV in your project at the chosen sample rate, imported as an AudioClip. |
+| **WAV File + Sound Event…** | The WAV plus a sound event next to it (`<name> Event.asset`). |
+| **Sfxr Clip Asset…** | An **Sfxr Clip** asset holding just the parameters (a few hundred bytes). The window switches to editing it. |
+| **Sfxr Clip Asset + Sound Event…** | The Sfxr Clip plus a sound event that plays it. |
+
+Sound events created by the generator are **2D** with a pitch range of 0.97 to 1.03; switch them to 3D if they play in the world.
+
+<Columns cols={2}>
+  <Card title="WAV" icon="file-audio">
+    A normal AudioClip: import settings, compression and streaming all apply. Pick WAV when you want to edit the sound further in an audio editor, or when you're done tweaking.
+  </Card>
+  <Card title="Sfxr Clip" icon="sparkles">
+    Parameters only, generated into an AudioClip when the asset loads. Tiny on disk, stays editable forever, and you can mutate it at runtime. Pick it for retro games and prototypes.
+  </Card>
+</Columns>
+
+### Editing an existing asset
+
+When the window is bound to an Sfxr Clip (toolbar shows **editing asset**), every change is written to the asset immediately, with **Undo** support. **New** unbinds and starts from defaults (**unsaved**). **Open…** or the asset field binds another Sfxr Clip.
+
+### Sharing sounds as text
+
+The **Code** bar at the bottom shows the current sound as a compact string such as `sfxr1:AQAH…`. **Copy** puts it on the clipboard; **Paste** (or typing into the field) loads one. Paste these into chat, bug reports or code. Only parameters that differ from the defaults are stored, as exact floats, so the round trip is lossless.
+
+## Sfxr Clip assets
+
+Create one from the window, with **Create > Sonority > Sfxr Clip** (default parameters) or **Create > Sonority > Sfxr Clip (Random Preset)**.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Parameters** | `SfxrParams` | defaults | The generator settings. |
+| **Sample Rate** | Hz, 8000 to 96000 | `44100` | Sample rate of the generated clip. The window offers 22050, 32000, 44100 and 48000. |
+| **Generate On Load** | `bool` | on | Generate the clip when the asset loads in Play mode, instead of on first use (avoids a tiny hitch on the first play). |
+
+The Inspector shows the waveform with duration and sample rate, a **Play** button, **Open in SFX Generator**, and quick **Mutate**, **Randomize** and **New Seed** buttons.
+
+Use an Sfxr Clip anywhere a sound event takes a clip: drop it on the event's clip list (it fills the entry's **Sfxr** field), or read `sfxrClip.Clip` in code for a plain `AudioClip`.
+
+## Generating sounds at runtime
+
+The generator is plain C# in the engine-free core (`StefanWebb.Sound.Sfxr`), so you can build sounds in code, in Play mode or in builds:
+
+```csharp
+using StefanWebb.Sound;
+using StefanWebb.Sound.Sfxr;
+using UnityEngine;
+
+public class RuntimeSfx : MonoBehaviour
+{
+    [SerializeField] SfxrClipAsset baseSound;
+
+    AudioClip _clip;
+
+    void Start()
+    {
+        // A brand-new coin sound, deterministic for the seed.
+        SfxrParams p = SfxrPresets.Create(SfxrPreset.PickupCoin, seed: 1234);
+
+        // Or start from a designed sound, or from a pasted code:
+        // p = baseSound.parameters.Clone();
+        // p = SfxrParams.FromCompactString("sfxr1:...");
+
+        p.Mutate(randomSeed: 99, amount: 0.03f); // a close relative
+
+        float[] samples = SfxrGenerator.Render(p, 44100);
+        _clip = AudioClip.Create("Coin", samples.Length, 1, 44100, false);
+        _clip.SetData(samples, 0);
+    }
+
+    public void Collect() => SoundManager.Instance.PlayClip2D(_clip);
+}
+```
+
+| API | Description |
+| --- | --- |
+| `SfxrPresets.Create(preset, seed)` / `Apply(params, preset, seed)` | A variation of a preset family. |
+| `SfxrParams.Randomize(seed)`, `Mutate(seed, amount = 0.05f)` | Random or nearby sounds. Mutate nudges about half the parameters by up to ±amount and leaves "off" sections off. |
+| `SfxrGenerator.Render(params, sampleRate)` | Renders the whole sound to a new `float[]` (mono). |
+| `SfxrGenerator.Render(params, sampleRate, Span<float>)` | Renders into your buffer without allocating once warm. |
+| `SfxrGenerator.RenderWav(params, sampleRate)` | Renders and encodes a 16-bit mono WAV in memory. |
+| `SfxrClipAsset.Clip`, `Generate()`, `Invalidate()` | The cached clip; regenerate now; drop the cache. |
+| `SfxrParams.ToCompactString()`, `FromCompactString()`, `TryParse()` | The `sfxr1:` text format. |
+
+<Note>
+  An Sfxr Clip regenerates automatically after edits in the Editor. In builds it generates once; if you change its `parameters` at runtime, call `Generate()` (or `Invalidate()`) to hear the change.
+</Note>
+
+See the [procedural pickups](/cookbook/procedural-pickups) recipe for runtime variation and combo pitch, and the [API reference](/api-reference/unity/sound-effects#procedural-sfx) for every type.

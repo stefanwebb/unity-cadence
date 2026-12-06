@@ -1,16 +1,103 @@
 ---
 title: "Voice monitor"
-description: "Watch every voice, bus level and steal decision live while the game runs."
+description: "Watch every active voice, bus level and duck live while the game runs, and track down sounds that don't play."
 icon: "activity"
 ---
 
-The Voice Monitor window shows what the sound system is doing right now: which voices are playing, which were stolen or virtualized, bus levels and ducking. It is the first place to look when a sound does not play.
+The Voice Monitor window shows what the sound system is doing right now: which voices are playing and in what state, how loud they are, and every bus with its level, mute, solo and ducking. It's the first place to look when a sound doesn't play, or plays too quietly.
 
-## On this page
+## Opening the monitor
 
-- Opening the monitor and reading the voice list
-- Bus meters and ducking indicators
-- Spotting cooldown and instance-limit rejections
-- Monitoring synthesizer voices
+Choose **Window > Sonority > Voice Monitor**, or click **Open Voice Monitor** in the Sound Manager's Inspector during Play mode. Dock it next to the Game view.
 
-{/* TODO(phase2) */}
+- **In Edit mode** it lists your loaded buses with their default volumes and reminds you to enter Play mode.
+- **In Play mode** it refreshes about 15 times per second.
+
+## Toolbar
+
+| Control | What it does |
+| --- | --- |
+| **Voices *n* / *max*** | How much of the voice pool is in use. A bar that sits at the maximum means sounds are being stolen or rejected. |
+| **Stop All** | Stops every sound with a 0.1 s fade. |
+| **Pause All** | Pauses every voice, UI sounds included; click again to resume. |
+| **Meters** | Toggles live RMS meters (reads each voice's output; turn off to save a little Editor CPU). |
+
+If no Sound Manager exists yet, the toolbar says so: it's created on the first play.
+
+## Active voices
+
+One row per voice in use:
+
+| Column | Shows |
+| --- | --- |
+| **Event** | The sound event (click to ping the asset), or *(clip)* for plain `PlayClip` sounds. |
+| **Clip** | The clip chosen for this play, so you can check your selection mode. |
+| **Bus** | The bus it plays on. |
+| **State** | `Delayed` (waiting for its start delay), `Playing` (green), `Paused`, or `Stopping` (orange, fading out). |
+| **Prio** | The priority used for stealing. |
+| **Volume** | A bar of the voice's volume after fades, buses and occlusion (before distance attenuation), the live output meter, and the dB value. |
+| **Pitch** | The final pitch ratio, after randomization and per-play pitch. |
+| **Time** | Progress through the clip; looping voices show ⟳. |
+| **3D** | `3D` or `2D`. |
+| **■** | Stops that voice. |
+
+## Buses
+
+Below the voices, every loaded bus is listed as a tree under its parent:
+
+- a live **volume slider** and its dB value, plus **M** (mute) and **S** (solo) toggles. These change the live values, exactly like the bus Inspector; they don't modify the asset (but a persistent bus saves them to PlayerPrefs),
+- an **effective level** bar (after parents, mute, solo and ducking) with an output meter summed from the bus's voices and its children's,
+- a **duck** indicator: an orange bar and `duck −7.5 dB` while the bus is being ducked, `no duck` otherwise,
+- the number of voices playing directly on the bus, and **(solo-muted)** when another bus's solo silences it.
+
+<Callout icon="lightbulb">
+  Solo a bus in the monitor to hear one part of your mix in isolation while you play, for example only **Ambience** while you walk through your [ambient zones](/sound-effects/ambient-zones).
+</Callout>
+
+## Why didn't my sound play?
+
+The monitor shows what *is* playing. A request that was rejected never gets a voice, so it never appears. Work through this list, from the most to the least common cause:
+
+<AccordionGroup>
+  <Accordion title="It appears, but you can't hear it" icon="volume-x">
+    - The **Volume** column is near −∞: check the event's volume range, the per-play volume and the bus. Look for a bus with **M** lit, **(solo-muted)**, a low effective level, or a duck.
+    - It's **3D** and far away: the Volume column is *before* distance attenuation. Check the event's Min/Max Distance and rolloff.
+    - The AudioMixer group it's routed to is attenuated, or a mixer snapshot is active.
+  </Accordion>
+  <Accordion title="It appears for a frame and vanishes" icon="timer-off">
+    Something stops it: an instance limit stopping it for a newer instance (it shows `Stopping` briefly), a `StopAll`, `StopBus`, an emitter's **Stop On Disable**, or the pool being so full that newer sounds of equal or higher priority steal it.
+  </Accordion>
+  <Accordion title="It never appears" icon="search-x">
+    The request was rejected. The play method returned `SoundHandle.None` because:
+    - the event is still in its **Cooldown** window,
+    - it's at **Max Instances** with **When Limit Reached** = `None`,
+    - the pool is full and every voice has a **higher priority**, or the Sound Manager's Steal Policy is `None`,
+    - the event has **no playable clip** (the Console shows `[Sonority] Sound event '…' has no playable clips.` once),
+    - the code never ran, or ran in Edit mode, or the Sound Manager component is disabled.
+  </Accordion>
+</AccordionGroup>
+
+To check from code, test the handle and the event's state at the call site:
+
+```csharp
+var handle = shot.Play(muzzle.position);
+if (!handle.IsValid)
+{
+    var sm = SoundManager.Instance;
+    if (shot.IsCoolingDown(Time.unscaledTime)) Debug.Log("cooldown");
+    else if (shot.maxInstances > 0 && shot.ActiveInstances >= shot.maxInstances) Debug.Log("instance limit");
+    else if (sm.ActiveVoiceCount >= sm.MaxVoices) Debug.Log("pool full, nothing to steal");
+    else Debug.Log("no playable clip?");
+}
+```
+
+## Synthesizer and MIDI voices
+
+The monitor lists Sound Manager voices only. A [MIDI player](/midi/midi-player) or [synthesizer source](/midi/synthesizer-source) renders all of its notes into a single AudioSource of its own, outside the pool, so it doesn't appear here (unless you route it through a bus, in which case the bus shows its level). The MIDI player's Inspector has its own live view of channels, voices and peak level.
+
+## From code
+
+The monitor is built on public API you can use for your own debug overlays:
+
+- `SoundManager.Instance.GetActiveVoices(List<SoundVoiceInfo>)` fills a reusable list with one `SoundVoiceInfo` per active voice: `Handle`, `Event`, `Clip`, `Bus`, `State`, `Priority`, `Volume`, `Pitch`, `Time`, `Length`, `Age`, `Is3D`, `Loop`, `Position` and the pooled `Source`.
+- `SoundBus.All` lists loaded buses with `EffectiveVolume`, `CurrentDuckDb`, `ActiveVoiceCount`, `IsActive` and `IsSoloSilenced`.

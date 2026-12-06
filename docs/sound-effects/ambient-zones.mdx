@@ -6,11 +6,128 @@ icon: "trees"
 
 Ambient zones turn a space into a soundscape. Each zone plays looping beds plus randomly timed, randomly placed one-shots, and blends smoothly with neighbouring zones as the listener crosses their borders.
 
-## On this page
+```mermaid
+flowchart LR
+  subgraph Forest["Forest zone"]
+    B1["Bed: wind in leaves<br/><small>loop</small>"]
+    B2["Bed: stream<br/><small>loop</small>"]
+    O1["One-shots: birds<br/><small>every 3–10 s, 5–25 m away</small>"]
+  end
+  subgraph Cave["Cave zone · priority 1 · exclusive"]
+    B3["Bed: cave room tone"]
+    O2["One-shots: drips"]
+  end
+  L(("Listener")) -- "weight 0..1" --> Forest
+  L -- "weight 0..1" --> Cave
+```
 
-- Zone shapes and blend distances
-- Looping beds and their bus
-- Random one-shots: interval ranges, scatter radius and height
-- Overlapping zones and priorities
+## Setting up a zone
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Prepare the sound events">
+    - **Beds:** looping sound events (**Loop** on, **Max Instances** 1), usually **2D**. Put them on your **Ambience** bus.
+    - **One-shots:** short **3D** sound events with some pitch and volume randomization, also on the Ambience bus.
+  </Step>
+  <Step title="Add the component">
+    Create an empty GameObject where the area is and add **Component > Sonority > Ambient Zone**.
+  </Step>
+  <Step title="Give it a shape">
+    Pick a **Shape**: add convex trigger colliders for an irregular area, or use **Sphere**, **Box** or **Global**. Set the **Blend Distance**, the width of the fade at the border.
+  </Step>
+  <Step title="Add beds and one-shots">
+    Add entries to **Beds** and **One Shots** and press Play. Walk in and out: the beds fade in and out, and one-shots start appearing around you once you're inside.
+  </Step>
+</Steps>
+
+## Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Beds** | list of beds | empty | Looping layers. Each has a **Sound** (a looping sound event) and a **Volume** (0 to 1, default 1). |
+| **One Shots** | list of one-shots | empty | Randomly scattered sounds; see [below](#random-one-shots). |
+| **Shape** | `ZoneShape` | `Colliders` | `Colliders`, `Sphere`, `Box` or `Global`. |
+| **Radius** | metres | `10` | Sphere radius. |
+| **Box Size** | `Vector3` | `20, 10, 20` | Box size in local space (rotated and scaled with the transform). |
+| **Blend Distance** | metres | `4` | Distance outside the shape over which the zone fades to silence. |
+| **Fade In Time** | seconds | `1.5` | Time to fade in when the zone's weight rises. |
+| **Fade Out Time** | seconds | `2.5` | Time to fade out when it falls. |
+| **Priority** | `int` | `0` | Used with Exclusive for nested zones. |
+| **Exclusive** | `bool` | off | While the listener is inside this zone, fade out lower-priority zones. |
+| **One Shot Min Weight** | 0 to 1 | `0.5` | One-shots only spawn while the zone's weight is at least this. |
+
+## Shapes and blending
+
+Each frame the zone computes a **weight** from the listener's position: **1** inside the shape, falling linearly to **0** at **Blend Distance** outside it. That raw weight is then smoothed by the fade times, and every bed's volume is the weight times the bed's own Volume.
+
+| Shape | Inside means | Notes |
+| --- | --- | --- |
+| `Colliders` | Inside (or touching) any enabled collider on this GameObject or its active children | Uses `Collider.ClosestPoint`, so the colliders must be **convex**: boxes, spheres, capsules or convex MeshColliders. Non-convex MeshColliders are skipped with a warning. Mark them as **triggers** so they don't block anything; no Rigidbody or physics messages are needed. Call `RefreshColliders()` after adding colliders at runtime. |
+| `Sphere` | Within **Radius** of the transform | Gizmo shows the radius and the outer blend edge when selected. |
+| `Box` | Inside an oriented box of **Box Size** | Follows the transform's rotation and scale. Gizmo when selected. |
+| `Global` | Everywhere | Always weight 1. Use for a level-wide base layer. |
+
+Neighbouring zones crossfade naturally: as you walk from a forest into a field, the forest's weight falls across its blend distance while the field's rises across its own.
+
+## Looping beds
+
+A bed starts as soon as the zone's weight rises above zero, and stops (with a 0.1 s fade) when it reaches zero again. While it plays, its volume follows the weight every frame.
+
+- **2D beds** play non-positionally: the classic ambience bed.
+- **3D beds** are attached to the listener, so they move with the player. Give them some **Spread** if you use 3D beds at all.
+
+Beds play on their sound event's **Bus**. Put ambience on an **Ambience** bus so the player can turn it down and so dialogue can [duck it](/sound-effects/buses-and-ducking#ducking).
+
+<Warning>
+  Tick **Loop** on bed sound events. A non-looping bed plays once; the zone notices it has ended and restarts it on the next frame, which you'll hear as a seam.
+</Warning>
+
+## Random one-shots
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Sound** | `SoundEvent` | none | The sound to scatter. Use a 3D event. |
+| **Interval** | seconds, 0.1 to 120 | `3` to `10` | Random time between plays. |
+| **Distance** | metres, 0 to 200 | `5` to `25` | Random horizontal distance from the listener. |
+| **Height** | metres, −50 to 100 | `0` to `6` | Random height relative to the listener. |
+
+While the listener is in the zone (weight at least **One Shot Min Weight**), each one-shot waits a random interval, then plays at a random compass direction, distance and height around the listener, with its volume scaled by the zone's weight. The very first play comes sooner (somewhere between 20 % and 100 % of a random interval), so a zone doesn't sit silent for its full interval the first time you walk in. The timers pause while the zone is below the minimum weight and carry on where they left off when you return.
+
+<Callout icon="lightbulb">
+  Use a few one-shot types with long, overlapping intervals rather than one with a short interval: birds every 4 to 12 s, a woodpecker every 20 to 60 s, a distant dog every 45 to 120 s. The combinations never repeat. Give the events a cooldown and an instance limit as a safety net.
+</Callout>
+
+## Overlapping and nested zones
+
+Overlapping zones simply both play, each at its own weight. For a zone *inside* another, such as a cave inside a forest, use priorities:
+
+1. Give the inner zone (cave) a higher **Priority** than the outer one (forest), say 1 versus 0.
+2. Tick **Exclusive** on the inner zone.
+
+While the listener is inside the cave, every lower-priority zone's weight is multiplied by `1 − cave weight`, so the forest fades out as you enter and back in as you leave, using the forest's own fade times. Exclusive zones of equal or lower priority don't suppress each other.
+
+## From code
+
+| Member | Description |
+| --- | --- |
+| `Weight` | Current smoothed weight, 0 to 1. Drive other things from it, such as fog or a reverb snapshot. |
+| `RawWeight` | Weight from position alone, before suppression and smoothing. |
+| `EvaluateWeight(Vector3 p)` | Raw weight for any world position. |
+| `Priority`, `Beds`, `OneShots` | The configured priority and lists (editable at runtime). |
+| `RefreshColliders()` | Re-reads the colliders after you add or remove them. |
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class CaveReverb : MonoBehaviour
+{
+    [SerializeField] AmbientZone cave;
+    [SerializeField] AudioReverbZone reverb;
+
+    void Update() => reverb.room = (int)Mathf.Lerp(-10000f, -1000f, cave.Weight);
+}
+```
+
+## Performance
+
+Each zone does a little work per frame: one distance check (or one `ClosestPoint` per collider), a few multiplications per bed and a timer per one-shot. Dozens of zones are fine. Beds hold a voice while their zone is audible, so a scene where many zones overlap at once uses one voice per audible bed; keep beds per zone to two or three.

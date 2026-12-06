@@ -7,11 +7,157 @@ icon: "footprints"
 
 Footsteps are the sound players hear most. Sonority maps surfaces to sound events so a character sounds right on gravel, wood, metal or snow, and stays varied however long they walk.
 
-## On this page
+Two pieces work together:
 
-- Surface definitions and the surface map asset
-- Detecting the surface from physics materials, terrain layers or tags
-- Triggering steps from animation events or a stride distance
-- Walk, run, jump and land variations
+<Columns cols={2}>
+  <Card title="Surface Sound Map" icon="map">
+    An asset that maps **physics materials**, **tags** and **terrain layers** to footstep, landing and impact sound events.
+  </Card>
+  <Card title="Footstep Player" icon="footprints">
+    A component on the character that detects steps and landings, raycasts the ground, looks up the surface and plays the sound.
+  </Card>
+</Columns>
 
-{/* TODO(phase2) */}
+## Quick setup
+
+<Steps>
+  <Step title="Make a sound event per surface">
+    One footstep event per surface (`Footstep Grass`, `Footstep Wood`, …), each with 4 to 8 clips, **Shuffle** or **Random No Repeat**, a small pitch range and a little volume variation. Make them **3D**. Optionally add landing events.
+  </Step>
+  <Step title="Create the surface map">
+    **Create > Sonority > Surface Sound Map**. Add a surface per material and fill in how to recognise it (physics material, tag or terrain layer) and its sounds. Set a **Default Footstep** for everything else.
+  </Step>
+  <Step title="Add the Footstep Player">
+    On the character, add **Component > Sonority > Footstep Player**, assign the map, and set **Ground Layers** to your ground layers (excluding the character's own layer).
+  </Step>
+  <Step title="Choose how steps are triggered">
+    Keep **Mode** = `Distance` to get a step every **Stride Length** metres with no animation work, or switch to `AnimationEvents` for steps that land exactly on the foot plants.
+  </Step>
+</Steps>
+
+## The surface map
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Surfaces** | list | empty | One entry per surface type, checked in order (see matching below). |
+| **Default Footstep** | `SoundEvent` | none | Footstep when no surface matches. |
+| **Default Landing** | `SoundEvent` | none | Landing when no surface matches. Falls back to the default footstep. |
+
+Each surface:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| **Name** | `string` | Display name, such as "Gravel". |
+| **Physics Material** | `PhysicsMaterial` | Matches colliders using this physics material. |
+| **Tag** | `string` | Matches colliders with this tag. Empty = not used. |
+| **Terrain Layer** | `TerrainLayer` | Matches terrain where this layer is the dominant painted layer. |
+| **Footstep** | `SoundEvent` | The footstep sound. |
+| **Landing** | `SoundEvent` | Landing sound. Falls back to Footstep. |
+| **Impact** | `SoundEvent` | Physics impact sound, for your own [collision code](/cookbook/collision-sounds). Falls back to Footstep. |
+
+### How a surface is matched
+
+For the collider under the foot, the map tries three passes, each over the whole list:
+
+1. **Physics material:** the first surface whose Physics Material is the collider's `sharedMaterial`.
+2. **Tag:** the first surface whose Tag the collider's GameObject has.
+3. **Terrain layer:** if the collider is a `TerrainCollider`, the layer with the highest painted weight at the hit point, matched against each surface's Terrain Layer.
+
+If nothing matches, the defaults are used. So physics materials beat tags, and tags beat terrain layers.
+
+<Info>
+  The dominant-layer map of each terrain is computed once, the first time a foot touches it, and cached. If you paint terrain at runtime, call `SurfaceSoundMap.ClearTerrainCache()` afterwards.
+</Info>
+
+Any script can use the map, not only footsteps:
+
+```csharp
+SoundEvent sound = surfaces.Resolve(hit.collider, hit.point, SurfaceSoundType.Impact);
+```
+
+## The Footstep Player
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Surfaces** | `SurfaceSoundMap` | none | The surface map. |
+| **Fallback Footstep** | `SoundEvent` | none | Footstep when there's no map or nothing (not even a default) matches. |
+| **Mode** | `TriggerMode` | `Distance` | `Distance`, `AnimationEvents` or `Both`. |
+| **Stride Length** | metres | `1.4` | Distance between steps in Distance mode. |
+| **Min Speed** | m/s | `0.4` | No distance-based steps below this speed. |
+| **Horizontal Only** | `bool` | on | Measure distance and speed in the horizontal plane only (stairs and slopes don't add steps). |
+| **Foot Origin** | `Transform` | none | Ray origin. Empty = this transform raised by Ray Start Height. |
+| **Ray Start Height** | metres | `0.3` | How far above the transform the ground ray starts (when Foot Origin is empty). |
+| **Ray Length** | metres | `0.6` | Length of the ground ray below the start (plus Ray Start Height when Foot Origin is empty). |
+| **Ground Layers** | `LayerMask` | Everything | Layers that count as ground. Exclude the character's own layer. |
+| **Speed Range** | `Vector2` | `1`, `6` | Speed in m/s mapped onto the volume range: x = slow, y = fast. |
+| **Volume Range** | min/max 0 to 1 | `0.6`, `1` | Footstep volume at slow and fast speed. |
+| **Min Animation Weight** | 0 to 1 | `0.5` | Ignore animation events from clips blended in below this weight. |
+| **Play Landings** | `bool` | on | Play a landing sound after a fall or jump. |
+| **Min Air Time** | seconds | `0.3` | Minimum time in the air before a landing sound plays. |
+
+### Detecting the ground
+
+Each frame the player decides whether the character is **grounded**: a `CharacterController` on the same GameObject counts if `isGrounded`, otherwise (or additionally) a raycast straight down must hit **Ground Layers** (trigger colliders are ignored). The same ray finds the surface when a step plays, and the sound plays at the hit point.
+
+### Triggering steps
+
+<Tabs>
+  <Tab title="Distance">
+    The player measures how far the transform moves each frame. While grounded and moving faster than **Min Speed**, every **Stride Length** metres plays a step. Nothing else to set up, and it works for any controller, AI agents included.
+
+    Tune **Stride Length** to the character: about 1.4 m for a running adult, 0.7 to 0.9 m for walking. Because speed is measured, faster movement automatically produces faster steps.
+  </Tab>
+  <Tab title="Animation events">
+    Add animation events to your walk and run clips on the frame each foot plants. Name the function `Footstep` or `OnFootstep`, and use `OnLand` on a landing clip if you have one. The Footstep Player must be on the same GameObject as the Animator.
+
+    In blend trees, events from every blended clip fire. **Min Animation Weight** (default 0.5) drops events from clips that contribute less than that, so a walk/run blend doesn't produce double steps.
+
+    <Note>
+      These names match Unity's **Starter Assets** third-person controller, which sends `OnFootstep` and `OnLand` from its animations. Remove or disable the controller's own footstep audio so you don't hear both.
+    </Note>
+  </Tab>
+  <Tab title="Both">
+    Animation events and distance both trigger steps. Useful when a character switches between animated locomotion and non-animated movement (a cutscene slide, a vehicle-mounted state).
+  </Tab>
+</Tabs>
+
+In `Distance` mode, `Footstep`/`OnFootstep` animation events are ignored; `OnLand` always works.
+
+### Walk, run, jump and land
+
+- **Walk versus run loudness:** the volume follows speed through **Speed Range** and **Volume Range**, so running steps are louder than walking ones with a single set of sounds.
+- **Landing:** after at least **Min Air Time** in the air, touching the ground plays the surface's **Landing** sound (or its footstep) at full volume.
+- **Jump:** there's no take-off detection; play your jump sound from your jump code, or call `PlayFootstep()` there for a "push-off" scuff.
+- **Different run sounds:** swap the map at runtime, for example a "run" map with heavier events:
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class FootstepGait : MonoBehaviour
+{
+    [SerializeField] FootstepPlayer footsteps;
+    [SerializeField] SurfaceSoundMap walkSurfaces, runSurfaces;
+    [SerializeField] float runSpeed = 4f;
+
+    void Update()
+    {
+        var running = footsteps.Speed > runSpeed;
+        footsteps.Surfaces = running ? runSurfaces : walkSurfaces;
+        footsteps.StrideLength = running ? 1.6f : 0.8f;
+    }
+}
+```
+
+### Calling it from code
+
+| Member | Description |
+| --- | --- |
+| `PlayFootstep()` | Plays one footstep for the surface below, at the speed-based volume. Also callable from UnityEvents. |
+| `PlayLanding()` | Plays a landing for the surface below. |
+| `Surfaces`, `Mode`, `StrideLength` | Settable at runtime. |
+| `IsGrounded`, `Speed` | What the player measured on the last frame. |
+
+<Callout icon="lightbulb">
+  Footsteps are the sound with the most repetitions in your game. Give each surface event at least five clips in **Shuffle** mode, ±1 semitone of pitch and 0.8 to 1.0 volume, and keep their priority below gameplay-critical sounds so a crowd of NPCs never steals voices from gunfire.
+</Callout>

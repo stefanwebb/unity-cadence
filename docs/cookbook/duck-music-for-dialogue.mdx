@@ -1,16 +1,186 @@
 ---
 title: "Duck music under dialogue"
 sidebarTitle: "Duck for dialogue"
-description: "Automatically lower music and ambience while a voice line plays."
+description: "Automatically lower music and ambience while a voice line plays, and keep subtitles in sync."
 icon: "mic-vocal"
 ---
 
-Dialogue must cut through. This recipe sets up ducking so Music and Ambience dip smoothly whenever anything plays on the Voice bus.
+Dialogue must cut through. This recipe sets up ducking so Music and Ambience dip smoothly whenever anything plays on the Voice bus, and shows subtitles for exactly as long as each line plays.
 
-## On this page
+<Info>
+  **You'll use:** [SoundBus ducking rules](/sound-effects/buses-and-ducking#ducking), [Sound Bus Routing](/sound-effects/buses-and-ducking#routing-other-audio-through-a-bus), [SoundHandle](/sound-effects/playing-sounds#handles). **Time:** 10 minutes.
+</Info>
 
-- Ducking rule setup
-- Attack and release tuning
-- Subtitles in sync
+```mermaid
+sequenceDiagram
+  participant D as DialoguePlayer
+  participant V as Voice bus
+  participant M as Music bus
+  D->>V: line.voice.Play()
+  Note over V: active (a voice is playing)
+  V-->>M: duck −9 dB over 0.15 s
+  D->>D: show subtitle
+  Note over V: line ends
+  D->>D: hide subtitle
+  V-->>M: hold 0.3 s, then recover over 0.8 s
+```
 
-{/* TODO(phase2) */}
+## Ducking rule setup
+
+<Steps>
+  <Step title="Create the buses (or check them)">
+    **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** creates the buses *with ducking already configured*: the Voice bus ducks Music by −9 dB and Ambience by −6 dB. Select the **Voice** bus to see the rules under **Ducking (while this bus plays, duck…)**.
+
+    Building it by hand? On your Voice bus, add two entries to **Ducking**:
+
+    | Target | Duck Db | Attack | Hold | Release |
+    | --- | --- | --- | --- | --- |
+    | Music | −9 | 0.15 | 0.3 | 0.8 |
+    | Ambience | −6 | 0.15 | 0.3 | 0.8 |
+  </Step>
+  <Step title="Put dialogue on the Voice bus">
+    Set **Bus** = Voice on every voice-line sound event. Make them **2D** (unless characters speak positionally), **Priority** 100, and **Max Instances** 1 with **When Limit Reached** `Oldest`, so a new line interrupts the previous one instead of talking over it. Leave **Delay** at 0 so subtitles line up.
+  </Step>
+  <Step title="Put music on the Music bus">
+    Music sound events: set **Bus** = Music. For a [MIDI player](/midi/midi-player) or a plain AudioSource playing music, add **Component > Sonority > Sound Bus Routing** next to it with **Bus** = Music.
+
+    <Warning>
+      For a `MidiPlayer`, also tick its **Spatialize** option and set the AudioSource's **Spatial Blend** to 0. MIDI players generate audio in `OnAudioFilterRead` and only honour the AudioSource volume (which Sound Bus Routing sets) when Spatialize is on.
+    </Warning>
+  </Step>
+  <Step title="Test it">
+    Enter Play mode, open **Window > Sonority > Voice Monitor** and play a voice line. The Music bus row shows an orange **duck −9.0 dB** bar while the line plays and for a moment after.
+  </Step>
+</Steps>
+
+That's all the ducking needs: no code. Anything that plays on Voice, or on a child bus of Voice (say, `Voice/Barks`), triggers it.
+
+## Attack and release tuning
+
+| Setting | Too short | Too long | Start with |
+| --- | --- | --- | --- |
+| **Duck Db** | Words fight the music. | Music disappears; the mix feels empty. | −6 to −10 dB for music, −4 to −8 dB for ambience |
+| **Attack** | An audible "pump" at the start of every line. | The first syllable is masked. | 0.1 to 0.2 s |
+| **Hold** | Music swells in every pause between sentences. | Music stays down long after the conversation. | 0.25 to 0.5 s |
+| **Release** | Music jumps back, which draws attention to the ducking. | The scene feels flat after dialogue. | 0.6 to 1.2 s |
+
+The envelope works in decibels, so the dip and the recovery sound even. If a line is shorter than the attack, the hold keeps ramping down so even a one-word bark ducks fully.
+
+<Callout icon="lightbulb">
+  Duck combat SFX lightly too (−3 dB) during critical story lines by adding a third rule targeting SFX. Several rules can target the same bus from different triggers; the deepest duck wins.
+</Callout>
+
+## Subtitles in sync
+
+A voice line's `SoundHandle` stays valid for exactly as long as the line is audible (including its fade-out), so it's the perfect clock for subtitles:
+
+```csharp DialoguePlayer.cs
+using System;
+using System.Collections;
+using StefanWebb.Sound;
+using UnityEngine;
+using UnityEngine.Events;
+
+/// <summary>Plays voice lines one after another and raises subtitle events in sync with the audio.</summary>
+public class DialoguePlayer : MonoBehaviour
+{
+    [Serializable]
+    public struct Line
+    {
+        public SoundEvent voice;      // 2D, Bus = Voice, no start delay
+        [TextArea] public string subtitle;
+    }
+
+    [SerializeField] float gapBetweenLines = 0.25f;
+    [SerializeField] UnityEvent<string> onSubtitle = new UnityEvent<string>();
+    [SerializeField] UnityEvent onSubtitleCleared = new UnityEvent();
+
+    Coroutine _running;
+    SoundHandle _current;
+
+    public bool IsTalking => _running != null;
+
+    public void Play(params Line[] lines)
+    {
+        Stop();
+        _running = StartCoroutine(Run(lines));
+    }
+
+    public void Stop()
+    {
+        if (_running != null) StopCoroutine(_running);
+        _running = null;
+        _current.Stop(fadeOut: 0.15f);
+        onSubtitleCleared.Invoke();
+    }
+
+    IEnumerator Run(Line[] lines)
+    {
+        foreach (var line in lines)
+        {
+            _current = line.voice.Play();             // the Voice bus ducks Music and Ambience
+            if (!_current.IsValid) continue;          // rejected (missing clip, limit…): skip the line
+            onSubtitle.Invoke(line.subtitle);
+            while (_current.IsValid) yield return null; // until it finishes or is stopped
+            onSubtitleCleared.Invoke();
+            yield return new WaitForSecondsRealtime(gapBetweenLines);
+        }
+        _running = null;
+    }
+}
+```
+
+Wire **On Subtitle** to your subtitle label's `text` property (a uGUI Text, a TextMeshPro text, or your own UI script), and **On Subtitle Cleared** to hide it. Keep the gap between lines shorter than the ducking **Hold**, so the music stays down across a whole conversation.
+
+Why it stays in sync:
+
+- `Play()` returns the handle immediately; the line starts in the same frame (no start delay), so the subtitle appears with the first syllable.
+- `IsValid` turns false when the clip ends, when `Stop()` fades it out, or if a more important sound steals the voice, so the subtitle never outlives the audio.
+- Pausing with `AudioListener.pause` pauses the line, and the handle stays valid, so the subtitle stays up while paused.
+- `WaitForSecondsRealtime` keeps working when `Time.timeScale` is 0, matching Sonority's unscaled-time fades.
+
+## Ducking without a voice line
+
+For moments where music should dip but nothing plays on the Voice bus (a cutscene, a phone call through a plain AudioSource, a dramatic pause), duck a bus directly:
+
+<Tabs>
+  <Tab title="From code">
+    ```csharp
+    public void Begin()
+    {
+        musicBus.Duck(-12f, attack: 0.5f, hold: float.PositiveInfinity, release: 2f);
+        ambienceBus.Duck(-18f, 0.5f, float.PositiveInfinity, 2f);
+    }
+
+    public void End()
+    {
+        musicBus.ReleaseDuck();
+        ambienceBus.ReleaseDuck();
+    }
+    ```
+    With a finite hold (`Duck(-12f, 0.2f, 3f, 1f)`), the duck releases on its own; calling it again extends the hold.
+  </Tab>
+  <Tab title="Through the event bus">
+    With Zero-Alloc Events installed, any system can request it without a reference to the Sound Manager:
+
+    ```csharp
+    EventBus.Raise(DuckBusRequest.For(musicBus, -12f, hold: float.PositiveInfinity, attack: 0.5f, releaseTime: 2f));
+    EventBus.Raise(DuckBusRequest.ReleaseFor(musicBus));
+    ```
+    See [Request events](/events/request-events).
+  </Tab>
+  <Tab title="Other audio sources">
+    If your dialogue system plays its own AudioSources (a VO plugin, video with audio), add **Sound Bus Routing** to them with **Bus** = Voice and **Count As Bus Activity** on. Whenever they play, the Voice bus counts as active and its ducking rules fire, exactly as for sound events.
+  </Tab>
+</Tabs>
+
+## Variations
+
+<AccordionGroup>
+  <Accordion title="Positional dialogue" icon="map-pin">
+    For NPCs speaking in the world, make the voice events 3D and play them with `line.voice.Play(npc.transform)`. Ducking still works, because it depends on the bus, not on position. Consider a lighter duck (−4 dB) for ambient chatter and a separate `Barks` child bus with its own rules.
+  </Accordion>
+  <Accordion title="Only duck for important lines" icon="star">
+    A bus counts as active when it *or any of its children* plays, so a `Chatter` bus under `Voice` would trigger Voice's ducking too. Make `Chatter` a sibling of `Voice` (a child of Master) with no rules, or with its own lighter rule (−3 dB). The trade-off: a sibling doesn't follow the player's Voice slider, so bind both buses to that slider in your [volume menu](/cookbook/volume-settings-menu).
+  </Accordion>
+</AccordionGroup>

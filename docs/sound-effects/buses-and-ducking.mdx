@@ -6,12 +6,236 @@ icon: "sliders-horizontal"
 
 Buses are Sonority's mixing hierarchy. Every sound event plays on a bus; buses nest under Master, carry their own volume and mute state, and can automatically duck other buses, for example lowering Music while a Voice line plays.
 
-## On this page
+A bus is a `SoundBus` asset. It doesn't process audio itself: it's a gain stage that Sonority multiplies into every voice playing on it, every frame. That makes buses cheap, works on every platform, and needs no AudioMixer, although you can route to one too.
 
-- The default bus hierarchy and creating your own `SoundBus` assets
-- Routing buses to AudioMixer groups (optional)
-- Ducking rules: target, amount, attack and release
-- Saving and loading player volume preferences
-- Snapshots for pause menus and underwater effects
+## The default hierarchy in one click
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the buses">
+    In the Project window, right-click a folder and choose **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)**. Sonority creates a `Sound Buses` folder with six buses and selects **Master**:
+
+    ```mermaid
+    flowchart TD
+      M["Master"] --> MU["Music"]
+      M --> S["SFX"]
+      M --> U["UI"]
+      M --> V["Voice"]
+      M --> A["Ambience"]
+      V -. "ducks −9 dB" .-> MU
+      V -. "ducks −6 dB" .-> A
+      classDef duck stroke:#ffb547,stroke-width:2px
+      class V duck
+    ```
+
+    Every bus has **Persist Volume** on, and the **Voice** bus already ducks Music by −9 dB and Ambience by −6 dB (attack 0.15 s, hold 0.3 s, release 0.8 s).
+  </Step>
+  <Step title="Assign them to the Sound Manager">
+    Select your [Sound Manager](/sound-effects/voices-and-priorities#the-sound-manager) and set **Master Bus** = Master, **Default Bus** = SFX and **UI Bus** = UI. Add Music, Voice and Ambience to the **Buses** list so their saved volumes are restored at startup.
+  </Step>
+  <Step title="Point sound events at buses">
+    Set each sound event's **Bus**: dialogue on Voice, ambient beds on Ambience, and so on. Events with no bus use the Default Bus (SFX); `PlayUI` sounds without a bus use the UI Bus.
+  </Step>
+</Steps>
+
+To build your own hierarchy, create buses one at a time with **Create > Sonority > Sound Bus** and set each one's **Parent**.
+
+## Bus settings
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Parent** | `SoundBus` | none | Parent bus; its volume, mute and ducking also apply to this bus. Empty for the master bus. The Inspector shows the full path (`Master ▸ SFX ▸ Weapons`) and flags loops. |
+| **Volume** | linear 0 to 1 | `1` | Default volume, with a dB readout next to the slider. |
+| **Mute** | `bool` | off | Default mute state. |
+| **Solo** | `bool` | off | Default solo state. While any bus is soloed, only soloed buses, their parents and their children are heard. |
+| **Mixer Group** | `AudioMixerGroup` | none | Optional Unity mixer group for sounds on this bus. Inherited from the nearest parent that has one. |
+| **Persist Volume** | `bool` | off | Save the live volume and mute in PlayerPrefs, for options menus. |
+| **Key** | `string` | empty | PlayerPrefs key when persisting. Empty = `Sonority.Bus.` + the asset name. |
+| **Ducking** | `List<DuckingRule>` | empty | While anything plays on this bus (or its children), duck these buses. |
+
+### Defaults versus live values
+
+The values in the asset are **defaults**. At runtime each bus keeps separate **live** values, so changing a volume from an options menu or from code never modifies your asset. In Play mode the bus Inspector shows the defaults at the top and a **Live (not saved to the asset)** panel below, with:
+
+- a live volume slider and **Mute**/**Solo** toggles,
+- an **Effective** meter: the bus's real level after parents, mute, solo and ducking,
+- the current **Ducking** in dB and the number of **Active voices**,
+- **Reset Saved Volume** for persistent buses.
+
+```csharp
+musicBus.Volume = 0.5f;          // live linear volume 0..1
+musicBus.VolumeDb = -6f;         // the same, in dB (-80 = silent)
+musicBus.Mute = true;
+musicBus.FadeVolume(0f, 2f);     // fade the live volume over 2 s (unscaled time)
+float heard = musicBus.EffectiveVolume; // after parents, mute, solo, ducking
+```
+
+### How a voice's level is computed
+
+```text
+bus local volume  = live volume × ducking gain     (0 if muted or solo-silenced)
+effective volume  = local volume of the bus × its parent × … × Master
+voice volume      = event volume × handle volume × fades × occlusion × effective volume
+```
+
+Because volumes multiply, their decibels add: an event at −3 dB on SFX at −6 dB under Master at −2 dB plays at −11 dB. The Sound Manager re-applies the bus level to every voice each frame, so slider moves and ducking are heard immediately.
+
+## Routing buses to AudioMixer groups
+
+You don't need an AudioMixer to use buses. Add one when you want Unity's mixer effects (reverb sends, EQ, compression, snapshots):
+
+1. Create an AudioMixer with groups that mirror your buses (Master > Music, SFX, …).
+2. Assign each group to the matching bus's **Mixer Group**. Child buses inherit their parent's group when they don't set one.
+3. A sound event's own **Mixer Group** field overrides its bus's group, for one-off sends.
+
+Bus volumes are still applied on the voices; the mixer group is where the audio goes next. Keep player-facing volume on the buses (they persist and duck), and use mixer groups for effects.
+
+## Ducking
+
+A **ducking rule** lives on the bus that *causes* the duck and names the bus to turn down:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Target** | `SoundBus` | none | The bus to turn down while the owning bus is playing. |
+| **Duck Db** | dB, −60 to 0 | `-10` | Attenuation when fully ducked. |
+| **Attack** | seconds | `0.1` | Time to reach full ducking. |
+| **Hold** | seconds | `0.25` | Time to stay ducked after the owning bus goes quiet. |
+| **Release** | seconds | `0.8` | Time to return to full volume. |
+
+```text Music level while a voice line plays (Duck Db −9)
+  0 dB ─────╮                                  ╭──────────
+            │╲                               ╱
+            │ ╲ attack                release ╱
+ −9 dB      │  ╰────────────────────┬───────╯
+            │                       │← hold →│
+            ▲ voice line starts     ▲ line ends
+```
+
+- A bus is **active** while any voice plays directly on it **or on any of its child buses**, or while external audio marks it active (see [routing other audio](#routing-other-audio-through-a-bus)).
+- The envelope ramps in **decibels**, so the fade sounds even. If the trigger is shorter than the attack, the hold keeps ramping so a short line still ducks fully.
+- If several rules duck the same bus at once, the **deepest** duck wins; they don't add up.
+- Ducking is applied to the target bus, so it also reaches the target's children.
+
+<Callout icon="lightbulb">
+  Start with −6 to −10 dB, a fast attack (0.1 to 0.2 s), a short hold (0.2 to 0.5 s) to bridge the gaps between sentences, and a slow release (0.6 to 1.2 s) so the music swells back gently. See the [duck music for dialogue](/cookbook/duck-music-for-dialogue) recipe.
+</Callout>
+
+### Ducking from code
+
+For moments that aren't tied to a bus playing, such as a cutscene or a stinger, duck a bus manually:
+
+```csharp
+// Duck music by 12 dB for 3 seconds (0.2 s attack, 1 s release). Calling again extends the hold.
+musicBus.Duck(-12f, attack: 0.2f, hold: 3f, release: 1f);
+
+// Stay ducked until released.
+musicBus.Duck(-12f, 0.2f, float.PositiveInfinity, 1f);
+musicBus.ReleaseDuck();
+```
+
+`CurrentDuckDb` and `DuckGain` report the duck currently applied to a bus.
+
+## Saving player volumes
+
+Tick **Persist Volume** on every bus the player can adjust (the Bus Hierarchy menu does this for you). Then:
+
+- Setting `Volume`, `VolumeDb` or `Mute` writes the value to PlayerPrefs under the bus's key (`Sonority.Bus.Music` and `Sonority.Bus.Music.mute`).
+- When a bus first initializes in Play mode it **restores** its saved values. Buses referenced by the Sound Manager (Master, Default, UI and the **Buses** list) initialize at startup, so list every adjustable bus there.
+- Writing to PlayerPrefs doesn't flush it to disk. Call `SoundBus.SaveAll()` when the player closes the options menu (it also saves every persistent bus).
+- `ResetToDefaults()` deletes a bus's saved values and returns to the asset's defaults.
+
+```csharp
+public void OnOptionsClosed() => SoundBus.SaveAll();
+public void OnResetAudio() { foreach (var bus in SoundBus.All) bus.ResetToDefaults(); }
+```
+
+The [volume settings menu](/cookbook/volume-settings-menu) recipe builds complete sliders with perceptual scaling.
+
+## Pause menus and "snapshots"
+
+Sonority has no snapshot asset of its own; combine buses with Unity features instead:
+
+<AccordionGroup>
+  <Accordion title="Pause menu: freeze the game, keep the UI" icon="pause">
+    ```csharp
+    public void Pause()
+    {
+        Time.timeScale = 0f;
+        SoundManager.Instance.PauseAll();          // game sounds pause; UI sounds keep playing
+        sfxBus.FadeVolume(0.3f, 0.25f);             // or just pull the game mix down
+    }
+
+    public void Resume()
+    {
+        Time.timeScale = 1f;
+        SoundManager.Instance.ResumeAll();
+        sfxBus.FadeVolume(1f, 0.25f);
+    }
+    ```
+    `FadeVolume` changes the live volume, so if SFX is persistent the faded value is saved when the fade completes. For a temporary dip that never touches the player's setting, use `Duck` and `ReleaseDuck` instead.
+  </Accordion>
+  <Accordion title="Underwater or concussion: Unity AudioMixer snapshots" icon="waves">
+    Route your buses to AudioMixer groups, add a low-pass effect on the SFX group, and create an **Underwater** snapshot with a low cutoff. Then switch snapshots from code:
+
+    ```csharp
+    [SerializeField] AudioMixerSnapshot normal, underwater;
+
+    public void EnterWater() => underwater.TransitionTo(0.3f);
+    public void ExitWater() => normal.TransitionTo(0.5f);
+    ```
+    Bus volumes, mutes and ducking keep working on top of the snapshot.
+  </Accordion>
+  <Accordion title="Focus mode: solo a bus" icon="headphones">
+    `bus.Solo = true` silences every bus except the soloed one, its parents and its children. Useful for debugging a mix in Play mode, where the [Voice Monitor](/sound-effects/voice-monitor) also has M and S buttons per bus.
+  </Accordion>
+</AccordionGroup>
+
+## Routing other audio through a bus
+
+Only sounds played by the Sound Manager are on a bus automatically. For other AudioSources, such as a [MIDI player](/midi/midi-player), a [synthesizer source](/midi/synthesizer-source), a video or a legacy `AudioSource`, add **Component > Sonority > Sound Bus Routing** next to them.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Bus** | `SoundBus` | none | The bus whose volume, mute, solo and ducking apply. |
+| **Volume** | linear 0 to 1 | `1` | Local volume of these sources before the bus. |
+| **Sources** | `AudioSource[]` | empty | Sources to control. Empty = every AudioSource on this GameObject. |
+| **Count As Bus Activity** | `bool` | on | While a source plays, mark the bus active, so its ducking rules fire (a Voice source ducks Music). |
+| **Apply Mixer Group** | `bool` | on | Assign the bus's AudioMixerGroup (if it has one) to the sources. |
+
+Every frame (in `LateUpdate`) it sets each source's `volume` to **Volume × the bus's effective volume**, multiplied by an [AudioOcclusion](/sound-effects/occlusion) gain if there's one on the same GameObject. It owns the sources' `volume`: change its **Volume** property instead. Call `RefreshSources()` after adding AudioSources at runtime.
+
+<Warning>
+  `MidiPlayer` and `SynthesizerSource` generate audio in `OnAudioFilterRead`. They only honour the AudioSource's volume when their **Spatialize** option is on; with it off they write their output directly and a bus's volume has no effect. For music through a bus, tick **Spatialize** on the player and set the AudioSource's **Spatial Blend** to 0 (2D). Note also that these components keep their AudioSource playing while enabled (even when the song is stopped), so with **Count As Bus Activity** on the bus stays "active".
+</Warning>
+
+### Custom audio code
+
+Anything else can follow a bus by multiplying its gain by `SoundBus.GetEffectiveVolume(bus)` (it returns 1 for a `null` bus), and trigger ducking by calling `bus.MarkActive()` every frame while it's audible:
+
+```csharp
+[SerializeField] SoundBus musicBus;
+[SerializeField] MidiPlayer player;
+
+void LateUpdate()
+{
+    player.Volume = 0.8f * SoundBus.GetEffectiveVolume(musicBus);
+    if (player.IsPlaying) musicBus.MarkActive();
+}
+```
+
+Buses update their ducking envelopes and fades once per frame, driven by the Sound Manager and by every Sound Bus Routing component (`SoundBus.UpdateAll` runs at most once per frame, however many callers there are).
+
+## API at a glance
+
+| Member | Description |
+| --- | --- |
+| `Volume`, `VolumeDb`, `Mute`, `Solo` | Live values (Volume and Mute are saved if persistent). |
+| `DefaultVolume` | The asset's default volume. |
+| `EffectiveVolume`, `LocalVolume` | Level including parents / this bus only. |
+| `FadeVolume(target, seconds)` | Fade the live volume. |
+| `Duck(db, attack, hold, release)`, `ReleaseDuck()` | Manual ducking. |
+| `CurrentDuckDb`, `DuckGain`, `IsActive`, `ActiveVoiceCount`, `IsSoloSilenced` | Runtime state. |
+| `ResolveMixerGroup()` | This bus's or the nearest parent's mixer group. |
+| `SaveVolume()`, `LoadVolume()`, `ResetToDefaults()`, `SoundBus.SaveAll()` | Persistence. |
+| `SoundBus.All`, `SoundBus.Find(name)` | Every loaded bus; look one up by asset name. |
+
+Full reference: [Sound effects API](/api-reference/unity/sound-effects#soundbus).
