@@ -1,0 +1,237 @@
+---
+title: "MT-32 emulation with Munt (add-on)"
+sidebarTitle: "MT-32 (Munt) add-on"
+description: "Play MIDI through Munt's libmt32emu, the ROM-based, hardware-accurate MT-32 emulator: building the native library, supplying ROMs, the asset and its Inspector, and what the LGPL requires when you ship."
+icon: "cpu"
+---
+
+The **Sonority MT-32 (Munt) Add-on** (`com.stefanwebb.sound.munt`) is an optional package that plays MIDI through **libmt32emu**, the emulation library from the [Munt project](https://github.com/munt/munt). libmt32emu runs the MT-32's real firmware and samples from ROM images, so with the right ROMs it sounds like the original module, quirks and all.
+
+The add-on is a thin, MIT-licensed C# wrapper. It doesn't include libmt32emu or any ROM data:
+
+- **libmt32emu** is LGPL-2.1-or-later. You build it yourself with the script that ships with the add-on.
+- **MT-32 ROMs** are Roland's copyrighted data. You dump them from hardware you own.
+
+The core Sonority package doesn't depend on the add-on and contains no LGPL code.
+
+## Munt add-on or built-in LA-like synth?
+
+| | Built-in LA-like synth | MT-32 (Munt) add-on |
+|---|---|---|
+| Sound | Original sounds in the spirit of LA synthesis | The real MT-32 / CM-32L, bit-accurate |
+| ROMs | None needed | Control ROM and PCM ROM, dumped from your own hardware |
+| Native code | None (pure C#) | libmt32emu, built per platform |
+| Platforms | Everywhere Unity runs | Windows x86_64, macOS (Apple silicon and Intel), Linux x86_64, Editor and standalone players |
+| License | MIT, part of the core package | Wrapper MIT; libmt32emu LGPL with [shipping obligations](#shipping-a-game-with-libmt32emu) |
+| Best for | Shipping on any platform, original MT-32-style music, zero setup | Playing existing MT-32 music faithfully, reference listening, games where players bring their own ROMs |
+
+Both read the same Roland SysEx and use the same part layout, so music written for one plays on the other. A practical pattern is to ship with the [LA-like synth](/synthesizers/la/guide) and switch to the Munt asset when a player has supplied ROMs.
+
+## Platform support
+
+| Platform | Supported | Library file | Folder |
+|---|---|---|---|
+| Windows (Editor and player) | x86_64 | `mt32emu.dll` | `Plugins/Windows/x86_64/` |
+| macOS (Editor and player) | arm64 and/or x86_64 | `libmt32emu.dylib` | `Plugins/macOS/` |
+| Linux (Editor and player) | x86_64 | `libmt32emu.so` | `Plugins/Linux/x86_64/` |
+| iOS, Android, WebGL, consoles | No | | |
+
+The runtime assembly only compiles for the Editor and the three desktop standalone targets. On other platforms, iOS, WebGL and consoles in particular, native code is linked statically into the game, and that isn't practical while honoring the LGPL. Use the built-in LA-like synth there.
+
+## Install the add-on
+
+The add-on is an embedded package next to the core package. If your project doesn't have it yet, copy the `com.stefanwebb.sound.munt` folder into your project's `Packages/` folder. Unity picks it up automatically. It needs `com.stefanwebb.sound` 0.1.0 or later.
+
+## Build libmt32emu
+
+<Steps>
+  <Step title="Install the tools" icon="wrench">
+    You need **git**, **CMake 3.5 or later** and a **C++ compiler**:
+    - **macOS:** the Xcode command line tools (`xcode-select --install`).
+    - **Linux:** `gcc` or `clang`.
+    - **Windows:** Visual Studio 2017 or later with the *Desktop development with C++* workload.
+  </Step>
+  <Step title="Run the build script" icon="terminal">
+    From a terminal in `Packages/com.stefanwebb.sound.munt`:
+
+    <CodeGroup>
+    ```bash macOS / Linux
+    Native~/build-libmt32emu.sh               # host architecture only
+    Native~/build-libmt32emu.sh --universal   # macOS: arm64 + x86_64 in one dylib
+    ```
+
+    ```powershell Windows
+    powershell -ExecutionPolicy Bypass -File Native~\build-libmt32emu.ps1
+    ```
+    </CodeGroup>
+
+    The script clones Munt at a pinned release tag (`libmt32emu_2_8_6` by default; pass `--tag` / `-Tag` to change it) into `Native~/build/`. It then configures **only the library sub-project**, so the Qt GUI, smf2wav and the drivers are never built. It produces a shared library with the C interface and copies it into the right `Plugins/` folder under the name `[DllImport("mt32emu")]` expects. On Windows it links the C runtime statically, so players don't need the Visual C++ Redistributable.
+  </Step>
+  <Step title="Let Unity import it" icon="refresh-cw">
+    Switch back to Unity. On first import the add-on's `MuntPluginImportSettings` sets each library's platform settings from its folder, for example Editor plus macOS player for `Plugins/macOS/`. If the Editor had already tried and failed to load the library, restart it.
+  </Step>
+</Steps>
+
+<Note>
+  The `Plugins/**` binaries, `Native~/build/` and ROM files are listed in the package's `.gitignore`, so a native build or a ROM dump never gets committed by accident. To ship builds for several platforms, run the script on each OS, or cross-compile, and keep the results in your build pipeline rather than in source control.
+</Note>
+
+## Supply ROM images
+
+libmt32emu needs two ROM images from the same unit: a **control ROM** (the firmware) and a **PCM ROM** (the samples). It identifies them by SHA-1, so they must be unmodified dumps. Supported machines include the original MT-32 (several firmware versions), the later MT-32, the CM-32L and the LAPC-I. Split dumps that come as two halves need to be merged into one file first.
+
+Enter each path in the asset as either:
+
+- an **absolute path**, such as `/Users/me/MT32/MT32_CONTROL.ROM`, or
+- a path **relative to `Assets/StreamingAssets`**, such as `MT32_CONTROL.ROM` (the default).
+
+<Warning>
+  Keep ROMs in StreamingAssets only for local development. **Don't ship ROM images in your game** unless you have a license from the rights holder: everything in StreamingAssets is copied into the build. For a shipped game, let players point to their own files. See [Letting players supply ROMs](#letting-players-supply-roms).
+</Warning>
+
+## Create the asset and play
+
+<Steps>
+  <Step title="Create the asset" icon="file-plus">
+    In the Project window choose **Create → Sonority → Synthesizers → MT-32 (Munt)**. Unity creates `MT-32 Munt Synth.asset`, a `MuntSynthesizerAsset`.
+  </Step>
+  <Step title="Check the Inspector" icon="search-check">
+    The top of the Inspector shows whether **libmt32emu** loads and its version. Under each ROM field it shows whether the file exists and what libmt32emu identifies it as, such as *MT-32 Control v1.07 (ctrl_mt32_1_07)*. Use **Browse…** to pick a file; paths inside StreamingAssets are stored relative to it. Click **Test: open synth** to open the emulator once with the current ROMs and see the result code.
+  </Step>
+  <Step title="Assign it to a player" icon="play">
+    Drag the asset into the **Synthesizer** field of a [MIDI Player](/midi/midi-player) or a [Synthesizer Source](/midi/synthesizer-source), or use it as a [channel override](/midi/channel-routing). Press Play. While playing, the Inspector shows the live LCD, the MIDI MESSAGE LED, which parts are sounding and how many partials are in use.
+  </Step>
+</Steps>
+
+If the library or a ROM is missing, `CreateSynthesizer` logs one warning and the synth renders silence. It never throws, and `MuntSynthesizer.Status` and `LastError` say what went wrong.
+
+### Inspector settings
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| **Control Rom Path** | `string` | `MT32_CONTROL.ROM` | Control ROM image. Absolute, or relative to StreamingAssets. |
+| **Pcm Rom Path** | `string` | `MT32_PCM.ROM` | PCM ROM image. Absolute, or relative to StreamingAssets. |
+| **Analog Output Mode** | `MuntAnalogOutputMode` | `Accurate` | Emulation of the analog output stage. `Digital Only` is the raw DAC input and the cheapest. `Coarse` is a simple low-pass model. `Accurate` models the output filter at 48 kHz, including the audible aliasing above 16 kHz. `Oversampled` is `Accurate` at 96 kHz. |
+| **Renderer Type** | `MuntRendererType` | `Bit16s` | `Bit16s` is the bit-accurate LA32 model, the most authentic, including its noise. `Float` is a simplified, cleaner wave generator. |
+| **Partial Count** | `int` 8–256 | `32` | Maximum simultaneous partials. The hardware has 32; raise it to stop dense music dropping notes. |
+| **Sample Rate Conversion Quality** | `MuntSampleRateConversionQuality` | `Good` | Quality of libmt32emu's resampler, which converts its native rate to Unity's output rate. |
+| **Reverb Enabled** | `bool` | on | The emulated reverb's wet output. |
+| **Output Gain** | `float` 0–4 | `1` | Gain of the dry output channels. 1 is the hardware level. |
+| **Reverb Gain** | `float` 0–4 | `1` | Gain of the wet reverb channels. 1 is the hardware level. |
+| **Volume** | `float` 0–2 | `1` | Linear gain Sonority applies after the emulator (`MasterVolume`). SysEx can't change it. |
+| **Startup Sys Ex** | `List<SysExAsset>` | empty | `.syx` files sent in order when the emulator opens and after every reset: a game's custom timbres, patches, rhythm setup, reverb and display messages. |
+| **Use Midi Queue** | `bool` | on | Deliver MIDI through libmt32emu's event queue. Events play at the same sample either way, but the queue waits while the emulator finishes cutting a stolen note, and lets zero-length notes sound, as the hardware does. Off uses the immediate functions, which drop events in those cases. |
+
+Settings are read when a player creates the synthesizer. Call `Rebuild()` on the `MidiPlayer` or `SynthesizerSource` to apply changes while playing.
+
+## How it behaves
+
+- **Raw MIDI in.** `MuntSynthesizer` implements `ISynthesizer` directly rather than deriving from `SynthesizerBase`. The emulated firmware handles sustain, RPNs, controller resets, program changes and Roland SysEx the way the hardware did, so every channel message and SysEx is forwarded unchanged. Like the original MT-32, it ignores General MIDI, GS and XG resets.
+- **Default channel map.** Parts 1–8 listen on MIDI channels 2–9 and the rhythm part on channel 10. Music made for General MIDI usually needs a SysEx that reassigns the channels, or a different synth.
+- **Reset.** `Reset()`, called by `SynthesizerSource.ResetSynthesizer()` or `MidiPlaybackEngine.ResetSynthesizers()`, sends the Roland "reset all parameters" message, which silences everything and restores the power-on state, uploaded timbres included. It then re-sends **Startup Sys Ex**.
+- **Real time.** MIDI, `Reset` and `Render` run on the audio thread without allocating, locking or throwing. The emulator renders into a preallocated interleaved buffer that is added into Sonority's stereo buffers. Reverb buffers and SysEx queue storage are preallocated when the synth opens.
+- **Live controls.** `OutputGain`, `ReverbOutputGain` and `ReverbEnabled` on a running `MuntSynthesizer` can be set from any thread and apply at the next audio block. `DisplayText`, `MidiMessageLed`, `ActivePartMask` and `ActiveVoiceCount` (active partials) can be read from any thread. The LCD needs libmt32emu 2.6 or later.
+
+```csharp MuntStatus.cs
+using StefanWebb.Sound.Munt;
+using UnityEngine;
+
+public class MuntStatus : MonoBehaviour
+{
+    [SerializeField] MuntSynthesizerAsset munt;   // the asset assigned to your MIDI Player
+
+    void Update()
+    {
+        var mt32 = munt.LastCreatedSynthesizer;   // the instance the player created, if any
+        if (mt32 != null)
+        {
+            if (!mt32.IsReady) Debug.LogWarning($"MT-32 unavailable: {mt32.Status}: {mt32.LastError}");
+            else Debug.Log($"LCD: {mt32.DisplayText}  partials: {mt32.ActiveVoiceCount}/{mt32.PartialCount}");
+        }
+    }
+}
+```
+
+## Letting players supply ROMs
+
+The ROM paths are public fields. A settings screen can ask the player for their own ROM files and fill them in. Use the built-in synth when there are none:
+
+```csharp Mt32Settings.cs
+using System.IO;
+using StefanWebb.Sound;
+using StefanWebb.Sound.Munt;
+using UnityEngine;
+
+public class Mt32Settings : MonoBehaviour
+{
+    [SerializeField] MidiPlayer player;
+    [SerializeField] MuntSynthesizerAsset munt;        // the real MT-32, if the player has ROMs
+    [SerializeField] SynthesizerAsset laFallback;      // the built-in LA-like synth
+
+    public void Apply(string controlRom, string pcmRom)
+    {
+        var ok = MuntLibrary.IsAvailable && File.Exists(controlRom) && File.Exists(pcmRom)
+                 && MuntLibrary.IdentifyRomFile(controlRom, out _, out _) == MuntReturnCode.Ok;
+        if (ok)
+        {
+            munt.controlRomPath = controlRom;   // absolute paths are used as-is
+            munt.pcmRomPath = pcmRom;
+            player.Synthesizer = munt;
+        }
+        else player.Synthesizer = laFallback;
+    }
+}
+```
+
+Store the chosen paths in your own save data, for example under `Application.persistentDataPath`.
+
+## Shipping a game with libmt32emu
+
+The add-on's code is MIT-licensed, but libmt32emu is **LGPL-2.1-or-later**. The LGPL lets you ship it with a closed-source game under these conditions. This is a summary, not legal advice; the package's `THIRD-PARTY-NOTICES.md` has the details.
+
+<AccordionGroup>
+  <Accordion title="Ship it as a separate dynamic library" icon="package" defaultOpen>
+    Keep `mt32emu.dll` / `libmt32emu.dylib` / `libmt32emu.so` as its own file, as the build scripts produce it. Unity copies it into the player's plugins folder. Never link libmt32emu statically into your executable.
+  </Accordion>
+  <Accordion title="Let players replace it" icon="replace">
+    A player must be able to drop in their own build of libmt32emu and have the game use it. Don't lock the library with encryption or signature checks that block this, and don't forbid it in your EULA. The license terms must also allow reverse engineering for debugging such modifications.
+  </Accordion>
+  <Accordion title="Include the license and copyright notice" icon="scroll-text">
+    Ship a copy of the LGPL (`COPYING.LESSER.txt` from the Munt source) and Munt's copyright notice with the game. Say in your credits or documentation that the game uses libmt32emu under the LGPL.
+  </Accordion>
+  <Accordion title="Provide the source" icon="file-code">
+    Include libmt32emu's complete source with the game, or a written offer to provide it, matching the exact version you shipped. Naming the upstream release tag you built (by default `libmt32emu_2_8_6`) and your build script is a common way to do this. If you change libmt32emu, release your changes under the LGPL too.
+  </Accordion>
+  <Accordion title="Don't ship ROMs" icon="ban">
+    MT-32 ROM images are Roland's copyrighted data. Don't include them in your build unless you have a license. Let players supply dumps of hardware they own.
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| *libmt32emu: Not available*, "was not found" | The library hasn't been built for this platform, or it's in the wrong folder. Run the build script, then click **Re-check**, or restart the Editor if it had already tried to load the library. |
+| "built for another CPU architecture" | For example, an x86_64-only dylib in an Apple silicon Editor. On macOS, rebuild with `--universal`. |
+| "is too old" or a missing function | A system-wide libmt32emu older than 2.5 was found. Use the one the script builds. |
+| ROM "Not a ROM image libmt32emu recognises" | The file isn't an unmodified dump, or it's half of a split ROM. Check the dump, or merge the halves. |
+| ROM "This is a control ROM, not a PCM ROM" | The two fields are swapped. It still works, but tidy it up. |
+| Silence and Status `RomMissing` in a build | A relative path points into StreamingAssets, but the ROMs weren't there in the build (as they shouldn't be). Set absolute paths from the player's settings. |
+| Notes missing in dense passages | That's the hardware's 32-partial limit. Raise **Partial Count**. |
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="LA-like synth guide" icon="monitor-speaker" href="/synthesizers/la/guide">
+    The built-in, ROM-free synth with the same part layout and SysEx.
+  </Card>
+  <Card title="SysEx and the LCD display" icon="binary" href="/synthesizers/la/sysex-and-display">
+    The Roland SysEx that MT-32 music uses, which works on both synths.
+  </Card>
+  <Card title="Choosing a synth" icon="signpost" href="/synthesizers/choosing-a-synth">
+    How the Sonority synthesizers compare.
+  </Card>
+  <Card title="Custom synthesizers" icon="code" href="/synthesizers/custom-synthesizers">
+    The `ISynthesizer` contract this add-on implements.
+  </Card>
+</CardGroup>
