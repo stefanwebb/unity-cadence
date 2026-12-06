@@ -43,7 +43,7 @@ namespace StefanWebb.Sound
     [DisallowMultipleComponent]
     public sealed class SynthesizerSource : MonoBehaviour, ISynthAudioHost
     {
-        [Tooltip("The synthesizer to host. If empty, a simple sine synth is used.")]
+        [Tooltip("The synthesizer to host. If empty, the built-in General MIDI SoundFont synth (procedural Sonority GM bank) is used.")]
         [SerializeField] private SynthesizerAsset synthesizer;
 
         [Tooltip("Multiply the synth by the AudioSource's signal so its 3D attenuation and panning apply (its volume applies either way).")]
@@ -72,7 +72,10 @@ namespace StefanWebb.Sound
 
         // ---- Properties ------------------------------------------------------------------------
 
-        /// <summary>The synthesizer asset. Changing it recreates the synth (sounding notes stop).</summary>
+        /// <summary>
+        /// The synthesizer asset. Changing it recreates the synth (sounding notes stop). Null = the built-in General MIDI
+        /// SoundFont synth (see <see cref="MidiPlayer.Synthesizer"/>).
+        /// </summary>
         public SynthesizerAsset Synthesizer
         {
             get => synthesizer;

@@ -52,7 +52,7 @@ namespace StefanWebb.Sound
         [Tooltip("How many times to loop before playing to the end; -1 = forever.")]
         [SerializeField, Min(-1)] private int loopCount = -1;
 
-        [Tooltip("Default synthesizer for all channels. If empty, a simple sine synth is used.")]
+        [Tooltip("Default synthesizer for all channels. If empty, the built-in General MIDI SoundFont synth (procedural Sonority GM bank) is used.")]
         [SerializeField] private SynthesizerAsset synthesizer;
 
         [Tooltip("Send ranges of channels to other synthesizers (e.g. channels 1-8 to an MT-32, 10 to a SoundFont).")]
@@ -195,7 +195,12 @@ namespace StefanWebb.Sound
             }
         }
 
-        /// <summary>The default synthesizer. Changing it recreates the synths, keeping the position.</summary>
+        /// <summary>
+        /// The default synthesizer. Changing it recreates the synths, keeping the position. Null = the built-in
+        /// General MIDI SoundFont synth (procedural "Sonority GM" bank; generated once per session, so the first player
+        /// without a synth blocks for about a second unless <see cref="SoundFontSynthesizerAsset.PreloadProceduralBankAsync"/>
+        /// ran earlier). Assign a <see cref="SineSynthesizerAsset"/> for the old sine fallback.
+        /// </summary>
         public SynthesizerAsset Synthesizer
         {
             get => synthesizer;
