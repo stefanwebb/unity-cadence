@@ -1,16 +1,194 @@
 ---
 title: "Compose a jingle in code"
 sidebarTitle: "Compose in code"
-description: "Use MidiBuilder to write a level-complete jingle and play it through the FM synth."
+description: "Use MidiBuilder to write a level-complete jingle, play it through the OPL FM synth, and save it as a .mid or a WAV."
 icon: "pencil-line"
 ---
 
-Sometimes it is quicker to write music than to find it. This recipe composes a short victory jingle with `MidiBuilder` and plays it through the FM synthesizer.
+Sometimes it's quicker to write music than to find it. This recipe composes a two-bar "level complete" fanfare with [`MidiBuilder`](/midi/midi-builder), plays it through the OPL FM synthesizer in the style of an early-90s sound card, and saves it as a `.mid` file or a WAV.
 
-## On this page
+<Info>
+  **You'll use:** `MidiBuilder`, `MidiFileAsset.Create`, `MidiPlayer`, an `OPLSynthesizerAsset`. **Time:** 10 minutes. No audio files needed.
+</Info>
 
-- Building the melody and chords
-- Choosing a patch
-- Saving as a `.mid`
+## Set up the scene
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Create the synth">
+    **Assets > Create > Sonority > Synthesizers > OPL FM (AdLib)**. The defaults (OPL3, authentic rendering, the built-in *Sonority FM-AdLib GM* bank) play any General MIDI program, which is all we need. See the [OPL guide](/synthesizers/opl/guide) for the settings.
+  </Step>
+  <Step title="Add a player">
+    Create an empty GameObject named `Jingle` and **Add Component > Sonority > MIDI Player**. Assign the OPL asset to **Synthesizer**. Leave **Song** empty: the script provides it.
+  </Step>
+  <Step title="Add the script">
+    Add the `VictoryJingle` component below to the same GameObject.
+  </Step>
+  <Step title="Trigger it">
+    Call `VictoryJingle.Play()` when the player finishes a level: from your game code, a UnityEvent, or for now a UI button.
+  </Step>
+</Steps>
+
+## The code
+
+```csharp VictoryJingle.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Midi;
+using UnityEngine;
+
+/// <summary>Composes a two-bar level-complete jingle in code and plays it through a MidiPlayer.</summary>
+[RequireComponent(typeof(MidiPlayer))]
+public class VictoryJingle : MonoBehaviour
+{
+    [SerializeField, Range(80, 200)] private float bpm = 132f;
+    [SerializeField, Range(-12, 12)] private int key;        // transpose the whole jingle
+
+    private MidiPlayer _player;
+    private MidiFileAsset _jingle;
+
+    private void Awake()
+    {
+        _player = GetComponent<MidiPlayer>();
+        _player.PlayOnAwake = false;
+        _player.Loop = false;                                 // a jingle plays once
+        _jingle = MidiFileAsset.Create(Compose(bpm), "Victory Jingle"); // compose once, reuse
+    }
+
+    public void Play()
+    {
+        _player.Transpose = key;                              // drums are never transposed
+        _player.Play(_jingle);
+    }
+
+    public static MidiBuilder Compose(float bpm)
+    {
+        var song = new MidiBuilder()
+            .Title("Victory Jingle")
+            .Tempo(bpm)
+            .TimeSignature(4, 4)
+            .LengthBars(2);
+
+        // Lead: a rising fanfare that lands on the high tonic (C major).
+        song.Track("Fanfare", channel: 0, program: GeneralMidiProgram.BrassSection)
+            .Volume(0, 110)
+            .Melody(0, "G4:0.5 C5:0.5 E5:0.5 G5:1 E5:0.5 G5:1 | A5:0.5 G5:0.5 F5:0.5 D5:0.5 C5:2", velocity: 112);
+
+        // Harmony: block chords under the melody, then a held tonic.
+        song.Track("Harmony", 1, GeneralMidiProgram.StringEnsemble1)
+            .Volume(0, 85)
+            .Chord(0, 2, "C", octave: 4)
+            .Chord(2, 2, "F", octave: 4)
+            .Chord(4, 1, "G7", octave: 3)
+            .Chord(5, 3, "C", octave: 4);
+
+        // Bass: root notes on the beat, then a low C.
+        song.Track("Bass", 2, GeneralMidiProgram.SynthBass1)
+            .Melody(0, "C3:1 C3 F2 F2 | G2 G2 C2:2");
+
+        // Timpani roll into the final chord.
+        song.Track("Timpani", 3, GeneralMidiProgram.Timpani)
+            .Arpeggio(4, 0.125, new[] { 43, 48 }, count: 8, velocity: 90)
+            .Note(5, 3, 36, velocity: 120);
+
+        // Drums: a fill that ends with a crash on the downbeat of bar 2.
+        song.DrumTrack()
+            .Drums("x.x.x.xx", "snare", startBeat: 2, stepBeats: 0.25, velocity: 90)
+            .Hit(4, GeneralMidiDrum.CrashCymbal1, 120)
+            .Hit(4, GeneralMidiDrum.BassDrum1, 127);
+
+        return song;
+    }
+}
+```
+
+Press Play, trigger the jingle, and you'll hear a brassy two-bar fanfare with strings, a synth bass, a timpani roll and a snare fill into a crash.
+
+## How it works
+
+<AccordionGroup>
+  <Accordion title="The conductor" icon="gauge" defaultOpen>
+    `Title`, `Tempo`, `TimeSignature` and `LengthBars` go on the conductor track. `LengthBars(2)` puts the end of the song exactly on the bar line after the last chord, so the player raises `Finished` (and you could chain something) at a musically sensible moment instead of the instant the last note is released.
+  </Accordion>
+  <Accordion title="Beats, not seconds" icon="ruler">
+    Every position and length is in **beats** (quarter notes): bar 1 is beats 0–4, bar 2 is beats 4–8. Change `bpm` and the whole jingle speeds up or slows down without touching the notes. In the melody string, `G4:0.5` is an eighth note and a length carries over to the following tokens until the next one, so `C3:1 C3 F2 F2` is four quarter notes. The <code>&#124;</code> is just a bar line for readability.
+  </Accordion>
+  <Accordion title="Chords and voicing" icon="piano">
+    Chord symbols (`"C"`, `"F"`, `"G7"`) are voiced with their root in the octave you pass, so the G7 in octave 3 sits under the C chords in octave 4 and moves smoothly into them. The final C chord (beat 5) is held for three beats while the melody resolves.
+  </Accordion>
+  <Accordion title="Drums on channel 10" icon="drum">
+    `DrumTrack()` writes to channel 9 in code, General MIDI's channel 10, where every note number is a drum. `Drums("x.x.x.xx", "snare", ...)` is a step pattern: eight sixteenth-note steps starting on beat 2. `Hit` places single hits by `GeneralMidiDrum` name.
+  </Accordion>
+  <Accordion title="Compose once, play many times" icon="recycle">
+    Building and compiling a song allocates, so the jingle is composed once in `Awake` and wrapped in a runtime `MidiFileAsset`. Each `Play()` just restarts it. `MidiPlayer.Transpose` shifts every melodic channel (but never the drums), so one composition serves every key.
+  </Accordion>
+</AccordionGroup>
+
+## Choosing a patch
+
+The OPL synth's built-in bank covers all 128 General MIDI programs, so `GeneralMidiProgram` values pick the sound. A few swaps to try on the **Fanfare** track:
+
+| Program | Character |
+| --- | --- |
+| `BrassSection` | Classic FM brass stab, the default here. |
+| `Trumpet` | A single, brighter lead. |
+| `SynthBrass1` | Punchier, more electronic. |
+| `LeadSquare` | Pure video game. |
+| `Glockenspiel` / `MusicBox` | Cute and sparkly for a puzzle game. |
+
+Or keep the program and change the machine: assign a **Chiptune PSG** asset (**Create > Sonority > Synthesizers > Chiptune PSG**) to the player's **Synthesizer** and the same jingle becomes an 8-bit fanfare. Hear any synth without entering Play mode with the [MIDI preview](/midi/importer#previewing-a-song): save the jingle as a `.mid` first (next section).
+
+## Saving as a .mid (and a WAV)
+
+Put this Editor script in an `Editor` folder. The first menu item writes the jingle into the project, where the [importer](/midi/importer) turns it into a normal MIDI asset you can preview, assign and hand to a composer. The second renders it offline through the OPL synth to a WAV.
+
+```csharp Editor/SaveJingle.cs
+using System.IO;
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synths.OPL;
+using UnityEditor;
+
+static class SaveJingle
+{
+    [MenuItem("Tools/Save Victory Jingle as .mid")]
+    static void Save()
+    {
+        Directory.CreateDirectory("Assets/Music");
+        VictoryJingle.Compose(132f).Build().Save("Assets/Music/Victory Jingle.mid");
+        AssetDatabase.Refresh();   // the .mid importer turns it into a MidiFileAsset
+    }
+
+    [MenuItem("Tools/Render Victory Jingle to WAV")]
+    static void Render()
+    {
+        var synth = new OPLSynthesizer();                    // built-in GM bank, default settings
+        var options = new OfflineRenderOptions { SampleRate = 44100, NormalizeTo = 0.89f };
+        var result = MidiOfflineRenderer.Render(VictoryJingle.Compose(132f).BuildSequence(), synth, options);
+        result.SaveWav("Assets/Music/Victory Jingle.wav");
+        AssetDatabase.Refresh();
+    }
+}
+```
+
+The WAV is rendered by the same engine the player uses, so it's sample-identical to what plays in the game, and it imports as an ordinary `AudioClip` if you'd rather play the jingle as a [sound event](/sound-effects/sound-events).
+
+## Variations
+
+<AccordionGroup>
+  <Accordion title="A different key every time" icon="shuffle">
+    ```csharp
+    public void PlayRandomKey()
+    {
+        _player.Transpose = Random.Range(-5, 7);
+        _player.Play(_jingle);
+    }
+    ```
+  </Accordion>
+  <Accordion title="A minor 'game over' version from the same code" icon="cloud-rain">
+    Give `Compose` a `bool minor` parameter and swap the material: `"Cm"`, `"Fm"` and `"G7"` for the chords, a melody that falls (`"G4:1 Eb4:1 D4:1 C4:1 | C4:4"`), a slower tempo and `GeneralMidiProgram.FrenchHorn` for the lead.
+  </Accordion>
+  <Accordion title="Play the jingle over the level music" icon="layers">
+    Use a second `MidiPlayer` for jingles so the level music keeps its position. Duck the music while the jingle plays with `music.FadeChannels(0xFFFF, 0.3f, 0.2)` and restore it from the jingle player's `Finished` event. For seamless switching instead of overlapping, `music.QueueSong(jingleAsset, TransitionTiming.NextBar)` changes songs on the next bar line.
+  </Accordion>
+  <Accordion title="Live notes instead of a song" icon="keyboard-music">
+    For one-shot musical sounds that don't need sample-accurate rhythm, a [`SynthesizerSource`](/midi/synthesizer-source) and a few `NoteOn` / `NoteOff` calls are enough. For rhythmic phrases, keep using a sequence: `source.Engine.Play(VictoryJingle.Compose(132f).BuildSequence())` plays it sample-accurately through a synthesizer source too.
+  </Accordion>
+</AccordionGroup>

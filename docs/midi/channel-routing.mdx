@@ -1,17 +1,157 @@
 ---
 title: "Multi-synth channel routing"
 sidebarTitle: "Channel routing"
-description: "Send different MIDI channels to different synthesizers, for example drums to a SoundFont, lead to the DX7 and bass to the OPL."
+description: "Send different MIDI channels to different synthesizers, layer synths on one channel, remap channels and programs, and choose between one mixed output and separate sources."
 icon: "split"
 ---
 
-A single song does not have to play through a single synth. Channel routing maps each of the sixteen MIDI channels to one or more synthesizers, so you can layer an FM bass under a sampled orchestra, or give each part its own mixer group.
+A single song doesn't have to play through a single synth. Channel routing maps each of the sixteen MIDI channels to one or more synthesizers, so you can put the drums on a chiptune noise channel while an FM card plays everything else, layer two synths on a lead line, or send a setup dump to only one of them.
 
-## On this page
+```mermaid
+flowchart LR
+  SONG["Song<br/><small>channels 1–16</small>"] --> R["MidiRouter"]
+  R -- "ch 1–9, 11–16" --> OPL["OPL FM synth"]
+  R -- "ch 10 (drums)" --> CHIP["Chip PSG synth"]
+  R -. "ch 1 layered" .-> SINE["Sine synth"]
+  OPL & CHIP & SINE -- "Render adds into<br/>one stereo buffer" --> OUT["AudioSource → mixer group"]
+```
 
-- The routing table and default routes
-- Layering several synths on one channel
-- Per-route volume and transposition
-- Mixing synths into one output versus separate sources
+Every synthesizer implements the same `ISynthesizer` contract and its `Render` **adds** into the output, so the engine just renders each synth the router uses into the same buffer: mixing is free and every synth stays sample-accurate.
 
-{/* TODO(phase2) */}
+## In the Inspector
+
+`MidiPlayer` routes every channel to its **Synthesizer** by default. Its **Channel Overrides** list sends ranges of channels elsewhere.
+
+<Steps>
+  <Step title="Pick the default synth">
+    Assign the synthesizer most channels should use, for example an **OPL FM (AdLib)** asset.
+  </Step>
+  <Step title="Add an override">
+    Click **+** under **Channel Overrides**. Set **First Channel** and **Last Channel** to `10`, and **Synthesizer** to a **Chiptune PSG** asset. Channel 10 (the General MIDI drum channel) now plays on the chip.
+  </Step>
+  <Step title="Press Play">
+    The player builds one synth per distinct asset, wires the routes and renders them all into its AudioSource. The channel strip in the Inspector works across all of them.
+  </Step>
+</Steps>
+
+### ChannelSynthOverride fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **First Channel** | `int` 1–16 | 1 | First channel of the range, **one-based** as musicians count. |
+| **Last Channel** | `int` 1–16 | 1 | Last channel of the range (inclusive). First and last may be given in either order. |
+| **Synthesizer** | `SynthesizerAsset` | none | The synth for these channels. An override with no synthesizer is ignored. Several overrides (and the default) that use the same asset share **one** synth instance. |
+| **Channel Offset** | `int` −15–15 | 0 | Shifts the channel number on the way to this synth, wrapping around 16. +1 plays song channel 1 on the synth's channel 2. |
+| **Layer With Default** | `bool` | off | Keep sending these channels to the default synthesizer as well (layering) instead of replacing it. |
+
+Overrides are applied top to bottom. A later override that isn't layered replaces whatever earlier entries set for the channels it covers; a layered one adds to them.
+
+<Note>
+  These fields are one-based because they're Inspector fields. In code, everywhere else, channels are zero-based: the override above is channel `9`. `new ChannelSynthOverride(10, 10, chipAsset)` uses the same one-based numbers as the Inspector.
+</Note>
+
+### Changing overrides at runtime
+
+The player builds its routing when it's enabled. After editing the list from code, call `Rebuild()`; playback continues from the same position.
+
+```csharp RuntimeOverrides.cs
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class RuntimeOverrides : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+    [SerializeField] private SynthesizerAsset chip;
+
+    public void DrumsOnChip()
+    {
+        player.ChannelOverrides.Clear();
+        player.ChannelOverrides.Add(new ChannelSynthOverride(10, 10, chip)); // one-based: channel 10
+        player.Rebuild();                                                    // keeps the position
+    }
+}
+```
+
+## The router in code
+
+Under the hood the player builds a `MidiRouter`: an `IMidiReceiver` that fans each channel out to up to eight destinations (`MaxRoutesPerChannel`), with optional channel and program remapping. Use it directly with a `MidiPlaybackEngine`, the offline renderer or a custom host.
+
+```csharp RouterExample.cs
+using StefanWebb.Sound.Midi;
+using StefanWebb.Sound.Synthesis;
+using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Sound.Synths.OPL;
+
+var opl = new OPLSynthesizer();
+var chip = new ChipSynthesizer();
+var sine = new SineSynthesizer();
+
+var router = new MidiRouter(opl);           // all 16 channels to the OPL...
+router.SetRoute(9, chip);                   // ...except the drums (channel 10) on the chip
+router.RouteChannels(4, 7, chip);           // channels 5-8 on the chip too
+router.AddRoute(0, sine);                   // layer a sine under the lead (channel 1)
+router.SetRoute(3, opl, targetChannel: 5);  // play channel 4 on the OPL's channel 6
+router.RemapProgram(2, 0, 48);              // channel 3: piano becomes strings
+router.SetSysExTargets(opl);                // only the OPL receives SysEx
+router.ClearRoutes(15);                     // silence channel 16
+
+var engine = new MidiPlaybackEngine(router, 48000); // initializes and renders opl, chip and sine
+engine.Load(MidiFile.Load("song.mid"));
+engine.Play();
+```
+
+| Member | Does |
+| --- | --- |
+| `new MidiRouter()` · `new MidiRouter(receiver)` | No routes (everything dropped), or all 16 channels to one receiver. |
+| `SetRoute(channel, receiver, targetChannel = -1)` | Replaces a channel's routes with one destination. `null` silences the channel. |
+| `AddRoute(channel, receiver, targetChannel = -1)` | Adds a destination (layering). Ignored past eight per channel. |
+| `RouteAll(receiver)` | Every channel to one receiver, replacing existing routes. |
+| `RouteChannels(first, last, receiver, channelOffset = 0)` | A zero-based, inclusive range to one receiver, optionally shifting channel numbers. |
+| `ClearRoutes(channel)` · `RemoveReceiver(receiver)` | Remove routes. |
+| `RemapProgram(channel, from, to)` · `RemapProgram(from, to)` · `ClearProgramRemap()` | Program Changes to `from` arrive as `to`, on one channel or all. Handy for swapping a GM instrument a synth does badly. |
+| `SetSysExTargets(params IMidiReceiver[])` | Restrict SysEx to some receivers (pass nothing to send to all, the default). A setup dump meant for one synth won't confuse the others. |
+| `Synthesizers` · `Receivers` · `GetReceivers(channel)` | What the router sends to. The engine renders every entry in `Synthesizers`. |
+
+System messages (status `0xF0` and above) go to every receiver. A receiver doesn't have to be a synth: any `IMidiReceiver` works, such as a recorder or a visualizer, and only the `ISynthesizer`s are rendered.
+
+<AccordionGroup>
+  <Accordion title="Thread safety" icon="shield-check">
+    Configuration methods use copy-on-write: each change builds a new routing table and swaps it in, so you may call them from the main thread while the audio thread routes messages. Each message sees either the old table or the new one, never half of each. They allocate, so don't call them on the audio thread.
+  </Accordion>
+  <Accordion title="Changing routes while notes are sounding" icon="triangle-alert">
+    A Note Off follows the route that's current when it arrives. Move a channel to another synth mid-note and the old synth never hears the Note Off, so the note hangs. Configure routes before playback, or call the engine's `AllNotesOff()` first. `MidiPlayer.Rebuild()` avoids the problem by building fresh synths.
+  </Accordion>
+  <Accordion title="Synths added after the engine is built" icon="plus">
+    The engine initializes the router's synths when it's constructed. A synth you route to later must already be initialized at the engine's sample rate (`synth.Initialize(engine.SampleRate)`) before the first message reaches it.
+  </Accordion>
+</AccordionGroup>
+
+## Layering
+
+Layering two synths on a channel doubles a part, the classic way to fatten a lead or give a sampled piano an FM attack. In the Inspector, tick **Layer With Default** on an override; in code, use `AddRoute`. Both layers receive every message on that channel, controllers and pitch bend included, so they move together.
+
+## Volume and transposition per route
+
+Routes carry a destination and an optional channel remap, nothing more: there's no per-route volume or transposition. To balance or shift a layer:
+
+- **Balance synths** with each synthesizer asset's own master volume setting, or the synth's `MasterVolume`.
+- **Shift a layer's octave or colour** with the patch itself (an instrument or bank designed for the job), or route it with `targetChannel` to a channel you can program separately.
+- **Change a channel's volume** for all its layers at once with the sequencer's [channel volume](/midi/sequencer#channel-mute-solo-volume-and-fades), which works on the song's channel before routing.
+- `MidiPlayer.Transpose` and `TempoScale` apply to the whole song.
+
+## One output or several
+
+<Columns cols={2}>
+  <Card title="One player, several synths" icon="merge">
+    Everything renders into one AudioSource: one position in 3D, one mixer group, one set of effects. Simplest and cheapest, and every synth is sample-locked to the song.
+  </Card>
+  <Card title="Several players, one song each" icon="split">
+    Give two `MidiPlayer`s the same song with complementary channels muted, each with its own AudioSource. Now the drums can go to a different mixer group, or the band can stand on stage while the strings come from the orchestra pit.
+  </Card>
+</Columns>
+
+Separate players each run their own sequencer. Commands sent in the same frame reach both players' next audio block, so they start together in practice, but they don't share a clock: drive them identically (same tempo scale, seek both) and prefer one player with routing when tight sync between the parts matters more than separate mixing.
+
+<Info>
+  The engine calls `Render` on every synthesizer in the router for every block, playing or not. Idle synths are cheap, not free, so add synths for musical reasons rather than one per channel.
+</Info>

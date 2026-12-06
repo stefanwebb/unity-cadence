@@ -6,12 +6,533 @@ icon: "audio-waveform"
 
 Each synthesizer engine lives in its own namespace in the engine-free core and implements `ISynthesizer` by deriving from `SynthesizerBase`. You can use them outside Unity, in tools and tests.
 
-## On this page
+| Namespace | Engine | Unity asset |
+| --- | --- | --- |
+| `StefanWebb.Sound.Synths.SoundFont` | SF2 parser, sampler, Sonority GM generator | See [MIDI & synth assets](/api-reference/unity/midi-and-synths) |
+| `StefanWebb.Sound.Synths.DX7` | FM engine, voice and bank formats | See [MIDI & synth assets](/api-reference/unity/midi-and-synths) |
+| `StefanWebb.Sound.Synths.MT32` | LA engine, address map | See [MIDI & synth assets](/api-reference/unity/midi-and-synths) |
+| [`StefanWebb.Sound.Synths.OPL`](#opl-engine) | OPL2/OPL3-style FM engine, register-level chip, SBI/IBK/OP2/WOPL banks | `OPLSynthesizerAsset`, `OPLBankAsset` |
+| [`StefanWebb.Sound.Synths.Chip`](#chiptune-engine) | PSG engine, instruments, macros, drum kits | `ChipSynthesizerAsset` |
 
-- `StefanWebb.Sound.Synths.SoundFont`: SF2 parser, sampler, Sonority GM generator
-- `StefanWebb.Sound.Synths.DX7`: FM engine, voice and bank formats
-- `StefanWebb.Sound.Synths.MT32`: LA engine, address map
-- `StefanWebb.Sound.Synths.OPL`: OPL engine, SBI/IBK/OP2 loaders
-- `StefanWebb.Sound.Synths.Chip`: PSG engine, macros
+All engines follow the [synthesizer contract](/api-reference/core/synthesis#isynthesizer): create, `Initialize(sampleRate)` (may allocate), then call `ProcessMidiMessage`, `ProcessSysEx` and `Render` from one thread without allocating. Loading banks and building instrument sets allocates and belongs on the main thread or in tools.
+
+## SoundFont engine
 
 {/* TODO(phase2) */}
+
+## DX7 engine
+
+{/* TODO(phase2) */}
+
+## MT-32 engine
+
+{/* TODO(phase2) */}
+
+## OPL engine
+
+```csharp
+using StefanWebb.Sound.Synths.OPL;
+```
+
+An original OPL2/OPL3-style FM engine and a General MIDI synthesizer built on it. Guides: [Using the OPL synth](/synthesizers/opl/guide) and [Instrument banks](/synthesizers/opl/instrument-banks).
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`OPLSynthesizer`](#oplsynthesizer) | sealed class | The General MIDI synth: dynamic channel allocation, voice stealing, drums on channel 10. |
+| [`OPLSynthesizerSettings`](#oplsynthesizersettings) | sealed class | Chip mode, render mode, channel budget, pan, LFO depth, velocity, output gain. |
+| [`OPLBank`](#oplbank) | sealed class | 128 melodic programs and 128 percussion slots. |
+| [`OPLInstrument`](#oplinstrument) | sealed class | One patch: 2 or 4 operators, feedback, connection, offsets, fixed note. |
+| [`OPLOperatorParams`](#oploperatorparams) | struct | The five register bytes of one operator, as fields. |
+| [`OPLBuiltInBank`](#oplbuiltinbank) | static class | The original "Sonority FM-AdLib GM" bank. |
+| [`OPLBankFile`](#oplbankfile) | static class | Load, detect and save SBI, IBK, OP2 and WOPL. |
+| [`OPLChip`](#oplchip) | sealed class | A register-level chip for register dumps and low-level experiments. |
+| [`OPLTables`](#opltables) | static class | Engine constants, lookup tables and pitch helpers. |
+| [Enums](#opl-enums) | enums | `OPLChipMode`, `OPLRenderMode`, `OPLPanMode`, `OPLChannelBudget`, `OPLInstrumentKind`, `OPLWaveform`, `OPLEnvelopeStage`, `OPLBankFormat`. |
+
+### OPLSynthesizer
+
+```csharp
+public sealed class OPLSynthesizer : SynthesizerBase
+```
+
+A General MIDI synthesizer in the spirit of the AdLib and Sound Blaster MIDI drivers. Notes are allocated dynamically to a budget of two-operator chip channels (9 or 18 like the hardware, or more), stealing released and then old notes when full. Velocity scales carrier level; pitch bend, RPN tuning, mod-wheel vibrato, volume, expression and pan are supported; the percussion channel plays fixed-note drum patches by key. Bank select is ignored.
+
+```csharp
+var synth = new OPLSynthesizer(new OPLSynthesizerSettings { ChipMode = OPLChipMode.OPL2 });
+synth.Initialize(48000);
+synth.ProcessMidiMessage(MidiMessage.ProgramChange(0, 80));
+synth.ProcessMidiMessage(MidiMessage.NoteOn(0, 69, 100));
+synth.Render(left, right); // adds into the spans
+```
+
+<ResponseField name="OPLSynthesizer(OPLSynthesizerSettings settings = null, OPLBank bank = null)" type="constructor">
+  Creates the synth. The settings are copied (`null` = defaults); a `null` bank uses `OPLBuiltInBank.Instance`. The bank is used as given, not copied.
+</ResponseField>
+
+<ResponseField name="Name" type="string">
+  `"OPL2 FM (AdLib)"` or `"OPL3 FM (Sound Blaster)"`, depending on the chip mode.
+</ResponseField>
+
+<ResponseField name="Settings" type="OPLSynthesizerSettings">
+  A copy of the settings in use. Settings are fixed at construction; create a new synth to change them.
+</ResponseField>
+
+<ResponseField name="Bank" type="OPLBank">
+  The bank in use.
+</ResponseField>
+
+<ResponseField name="SetBank(OPLBank bank)" type="void">
+  Replaces the bank (`null` = built-in) and reapplies the bank's LFO depth flags if **UseBankLfoDepth** is set. Sounding notes keep their old patch until released. Call from the audio thread or while not rendering.
+</ResponseField>
+
+<ResponseField name="ChannelBudget" type="int">
+  Two-operator channels the synth may use at once (valid after `Initialize`): 9, 18, the custom count, or 256 for `Unlimited`.
+</ResponseField>
+
+<ResponseField name="ChannelsInUse" type="int">
+  Two-operator channels used by sounding voices. Double-voice and four-op notes count twice.
+</ResponseField>
+
+<ResponseField name="ActiveVoiceCount" type="int">
+  Sounding chip voices (a double-voice note counts as two voices).
+</ResponseField>
+
+Everything else (`Initialize`, `Reset`, `Render`, `ProcessMidiMessage`, `ProcessSysEx`, `MasterVolume`, `MasterTuneSemitones`, `Channels`) comes from [`SynthesizerBase`](/api-reference/core/synthesis#synthesizerbase).
+
+### OPLSynthesizerSettings
+
+```csharp
+[Serializable]
+public sealed class OPLSynthesizerSettings
+```
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `ChipMode` | `OPLChipMode` | `OPL3` | OPL2 (9 channels, waveforms 0–3, mono, 4-op patches folded to 2-op) or OPL3. |
+| `RenderMode` | `OPLRenderMode` | `Authentic` | Native 49716 Hz with quantised pitch, 16-bit clipping and resampling, or clean rendering at the output rate. |
+| `PanMode` | `OPLPanMode` | `Smooth` | How CC 10 maps to the output. OPL2 is always mono. |
+| `Budget` | `OPLChannelBudget` | `Authentic` | The chip's channel count, a custom count, or unlimited. |
+| `CustomChannels` | `int` | `18` | Two-operator channels for the `Custom` budget (clamped to 1–128). |
+| `UseBankLfoDepth` | `bool` | `true` | Take deep tremolo/vibrato from the bank; otherwise from the two fields below. |
+| `DeepTremolo` | `bool` | `true` | 4.8 dB tremolo instead of 1 dB. |
+| `DeepVibrato` | `bool` | `true` | 14-cent vibrato instead of 7. |
+| `VelocitySensitivity` | `float` | `1` | 0..1. 1 = −30·log10(velocity / 127) dB on the carriers. |
+| `ModWheelVibratoCents` | `float` | `50` | Mod-wheel vibrato depth at full wheel. |
+| `OutputGain` | `float` | `2` | Chip units to float output. At 2, one full-level carrier peaks at 0.25. Not exposed on the asset. |
+
+<ResponseField name="Clone()" type="OPLSynthesizerSettings">
+  A copy.
+</ResponseField>
+
+### OPLBank
+
+```csharp
+[Serializable]
+public sealed class OPLBank
+```
+
+A General MIDI style bank: 128 melodic programs and 128 percussion slots indexed by MIDI key (GM drums use 35–81). A new bank has every slot empty.
+
+<ResponseField name="Name" type="string">Bank name.</ResponseField>
+<ResponseField name="Melodic" type="OPLInstrument[128]">Melodic instruments by program 0–127.</ResponseField>
+<ResponseField name="Percussion" type="OPLInstrument[128]">Percussion instruments by MIDI key 0–127.</ResponseField>
+<ResponseField name="DeepTremolo, DeepVibrato" type="bool">Bank-wide LFO depth requests (stored by WOPL). Default `true`.</ResponseField>
+<ResponseField name="GetMelodic(int program)" type="OPLInstrument">The instrument for a program, or `null` if the slot is empty or out of range.</ResponseField>
+<ResponseField name="GetPercussion(int key)" type="OPLInstrument">The percussion instrument for a key, or `null`.</ResponseField>
+<ResponseField name="Count(out int melodic, out int percussion)" type="void">Number of non-empty slots.</ResponseField>
+<ResponseField name="Clone()" type="OPLBank">A deep copy.</ResponseField>
+
+<Note>
+  The synth falls back to the first non-empty melodic program when a program is empty, so a bank with a single instrument plays it on every program. Empty percussion slots are silent.
+</Note>
+
+### OPLInstrument
+
+```csharp
+[Serializable]
+public sealed class OPLInstrument
+```
+
+One patch, the common model every bank format loads into. Operator order: `[0]` modulator 1, `[1]` carrier 1, `[2]` modulator 2, `[3]` carrier 2.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Name` | `string` | Display name. |
+| `Empty` | `bool` | An unused slot (plays nothing). |
+| `Kind` | `OPLInstrumentKind` | `TwoOp`, `FourOp` or `DoubleVoice`. |
+| `Operators` | `OPLOperatorParams[4]` | The operators. Two-op patches use 0 and 1. |
+| `Feedback1`, `Connection1` | `int` | Feedback 0–7 of operator 0; connection of the first pair (0 = FM, 1 = additive). |
+| `Feedback2`, `Connection2` | `int` | The second pair's feedback and connection (double voice). For `FourOp`, `Connection2` is the second connection bit and `Feedback2` is ignored. |
+| `NoteOffset1`, `NoteOffset2` | `int` | Semitones added to the MIDI note for the first and second voice. |
+| `SecondVoiceDetune` | `float` | Detune of a double voice's second voice, in semitones. |
+| `FixedPitch`, `FixedNote` | `bool`, `int` | Always play `FixedNote` (drums). Default note 60. |
+| `VelocityOffset` | `int` | Added to the velocity before level scaling (WOPL). |
+
+<ResponseField name="FourOpMode" type="int">
+  `(Connection1 << 1) | Connection2`: 0 = 1→2→3→4, 1 = (1→2) + (3→4), 2 = 1 + (2→3→4), 3 = 1 + (2→3) + 4.
+</ResponseField>
+<ResponseField name="ChannelCost" type="int">Chip channels the patch occupies: 1 for `TwoOp`, 2 otherwise.</ResponseField>
+<ResponseField name="RegC0First, RegC0Second" type="byte">The `0xC0` register value (feedback, connection) for each pair.</ResponseField>
+<ResponseField name="static TwoOp(string name, OPLOperatorParams modulator, OPLOperatorParams carrier, int feedback, int connection, int noteOffset = 0)" type="OPLInstrument">A two-operator patch.</ResponseField>
+<ResponseField name="static FourOp(string name, OPLOperatorParams op1, OPLOperatorParams op2, OPLOperatorParams op3, OPLOperatorParams op4, int feedback, int mode, int noteOffset = 0)" type="OPLInstrument">An OPL3 four-operator patch; `mode` is `FourOpMode` 0–3.</ResponseField>
+<ResponseField name="static DoubleVoice(string name, mod1, car1, int fb1, int con1, mod2, car2, int fb2, int con2, float detune = 0, int noteOffset1 = 0, int noteOffset2 = 0)" type="OPLInstrument">Two layered two-operator voices ("pseudo four-op").</ResponseField>
+<ResponseField name='static CreateEmpty(string name = "")' type="OPLInstrument">An empty slot.</ResponseField>
+<ResponseField name="WithFixedNote(int note)" type="OPLInstrument">Makes this instrument a fixed-pitch drum and returns it (modifies in place).</ResponseField>
+<ResponseField name="GetOperator(int index)" type="OPLOperatorParams">Operator `index`, tolerating a short or missing array.</ResponseField>
+<ResponseField name="SoundEquals(OPLInstrument other)" type="bool">True if every sound-relevant field matches (names ignored).</ResponseField>
+<ResponseField name="Clone()" type="OPLInstrument">A deep copy.</ResponseField>
+
+### OPLOperatorParams
+
+```csharp
+[Serializable]
+public struct OPLOperatorParams : IEquatable<OPLOperatorParams>
+```
+
+The settings of one operator: the contents of its registers `0x20`, `0x40`, `0x60`, `0x80` and `0xE0`.
+
+| Field | Range | Register | Description |
+| --- | --- | --- | --- |
+| `Tremolo` | bool | `0x20` AM | Apply the tremolo LFO. |
+| `Vibrato` | bool | `0x20` VIB | Apply the vibrato LFO. |
+| `Sustaining` | bool | `0x20` EGT | Hold at the sustain level while the key is down (otherwise percussive). |
+| `KeyScaleRate` | bool | `0x20` KSR | Faster envelopes for higher notes. |
+| `Multiplier` | 0–15 | `0x20` MULT | Frequency multiplier: 0 = ×0.5; 11, 13 and 14 play as ×10, ×12 and ×15. |
+| `KeyScaleLevel` | 0–3 | `0x40` KSL | 0 off, 1 = 3 dB/oct, 2 = 1.5 dB/oct, 3 = 6 dB/oct. |
+| `TotalLevel` | 0–63 | `0x40` TL | Attenuation in 0.75 dB steps (0 = loudest). |
+| `Attack`, `Decay` | 0–15 | `0x60` AR, DR | Rates (0 = never, 15 = fastest). |
+| `SustainLevel` | 0–15 | `0x80` SL | 3 dB steps below full (15 = −93 dB). |
+| `Release` | 0–15 | `0x80` RR | Release rate. |
+| `Waveform` | 0–7 | `0xE0` WS | See [`OPLWaveform`](#opl-enums). |
+
+<ResponseField name="Reg20, Reg40, Reg60, Reg80, RegE0" type="byte">The register values built from the fields.</ResponseField>
+<ResponseField name="static FromRegisters(byte r20, byte r40, byte r60, byte r80, byte rE0)" type="OPLOperatorParams">Builds the fields from register values.</ResponseField>
+<ResponseField name="static Make(int attack, int decay, int sustainLevel, int release, int multiplier, int totalLevel, int waveform = 0, bool sustaining = true, int keyScaleLevel = 0, bool vibrato = false, bool tremolo = false, bool keyScaleRate = false)" type="OPLOperatorParams">Compact constructor with values masked or clamped into range.</ResponseField>
+
+Equality compares the register contents.
+
+### OPLBuiltInBank
+
+```csharp
+public static class OPLBuiltInBank
+```
+
+<ResponseField name="BankName" type="const string">`"Sonority FM-AdLib GM"`.</ResponseField>
+<ResponseField name="Instance" type="OPLBank">The shared built-in bank, created on first use. Treat it as read-only.</ResponseField>
+<ResponseField name="Create()" type="OPLBank">A fresh copy you may edit.</ResponseField>
+
+The full instrument list is in the [OPL synth guide](/synthesizers/opl/guide#the-built-in-bank).
+
+### OPLBankFile
+
+```csharp
+public static class OPLBankFile
+```
+
+Loads and saves OPL banks, implemented from public format descriptions. Not for the audio thread: it allocates and throws `InvalidDataException` on bad data.
+
+<ResponseField name="Detect(byte[] data, string fileName = null)" type="OPLBankFormat">Identifies the format from the magic bytes, falling back to the file extension.</ResponseField>
+<ResponseField name="Load(byte[] data, string fileName = null)" type="OPLBank">Loads any supported format. An SBI instrument becomes melodic program 0. Uses the file name as the bank name if the file has none.</ResponseField>
+<ResponseField name="Save(OPLBank bank, OPLBankFormat format)" type="byte[]">Writes a bank. For SBI, writes melodic program 0.</ResponseField>
+<ResponseField name="ReadSbi(byte[] data) / WriteSbi(OPLInstrument inst)" type="OPLInstrument / byte[]">One two-operator instrument (52-byte file; only the first operator pair is written).</ResponseField>
+<ResponseField name="ReadIbk(byte[] data) / WriteIbk(OPLBank bank)" type="OPLBank / byte[]">128 melodic two-operator instruments with transpose and names.</ResponseField>
+<ResponseField name="ReadOp2(byte[] data) / WriteOp2(OPLBank bank)" type="OPLBank / byte[]">DMX GENMIDI: melodic 0–127 and percussion keys 35–81. Writing stores four-op patches as double voices.</ResponseField>
+<ResponseField name="ReadWopl(byte[] data) / WriteWopl(OPLBank bank)" type="OPLBank / byte[]">WOPL versions 1–3 (first melodic and percussion bank only); writes version 3.</ResponseField>
+<ResponseField name="Op2InstrumentCount, Op2FirstPercussionKey" type="const int">175 and 35.</ResponseField>
+
+What each format keeps and drops is listed in [Instrument banks](/synthesizers/opl/instrument-banks#what-each-loader-reads).
+
+### OPLChip
+
+```csharp
+public sealed class OPLChip
+```
+
+A register-level OPL2/OPL3-style chip using the same engine as the synth. Write registers as a program would write to an AdLib (`0x388/0x389`) or to the two OPL3 register banks, then generate samples at the native rate. Supported: all operator registers, F-number/block/key-on, feedback/connection, OPL3 pan bits, four-operator pairing (`0x104`), the OPL3 enable bit (`0x105`), waveform-select enable (`0x01`), note select (`0x08`) and deep tremolo/vibrato (`0xBD`). **Not emulated:** timers, the status register, CSM speech mode and rhythm mode.
+
+```csharp
+var chip = new OPLChip(opl3: false);
+chip.WriteRegister(0x01, 0x20);                           // enable waveform select (OPL2)
+chip.LoadInstrument(0, OPLBuiltInBank.Instance.GetMelodic(80));
+OPLTables.HzToBlockFnum(440.0, out int block, out int fnum);
+chip.SetNote(0, block, fnum, keyOn: true);
+
+var left = new float[(int)OPLChip.SampleRate];             // one second at ~49716 Hz
+var right = new float[left.Length];
+chip.Generate(left, right);
+```
+
+<ResponseField name="OPLChip(bool opl3 = true)" type="constructor">With `opl3` false the second register bank and OPL3 features are ignored (YM3812).</ResponseField>
+<ResponseField name="SampleRate" type="const double">The native rate, 14318180 / 288 ≈ 49716 Hz.</ResponseField>
+<ResponseField name="IsOpl3" type="bool">True when emulating an OPL3.</ResponseField>
+<ResponseField name="Reset()" type="void">Clears all registers and silences every operator.</ResponseField>
+<ResponseField name="WriteRegister(int address, byte value)" type="void">Writes a register: `0x000–0x0FF` is the first bank, `0x100–0x1FF` the OPL3 second bank (channels 9–17).</ResponseField>
+<ResponseField name="GetRegister(int address)" type="byte">The last value written.</ResponseField>
+<ResponseField name="Generate(Span<short> left, Span<short> right)" type="void">Generates 16-bit samples at `SampleRate` (clipped like the DAC). Overwrites the spans.</ResponseField>
+<ResponseField name="Generate(Span<float> left, Span<float> right)" type="void">Generates float samples (−1..1, 16-bit clipped). Overwrites the spans.</ResponseField>
+<ResponseField name="LoadInstrument(int channel, OPLInstrument instrument)" type="void">Programs a channel (0–8, or 0–17 on OPL3) with a two-operator instrument's registers, pan to both sides, without key-on.</ResponseField>
+<ResponseField name="SetNote(int channel, int block, int fnum, bool keyOn)" type="void">Sets a channel's F-number and block and keys it on or off.</ResponseField>
+
+<Note>
+  `OPLChip` generates at the chip rate. Resample to your output rate yourself, or use `OPLSynthesizer`, which does it for you.
+</Note>
+
+### OPLTables
+
+```csharp
+public static class OPLTables
+```
+
+Constants, lookup tables and pure helpers of the FM engine, computed from the data-sheet definitions (no ROM data).
+
+| Member | Description |
+| --- | --- |
+| `ChipRate` | 14318180 / 288 ≈ 49716 Hz. |
+| `MaxAttenuation` | 511: envelope silence (0.1875 dB steps). |
+| `MaxOutput` | 4085: largest linear operator output. |
+| `LogSin`, `Exp` | 256-entry quarter-sine log table and exponent table. |
+| `MultiplierX2`, `Multiplier(int mult)` | The MULT table (doubled to stay integral) and the effective multiplier. |
+| `KslBase`, `KslAttenuation(int ksl, int block, int fnum)` | Key scale level attenuation. |
+| `BlockFnumToHz(int block, int fnum, double chipRate = ChipRate)` | `fnum × 49716 / 2^(20 − block)`. |
+| `HzToBlockFnum(double hz, out int block, out int fnum, double chipRate = ChipRate)` | The block and F-number that play `hz` most precisely. |
+| `HzToFnumExact(double hz, int block, double chipRate = ChipRate)` | The fractional F-number for a block. |
+| `KeyScaleNumber(int block, int fnum, bool noteSelect = false)` | The 4-bit key scale number used for rate scaling. |
+| `EffectiveRate(int rate, int ksn, bool ksr)` | Effective envelope rate 0–63. |
+| `EnvelopeIncrement(int effectiveRate, uint counter)` | Envelope step for a rate at a counter value. |
+| `WaveSample(int waveform, int phase, int attenuation)` | One operator sample for a 10-bit phase and an attenuation in log units. |
+| `GainToTotalLevel(double gain)` | A linear gain as TL steps (0.75 dB), clamped to 0–63. |
+
+### OPL enums
+
+<AccordionGroup>
+  <Accordion title="OPLChipMode · OPLRenderMode · OPLPanMode · OPLChannelBudget" icon="sliders-horizontal">
+    | Enum | Values |
+    | --- | --- |
+    | `OPLChipMode` | `OPL2` (YM3812: 9 two-op channels, waveforms 0–3, mono), `OPL3` (YMF262: 18 channels, four-op modes, 8 waveforms, stereo). |
+    | `OPLRenderMode` | `Authentic` (native rate, 10-bit F-number pitch, 16-bit clipping, linear resampling), `Clean` (output rate, exact pitch, no clipping). |
+    | `OPLPanMode` | `Hardware` (left below 43, right above 84, otherwise both), `Smooth` (equal-power), `Mono`. |
+    | `OPLChannelBudget` | `Authentic` (9 or 18; four-op voices use two), `Custom` (`CustomChannels`), `Unlimited` (internal pool of 128 voices). |
+  </Accordion>
+  <Accordion title="OPLInstrumentKind · OPLWaveform · OPLEnvelopeStage" icon="waves">
+    | Enum | Values |
+    | --- | --- |
+    | `OPLInstrumentKind` | `TwoOp`, `FourOp` (OPL3 four-operator voice), `DoubleVoice` (two layered two-op voices, optionally detuned). |
+    | `OPLWaveform` | `Sine` 0, `HalfSine` 1, `AbsSine` 2, `QuarterSine` 3 (OPL2 and OPL3); `AlternatingSine` 4, `CamelSine` 5, `Square` 6, `LogSaw` 7 (OPL3). |
+    | `OPLEnvelopeStage` | `Off`, `Attack`, `Decay`, `Sustain`, `Release`. |
+  </Accordion>
+  <Accordion title="OPLBankFormat" icon="file">
+    `Unknown` 0, `Sbi` 1, `Ibk` 2, `Op2` 3, `Wopl` 4.
+  </Accordion>
+</AccordionGroup>
+
+## Chiptune engine
+
+```csharp
+using StefanWebb.Sound.Synths.Chip;
+```
+
+A programmable-sound-generator synth with pulse, triangle, noise and wavetable channels, driven by tracker-style instruments. Guides: [Using the chiptune PSG synth](/synthesizers/chip/guide) and [Instrument macros](/synthesizers/chip/macros).
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`ChipSynthesizer`](#chipsynthesizer) | sealed class | The MIDI synth: voice pool, program map, drum kit, authentic or clean output. |
+| [`ChipInstrumentSet`](#chipinstrumentset) | sealed class | Instruments, GM program map and drum kit. |
+| [`ChipInstrument`](#chipinstrument) | sealed class | A channel type plus static values and four macros. |
+| [`ChipMacro`](#chipmacro) | sealed class | A per-tick step sequence with loop and release points. |
+| [`ChipMacroCursor`](#chipmacrocursor) | struct | Playback position within a macro. |
+| [`ChipDrumKit`](#chipdrumkit-and-chipdrumkey) / `ChipDrumKey` | sealed classes | Drum sounds and the key map. |
+| [`ChipVoiceLimits`](#chipvoicelimits) | sealed class | Per-channel-type voice limits. |
+| [`ChipBuiltInBank`](#chipbuiltinbank) | static class | The original "Sonority Chip" set. |
+| [`ChipTables`, `ChipLfsr`, `ChipWavetables`](#chiptables-chiplfsr-and-chipwavetables) | static class, struct, static class | Hardware tables, the noise LFSR, preset wavetables. |
+| [Enums](#chip-enums) | enums | `ChipWaveform`, `ChipDuty`, `ChipOutputMode`, `ChipOutputFilter`. |
+
+### ChipSynthesizer
+
+```csharp
+public sealed class ChipSynthesizer : SynthesizerBase
+```
+
+Each Note On picks an instrument (through the program map when `UseGmProgramMap` is on and bank MSB is 0, otherwise program N = instrument N) and starts a voice whose macros tick at `MacroTickRate`. The percussion channel plays the set's drum kit.
+
+```csharp
+var synth = new ChipSynthesizer { OutputMode = ChipOutputMode.Clean, OutputFilter = ChipOutputFilter.None };
+synth.Initialize(48000);
+synth.ProcessMidiMessage(MidiMessage.ProgramChange(0, 80));   // GM Lead 1 → Square Lead
+synth.ProcessMidiMessage(MidiMessage.NoteOn(0, 72, 110));
+synth.Render(left, right);
+```
+
+<ResponseField name="ChipSynthesizer(ChipInstrumentSet instruments = null, int maxVoices = 64)" type="constructor">
+  Creates the synth. `null` instruments = a fresh copy of the built-in set. The set is used **as is** (sanitised in place, not copied): pass a clone if you keep editing it. `maxVoices` sizes the voice pool.
+</ResponseField>
+
+<ResponseField name="Name" type="string">`"Chiptune PSG"`.</ResponseField>
+<ResponseField name="OutputMode" type="ChipOutputMode">`Authentic` (default) or `Clean`. Can change at any time.</ResponseField>
+<ResponseField name="OutputFilter" type="ChipOutputFilter">Console output filter on the final mix, both modes. Default `Famicom`.</ResponseField>
+<ResponseField name="NonLinearMixer" type="bool">Authentic mode: NES APU non-linear mixing. Default `true`.</ResponseField>
+<ResponseField name="QuantizePitch" type="bool">Authentic mode: snap pitches to hardware timer values. Default `true`.</ResponseField>
+<ResponseField name="LimitVoices" type="bool">Authentic mode: enforce `VoiceLimits` per channel type. Default `false`.</ResponseField>
+<ResponseField name="VoiceLimits" type="ChipVoiceLimits">Limits used when `LimitVoices` is on.</ResponseField>
+<ResponseField name="UseGmProgramMap" type="bool">Bank-0 programs go through the program map. Default `true`.</ResponseField>
+<ResponseField name="ModWheelVibratoCents" type="float">Peak mod-wheel vibrato depth. Default 50.</ResponseField>
+<ResponseField name="MacroTickRate" type="float">Macro tick rate in Hz, clamped to 1–1000. Default 60.</ResponseField>
+<ResponseField name="InstrumentSet" type="ChipInstrumentSet">The set being played.</ResponseField>
+<ResponseField name="MaxVoices" type="int">Size of the voice pool.</ResponseField>
+<ResponseField name="ActiveVoiceCount" type="int">Active voices.</ResponseField>
+<ResponseField name="ActiveVoicesOfType(ChipWaveform type)" type="int">Active voices of one channel type, for meters and tests.</ResponseField>
+<ResponseField name="SetInstrumentSet(ChipInstrumentSet instruments)" type="void">Replaces the set (sanitised in place). Not real-time safe: call before `Initialize` or from the rendering thread between blocks. Sounding voices finish with their old instruments.</ResponseField>
+<ResponseField name="RefreshDrumMap()" type="void">Rebuilds the key lookup after editing `InstrumentSet.DrumKit.Keys`.</ResponseField>
+
+### ChipInstrumentSet
+
+```csharp
+[Serializable]
+public sealed class ChipInstrumentSet
+```
+
+<ResponseField name="Name" type="string">Display name.</ResponseField>
+<ResponseField name="Instruments" type="List<ChipInstrument>">Melodic instruments.</ResponseField>
+<ResponseField name="ProgramMap" type="int[128]">For each GM program, the index into `Instruments`.</ResponseField>
+<ResponseField name="DrumKit" type="ChipDrumKit">The percussion kit.</ResponseField>
+<ResponseField name="ProgramCount" type="const int">128.</ResponseField>
+<ResponseField name="GetInstrument(int program, bool useProgramMap)" type="ChipInstrument">The instrument for a program. Out-of-range indices fall back to instrument `program` if valid, else 0. `null` only if the set is empty.</ResponseField>
+<ResponseField name="IndexOf(string name)" type="int">Index of the instrument with a name, or −1.</ResponseField>
+<ResponseField name="Sanitize()" type="void">Fixes nulls and out-of-range values in place.</ResponseField>
+<ResponseField name="Clone()" type="ChipInstrumentSet">A deep copy.</ResponseField>
+
+### ChipInstrument
+
+```csharp
+[Serializable]
+public sealed class ChipInstrument
+```
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `Name` | `string` | `"New Instrument"` | Display name. |
+| `Waveform` | `ChipWaveform` | `Pulse` | Channel type. |
+| `Duty` | `ChipDuty` | `Half` | Pulse duty when the duty macro is empty. |
+| `Wavetable` | `int[32]` | sine | Values 0–15 for `Wavetable` instruments. |
+| `NoiseShortMode` | `bool` | `false` | 93-step "metallic" LFSR sequence. |
+| `Gain` | `float` | `1` | Level multiplier. |
+| `Transpose` | `int` | `0` | Semitones added to every note. |
+| `FineTune` | `float` | `0` | Cents. |
+| `Pan` | `float` | `0` | −1..1, added to the channel pan. |
+| `VolumeMacro` | `ChipMacro` | empty | Steps 0–15. Empty = constant 15. |
+| `ArpeggioMacro` | `ChipMacro` | empty | Semitone offsets. |
+| `PitchMacro` | `ChipMacro` | empty | Cent offsets. |
+| `PitchMacroRelative` | `bool` | `false` | Accumulate pitch steps tick by tick. |
+| `DutyMacro` | `ChipMacro` | empty | Duty 0–3; for noise, odd = short mode. |
+| `VibratoDepth`, `VibratoRate`, `VibratoDelay` | `float`, `float`, `int` | 0, 5.5 Hz, 0 | Built-in vibrato (cents, Hz, ticks). |
+| `ReleaseTicks` | `int` | `6` | Fade-out on release when the volume macro has no release section. |
+
+<ResponseField name="WavetableLength" type="const int">32.</ResponseField>
+<ResponseField name="ChipInstrument() / ChipInstrument(string name, ChipWaveform waveform)" type="constructor">A default 50% pulse instrument, or one with a name and channel type.</ResponseField>
+<ResponseField name="Clone()" type="ChipInstrument">A deep copy, macros and wavetable included.</ResponseField>
+<ResponseField name="Sanitize()" type="void">Replaces nulls with defaults and clamps values (volume steps 0–15, duty steps 0–3, wavetable 0–15).</ResponseField>
+
+### ChipMacro
+
+```csharp
+[Serializable]
+public sealed class ChipMacro
+```
+
+<ResponseField name="Steps" type="int[]">The values. Empty = inactive.</ResponseField>
+<ResponseField name="Loop" type="int">Step to loop back to, or −1.</ResponseField>
+<ResponseField name="Release" type="int">Step held (or looped up to) while the key is down, or −1.</ResponseField>
+<ResponseField name="Speed" type="int">Ticks per step (values below 1 count as 1).</ResponseField>
+<ResponseField name="ChipMacro() / ChipMacro(int[] steps, int loop = -1, int release = -1, int speed = 1)" type="constructor">An empty macro, or one from steps and markers.</ResponseField>
+<ResponseField name="IsEmpty, Length" type="bool, int">Whether the macro has steps; how many.</ResponseField>
+<ResponseField name="static Once(params int[] steps)" type="ChipMacro">Plays once and holds the last value.</ResponseField>
+<ResponseField name="static Looped(params int[] steps)" type="ChipMacro">Loops all steps.</ResponseField>
+<ResponseField name="Simulate(int ticks, int releaseTick = -1, int defaultValue = 0)" type="int[]">The value at each tick with the key released at `releaseTick`, using the synth's playback rules.</ResponseField>
+<ResponseField name="Clone()" type="ChipMacro">A deep copy.</ResponseField>
+
+Playback rules are explained in [Instrument macros](/synthesizers/chip/macros#how-a-macro-plays).
+
+### ChipMacroCursor
+
+```csharp
+public struct ChipMacroCursor
+```
+
+A value type so voices embed it without allocation.
+
+<ResponseField name="Position, Counter, Finished" type="int, int, bool">Current step, ticks spent on it, and whether playback reached a final hold.</ResponseField>
+<ResponseField name="Restart()" type="void">Back to step 0.</ResponseField>
+<ResponseField name="Value(ChipMacro macro, int defaultValue)" type="int">The current value, or `defaultValue` for an empty macro.</ResponseField>
+<ResponseField name="Advance(ChipMacro macro, bool released)" type="void">Moves on by one tick.</ResponseField>
+<ResponseField name="Release(ChipMacro macro)" type="void">Jumps past the release point.</ResponseField>
+
+### ChipDrumKit and ChipDrumKey
+
+```csharp
+[Serializable] public sealed class ChipDrumKit
+[Serializable] public sealed class ChipDrumKey
+```
+
+<ResponseField name="ChipDrumKit.Name" type="string">Display name.</ResponseField>
+<ResponseField name="ChipDrumKit.Sounds" type="List<ChipInstrument>">The drum sounds.</ResponseField>
+<ResponseField name="ChipDrumKit.Keys" type="List<ChipDrumKey>">The key map. Unlisted keys are silent.</ResponseField>
+<ResponseField name="ChipDrumKit.Find(int key)" type="ChipDrumKey">The mapping for a key, or `null`.</ResponseField>
+<ResponseField name="ChipDrumKit.Clone()" type="ChipDrumKit">A deep copy.</ResponseField>
+
+| `ChipDrumKey` field | Default | Description |
+| --- | --- | --- |
+| `Key` | 36 | MIDI key 0–127. |
+| `Sound` | 0 | Index into `Sounds`, or −1 for silence. |
+| `Note` | 60 | The note the sound plays at (pitch, or noise period). |
+| `Layer` | −1 | Optional second sound, or −1. |
+| `LayerNote` | 60 | The note the layer plays at. |
+| `Pan` | 0 | −1..1, added to the channel pan. |
+| `Gain` | 1 | Level of the key. |
+
+`new ChipDrumKey(int key, int sound, int note, int layer = -1, int layerNote = 60, float pan = 0f, float gain = 1f)` creates a mapping; `Clone()` copies it.
+
+### ChipVoiceLimits
+
+```csharp
+[Serializable]
+public sealed class ChipVoiceLimits
+```
+
+`Pulse` (2), `Triangle` (1), `Noise` (1), `Wavetable` (1): maximum simultaneous voices per channel type when `LimitVoices` is on in authentic mode. `For(ChipWaveform)` returns the limit for a type; `Clone()` copies.
+
+### ChipBuiltInBank
+
+```csharp
+public static class ChipBuiltInBank
+```
+
+<ResponseField name="SetName" type="const string">`"Sonority Chip"`.</ResponseField>
+<ResponseField name="Create()" type="ChipInstrumentSet">A fresh copy of the whole set (instruments, GM map, drum kit).</ResponseField>
+<ResponseField name="CreateInstruments()" type="List<ChipInstrument>">The 33 melodic instruments.</ResponseField>
+<ResponseField name="CreateGmProgramMap()" type="int[]">The GM program map.</ResponseField>
+<ResponseField name="CreateDrumKit()" type="ChipDrumKit">The noise-and-triangle kit for GM keys 35–81.</ResponseField>
+<ResponseField name="Index" type="static class">Constants for the instrument indices: `SquareLead` 0, `PulseLead`, `ThinLead`, `PwmLead`, `EchoLead`, `WaveLead`, `BuzzLead`, `Flute`, `MajorArp`, `MinorArp`, `OctaveArp`, `PowerArp`, `TriangleBass`, `PulseBass`, `PluckBass`, `WaveBass`, `SlapBass`, `SoftPad`, `WavePad`, `Organ`, `ChimeBell`, `Glockenspiel`, `MusicBox`, `Piano`, `Harpsichord`, `GuitarPluck`, `BrassStab`, `Pizzicato`, `Laser`, `SweepFx`, `NoiseWind`, `NoiseBurst`, `MetalHiss` 32.</ResponseField>
+
+The full tables are in the [PSG synth guide](/synthesizers/chip/guide#the-built-in-instruments).
+
+### ChipTables, ChipLfsr and ChipWavetables
+
+<ResponseField name="ChipTables" type="static class">
+  Hardware tables and helpers following the documented NES 2A03 APU and Game Boy wave channel: `NesCpuClock` (1789773 Hz), `DutySequences`, `DutyFractions`, `TriangleSequence`, `NoisePeriods`, `NoiseIndexForNote(float note)` (note 36 → period 15, one step per 4 semitones, note 96 → 0), `NoteForNoiseIndex(int index)`, `NoiseClockHz(int index)`, `QuantizePulse(double hz)`, `QuantizeTriangle(double hz)`, `QuantizeWave(double hz)`, `QuantizeWaveVolume(int level)`, and the band-limiting residuals `PolyBlep` and `PolyBlamp`.
+</ResponseField>
+
+<ResponseField name="ChipLfsr" type="struct">
+  The 15-bit noise shift register. `State` (power-on value 1, `PowerOn`), `Clock(bool shortMode)` (feedback from bit 0 XOR bit 1, or bit 0 XOR bit 6 in short mode), `High` (output, bit 0 clear) and `MeasurePeriod(bool shortMode, int seed = 1)` (32767 long, 93 short).
+</ResponseField>
+
+<ResponseField name="ChipWavetables" type="static class">
+  32-step × 4-bit preset tables, each returning a new `int[]`: `Sine()`, `Saw()`, `Square()`, `Triangle()`, `Organ()`, `Soft()`, `Buzz()`, `Bass()`, `Bell()`, and `Generate(Func<double, double> f)` to sample any function of phase (0..1 → −1..1).
+</ResponseField>
+
+### Chip enums
+
+| Enum | Values |
+| --- | --- |
+| `ChipWaveform` | `Pulse` 0, `Triangle` 1 (32-step, 4-bit), `Noise` 2 (15-bit LFSR), `Wavetable` 3 (32 × 4-bit). |
+| `ChipDuty` | `Eighth` 0 (12.5%), `Quarter` 1 (25%), `Half` 2 (50%), `ThreeQuarters` 3 (75%). |
+| `ChipOutputMode` | `Authentic` 0 (raw oscillators, 4-bit volume, pitch quantisation, NES mixer, optional voice limits), `Clean` 1 (band-limited, smooth, linear, unlimited polyphony). |
+| `ChipOutputFilter` | `None` 0, `Nes` 1 (HP 90 Hz + HP 440 Hz + LP 14 kHz), `Famicom` 2 (HP 37 Hz + LP 14 kHz), `Handheld` 3 (HP 150 Hz + LP 7 kHz). |

@@ -6,13 +6,232 @@ icon: "file-audio"
 
 A `SoundEvent` is the unit of sound design in Sonority: a ScriptableObject that wraps one or more AudioClips with everything needed to make them feel alive and stay under control. Designers tweak sound events in the Inspector; code and the event bus just say "play this".
 
-## On this page
+```csharp
+[SerializeField] SoundEvent explosion;
 
-- Clip containers and selection modes: random, sequential and shuffle (no repeats until every clip has played)
-- Pitch and volume randomization ranges
-- Cooldowns, maximum simultaneous instances and what happens when the limit is hit
-- Priority and how it interacts with voice stealing
-- 2D versus 3D playback, spatial blend, rolloff and spread
-- Previewing a sound event in the Inspector
+void Explode() => explosion.Play(transform.position);
+```
 
-{/* TODO(phase2) */}
+## Creating a sound event
+
+<Tabs>
+  <Tab title="From clips (fastest)">
+    <Steps>
+      <Step title="Select your clips">
+        In the Project window, select one or more AudioClips (or [Sfxr Clips](/sound-effects/sfx-generator)) that are variations of the same sound, for example `footstep_grass_01` to `footstep_grass_06`.
+      </Step>
+      <Step title="Create the event">
+        Right-click and choose **Create > Sonority > Sound Event From Selected Clips**. Sonority creates one sound event next to the first clip, named after the clips' common prefix (`footstep_grass.asset`), with every clip as an entry.
+      </Step>
+      <Step title="Check the smart defaults">
+        With more than one clip, the pitch range is preset to **0.96 to 1.04** for instant variation. If any clip is stereo, the event is set to **2D**, because Unity can't spatialize stereo clips properly.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Empty event">
+    Choose **Create > Sonority > Sound Event** in the Project window, then drag AudioClips or Sfxr Clips onto the **Clips** list in the Inspector. Each dropped clip becomes an entry with weight 1.
+  </Tab>
+  <Tab title="From the SFX Generator">
+    In **Window > Sonority > SFX Generator**, use **Export > WAV File + Sound Event…** or **Export > Sfxr Clip Asset + Sound Event…** to save a generated sound and a ready-to-play 2D sound event in one go. See [Procedural SFX generator](/sound-effects/sfx-generator).
+  </Tab>
+</Tabs>
+
+## The Inspector
+
+The sound event Inspector is organized top to bottom in the order you usually work: preview, clips, then foldout sections for **Playback**, **Volume & Pitch**, **Limits**, **Spatial** and **Routing**.
+
+### Preview bar
+
+The bar at the top has **Play** and **Stop** buttons and shows what was played last, including the randomized volume and pitch (`footstep_grass_03   vol 0.91  pitch 1.02`).
+
+| Mode | What Play does |
+| --- | --- |
+| **Edit mode** | Plays a 2D preview on a hidden AudioSource. It honours clip selection, random volume, pitch, start delay, looping and stereo pan, so pressing Play repeatedly lets you hear the variation. |
+| **Play mode** | Plays through the real `SoundManager`, so buses, ducking and voice limits apply. A 3D event is placed 2 m in front of the AudioListener. |
+
+Each row of the clip list also has its own small play button that auditions just that entry.
+
+### Configuration warnings
+
+The Inspector checks the event as you edit it and shows warnings for common mistakes:
+
+- An entry has no clip or Sfxr source, the list is empty, or no entry can play (all weights 0).
+- A **3D event with stereo clips**: enable **Force To Mono** in the clips' import settings.
+- A **looping event without an instance limit**: every `Play` starts another loop. Set **Max Instances** to 1.
+- The volume range is 0.
+- **Random No Repeat** with only one playable entry.
+
+In Play mode, a footer shows how many instances of the event are playing right now.
+
+## Clips and selection modes
+
+Each entry in the **Clips** list is one candidate sound:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Clip** | `AudioClip` | none | The clip to play. Takes precedence over Sfxr. |
+| **Sfxr** | `SfxrClipAsset` | none | A [procedural clip](/sound-effects/sfx-generator), used when Clip is empty. Generated on first use and cached. |
+| **W** (weight) | `float` | `1` | Relative chance of being picked. `0` disables the entry. The column next to it shows the resulting probability in percent (Random modes only). |
+| **Volume** | `float` 0 to 2 | `1` | Per-entry volume multiplier, for balancing clips that were recorded at different levels. |
+| **Semitones** | `float` −24 to 24 | `0` | Per-entry pitch offset, for retuning a clip without re-exporting it. |
+
+**Playback Mode** decides which entry plays each time:
+
+| Mode | Behaviour | Good for |
+| --- | --- | --- |
+| `Random` | Weighted random. The same clip can play twice in a row. | Large clip pools where repeats are rare anyway. |
+| `RandomNoRepeat` *(default)* | Weighted random, but never the same entry twice in a row (with two or more playable entries). | Most one-shots: impacts, footsteps, gunshots. |
+| `Sequential` | Entries in list order, wrapping around. Disabled entries are skipped. | Round-robin patterns, multi-part sounds (a combo's hit 1, 2, 3). |
+| `Shuffle` | Every entry once in random order, then a reshuffle. The last clip of one round never starts the next. Weights only enable or disable entries. | The "best default" from [game audio mixing](/sound-effects/game-audio-mixing#variation-never-the-same-sound-twice): maximum variety, no repeats. |
+
+<Note>
+  Selection state (the sequence position and the shuffle bag) lives on the sound event, so it's shared by everyone who plays that event. Ten enemies using one `Footstep` event in `Shuffle` mode draw from one bag together. Runtime state resets every time you enter Play mode, even with domain reload disabled.
+</Note>
+
+## Playback, volume and pitch
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Loop** | `bool` | off | Loop the clip until it is stopped. |
+| **Delay** | min/max seconds, 0 to 5 | `0`, `0` | Random start delay. A delayed sound already owns a voice and counts as an instance while it waits. |
+| **Fade In** | seconds | `0` | Fade-in time when the sound starts. |
+| **Fade Out** | seconds | `0.05` | Default fade-out when the sound is stopped without an explicit fade. |
+| **Volume** | min/max, linear 0 to 1 | `1`, `1` | Random volume range. |
+| **Pitch** | min/max ratio, 0.1 to 3 | `1`, `1` | Random playback-rate range (1 = original, 2 = an octave up and twice as fast). |
+| **Semitones** | min/max, −24 to 24 st | `0`, `0` | Random pitch offset in semitones, applied **on top of** Pitch. Many designers find semitones more intuitive. |
+
+Every play draws a fresh volume and pitch. The final values combine several layers:
+
+```text
+pitch  = random Pitch × 2^(random Semitones / 12) × 2^(entry Semitones / 12) × per-play pitch
+volume = random Volume × entry Volume × per-play volume × handle volume × fade × occlusion × bus
+```
+
+<Callout icon="lightbulb">
+  A pitch range of about ±1 to ±2 semitones and a volume range of about −3 to 0 dB (`0.7` to `1.0` linear) is usually enough to make a repeated sound feel organic. Go wider for chaotic sounds like debris, narrower for anything tonal.
+</Callout>
+
+## Limits: priority, instances and cooldown
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Priority** | `int` 0 to 100 | `50` | Importance when the voice pool is full. Higher wins. |
+| **Max Instances** | `int` | `0` | Maximum simultaneous instances of this event. `0` = unlimited. |
+| **When Limit Reached** | `VoiceStealPolicy` | `Oldest` | What happens when a new play would exceed Max Instances. Disabled while Max Instances is 0. |
+| **Cooldown** | seconds | `0` | Minimum time between two plays of this event. `0` = none. |
+
+### Cooldown
+
+The cooldown is measured in unscaled time from the last play that **succeeded**. A request inside the cooldown window is skipped silently and returns an invalid handle, before a clip is chosen or a voice is touched. A cooldown of 0.03 to 0.1 s is the cheapest fix for sounds that a physics engine or a burst of events can trigger many times per frame.
+
+### Instance limit
+
+When an event already has **Max Instances** playing (or waiting on a delay), the next play applies **When Limit Reached**:
+
+| Policy | Result |
+| --- | --- |
+| `Oldest` | Stop the instance of this event that started first, and play the new one. |
+| `Quietest` | Stop the instance that is currently least audible (its volume, attenuated by distance for 3D sounds), and play the new one. |
+| `Furthest` | Stop the instance furthest from the listener, and play the new one. |
+| `None` | Don't play the new sound. Existing instances keep playing. |
+
+An instance stopped by the limit fades out over the Sound Manager's **Steal Fade Time** (0.04 s by default) and stops counting as an instance immediately, so the new sound never has to wait for the fade.
+
+<Accordion title="Which policy should I use?" icon="scale">
+  - **Looping sounds** (engine, fire, alarm): Max Instances `1`, policy `None`, so a second `Play` doesn't restart a loop that's already running. Or keep `Oldest` if a restart is what you want.
+  - **Impacts and gunshots**: Max Instances 3 to 6, policy `Quietest` or `Furthest`. The ones you can barely hear make room for the new one.
+  - **Voice lines, barks**: Max Instances `1`, policy `Oldest` to interrupt, or `None` to never talk over yourself.
+</Accordion>
+
+### Priority
+
+Priority only matters when **all** of the Sound Manager's voices are busy. A new sound can take a voice from a sound with the **same or lower** priority, never from a higher one; see [Voices and priorities](/sound-effects/voices-and-priorities) for the full decision. Sonority also maps priority onto the pooled `AudioSource.priority` (100 becomes Unity priority 0, the most important), so Unity's own voice virtualization agrees with yours.
+
+| Typical priority | Sounds |
+| --- | --- |
+| 90 to 100 | Dialogue, the player's own weapon, critical UI and alerts |
+| 60 to 80 | Enemy attacks, nearby explosions, pickups |
+| 40 to 60 | Footsteps, impacts, general gameplay |
+| 0 to 30 | Debris, distant ambience one-shots, cosmetic layers |
+
+## 2D and 3D
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Mode** | `SoundSpatialMode` | `ThreeD` | `TwoD` for UI, music stingers and voice-over; `ThreeD` for sounds positioned in the world. |
+| **Spatial Blend** | 0 to 1 | `1` | How 3D the sound is. `0` makes a 3D event behave as 2D. |
+| **Min Distance** | metres | `1` | Within this distance the sound plays at full volume. |
+| **Max Distance** | metres | `50` | Where attenuation stops (logarithmic) or reaches silence (linear). Always kept at least 0.01 above Min Distance. |
+| **Rolloff** | `AudioRolloffMode` | `Logarithmic` | `Logarithmic`, `Linear` or `Custom`. |
+| **Custom Rolloff** | `AnimationCurve` | ease 1 → 0 | Volume over distance (x = distance / Max Distance). Shown when Rolloff is Custom. |
+| **Doppler Level** | 0 to 5 | `1` | Doppler pitch shift for moving sources. `0` = off. |
+| **Spread** | degrees, 0 to 360 | `0` | Width of a 3D sound in speaker space. Wider for big sources like waterfalls. |
+| **Stereo Pan** | −1 to 1 | `0` | Pan for 2D playback. Shown only in 2D mode. |
+| **Reverb Zone Mix** | 0 to 1.1 | `1` | How much of the sound is sent to Unity Reverb Zones. |
+
+A sound is only positioned in 3D when the event is 3D **and** you play it with a position or a transform. Calling `Play()` with no position, `PlayUI()`, or a [SoundEmitter](/sound-effects/emitters) set to **Play As UI** always plays 2D, using Stereo Pan.
+
+<Warning>
+  Use mono clips for 3D events. Unity plays stereo clips without proper spatialization; enable **Force To Mono** in the AudioClip import settings. The Inspector warns you when a 3D event contains stereo clips.
+</Warning>
+
+## Routing
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Bus** | `SoundBus` | none | The [bus](/sound-effects/buses-and-ducking) this event plays on. Empty = the Sound Manager's **Default Bus** (or its **UI Bus** for `PlayUI`). |
+| **Mixer Group** | `AudioMixerGroup` | none | Optional Unity mixer group. Overrides the bus's mixer group. |
+| **Ignore Listener Pause** | `bool` | off | Keep playing while `AudioListener.pause` is true, for pause-menu sounds. `PlayUI` always ignores listener pause. |
+
+## Using sound events from code
+
+`SoundEvent` has convenience methods that forward to the [Sound Manager](/sound-effects/playing-sounds):
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class Turret : MonoBehaviour
+{
+    [SerializeField] SoundEvent fire;
+    [SerializeField] SoundEvent servoLoop;
+
+    SoundHandle _servo;
+
+    void Start()
+    {
+        fire.Preload();                    // load clip data now, not on the first shot
+        _servo = servoLoop.Play(transform); // a 3D loop that follows the turret
+    }
+
+    public void Fire() => fire.Play(transform.position);
+
+    void OnDisable() => _servo.Stop(fadeOut: 0.3f);
+}
+```
+
+`Preload()` loads every entry's clip data (and generates Sfxr clips) so the first play doesn't hitch. To preload events at startup without code, add them to the Sound Manager's **Preload Events** list.
+
+The runtime state is also readable, which is handy for debugging and for UI:
+
+| Member | Description |
+| --- | --- |
+| `ActiveInstances` | Instances currently playing (including delayed ones). |
+| `IsCoolingDown(float now)` | True while the cooldown blocks a new play at unscaled time `now` (`Time.unscaledTime`). |
+| `LastPlayTime` | Unscaled time of the last successful play. |
+| `Is3D` | True when Mode is 3D and Spatial Blend is above 0. |
+| `TrySelect(out entry, out clip)` | Picks the next entry exactly as a play would (advancing the selection state). |
+| `SampleVolume()`, `SamplePitch()`, `SampleDelay()` | Draw random values from the ranges. |
+
+See the [Sound effects API](/api-reference/unity/sound-effects#soundevent) for the full list.
+
+## Next
+
+<Columns cols={2}>
+  <Card title="Playing sounds from code" icon="play" href="/sound-effects/playing-sounds">
+    One-shots, loops, attached sounds and voice handles.
+  </Card>
+  <Card title="Voices and priorities" icon="layers" href="/sound-effects/voices-and-priorities">
+    What happens when every voice is busy.
+  </Card>
+</Columns>

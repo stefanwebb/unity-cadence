@@ -6,12 +6,146 @@ icon: "layers"
 
 Every sound needs a voice: a pooled AudioSource that Sonority recycles instead of instantiating. The voice manager decides which sounds get one, and which sound gives up its voice when the pool runs out.
 
-## On this page
+## The Sound Manager
 
-- Configuring the voice pool size
-- Priority, audibility and age in the stealing decision
-- Virtual voices and what happens to a sound that loses its voice
-- Per-event and per-bus instance limits
-- Inspecting allocation with the Voice Monitor
+The voice manager is the `SoundManager` component. When it initializes, it creates a fixed pool of child GameObjects named `Voice 0`, `Voice 1`, … each with an `AudioSource` and a disabled `AudioLowPassFilter` (used by [occlusion](/sound-effects/occlusion)). From then on, playing a sound allocates no managed memory: it borrows a voice, configures it from the sound event and gives it back when the sound ends.
 
-{/* TODO(phase2) */}
+<Tabs>
+  <Tab title="Automatic">
+    Do nothing. The first time a sound plays in Play mode, Sonority creates a `Sonority Sound Manager` GameObject with default settings and marks it `DontDestroyOnLoad`. Fine for prototypes, but it has no buses assigned.
+  </Tab>
+  <Tab title="Configured (recommended)">
+    Add **Component > Sonority > Sound Manager** to a root GameObject in your first scene. It runs before other scripts (execution order −1000), is found instead of a new one being created, and persists across scene loads. Assign your [buses](/sound-effects/buses-and-ducking) here.
+  </Tab>
+</Tabs>
+
+<Warning>
+  Only one Sound Manager is active. If a scene you load contains another one, it is disabled with a warning. With **Persist Across Scenes** on, the manager must be a root GameObject (not a child), otherwise it logs a warning and is destroyed with its scene.
+</Warning>
+
+### Inspector
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| **Max Voices** | `int` 1 to 256 | `32` | Size of the voice pool: the maximum number of simultaneous sounds. Locked in Play mode. |
+| **Steal Policy** | `VoiceStealPolicy` | `Quietest` | When every voice is busy, decides which of the lowest-priority voices is stolen. `None` never steals. |
+| **Steal Fade Time** | seconds | `0.04` | Fade-out for instances stopped by an event's **Max Instances** limit. |
+| **Master Bus** | `SoundBus` | none | The root bus. Optional; loaded at startup and shown in tools. |
+| **Default Bus** | `SoundBus` | none | Bus for sound events that don't specify one, typically **SFX**. |
+| **UI Bus** | `SoundBus` | none | Bus for `PlayUI` sounds whose event has no bus. |
+| **Buses** | `List<SoundBus>` | empty | Other buses to load at startup, so persisted volumes are restored and ducking runs before they're first used. |
+| **Preload Events** | `List<SoundEvent>` | empty | Events whose clips are loaded (and Sfxr clips generated) at startup. |
+| **Persist Across Scenes** | `bool` | on | Keep the manager, and the sounds it's playing, alive across scene loads. |
+| **Raise Sound Notifications** | `bool` | off | Raise `SoundStarted`/`SoundFinished` on the event bus. Shown only when [Zero-Alloc Events](/events/overview) is installed. |
+| **Global Event Sound Maps** | list | empty | [Event Sound Maps](/events/designer-event-sounds) active for the whole session. Shown only when Zero-Alloc Events is installed. |
+
+In Play mode the Inspector adds a live **Voices *n* / *max*** bar and an **Open Voice Monitor** button.
+
+## How a voice is allocated
+
+Every play request runs through the same checks, in this order:
+
+```mermaid
+flowchart TD
+    R["Play request"] --> CD{"Event cooling down?"}
+    CD -- yes --> X["Rejected<br/>(SoundHandle.None)"]
+    CD -- no --> SEL{"A playable clip?"}
+    SEL -- no --> X
+    SEL -- yes --> IL{"Event at<br/>Max Instances?"}
+    IL -- "yes, policy None" --> X
+    IL -- "yes, other policy" --> FADE["Fade out the victim instance<br/>(Oldest / Quietest / Furthest)"]
+    IL -- no --> FREE
+    FADE --> FREE{"A free voice<br/>in the pool?"}
+    FREE -- yes --> PLAY["Configure voice and play"]
+    FREE -- no --> ST{"A stealable voice?<br/>priority ≤ new, not fading out"}
+    ST -- yes --> CUT["Cut the victim immediately"] --> PLAY
+    ST -- no --> X
+```
+
+1. **Cooldown.** If the event's cooldown hasn't elapsed, the request is dropped.
+2. **Clip selection.** The next entry is chosen by the event's playback mode. An event with no playable entry logs a one-time warning and is dropped.
+3. **Instance limit.** If the event already has **Max Instances** playing, its **When Limit Reached** policy picks one of *its own* instances to fade out, or rejects the request (`None`).
+4. **Free voice.** The first free voice in the pool is used.
+5. **Global steal.** If the pool is full, the manager looks for a victim among all playing voices.
+
+## Stealing: priority first, then your tie-break
+
+When the pool is full, the new sound may take a voice from a sound that is **no more important than itself**:
+
+1. Voices that are already fading out to stop are never stolen.
+2. Voices with a **higher priority** than the new sound are never stolen.
+3. Among the rest, the **lowest priority** loses.
+4. If several voices share that lowest priority, the Sound Manager's **Steal Policy** breaks the tie:
+
+| Steal Policy | Victim among equal priorities |
+| --- | --- |
+| `Quietest` *(default)* | The least audible voice: its current volume, attenuated by distance for 3D voices (`volume × minDistance / distance`). Ties go to the older voice. |
+| `Oldest` | The voice that started first. |
+| `Furthest` | The voice furthest from the listener (2D voices count as distance 0). Ties go to the older voice. |
+| `None` | Never steal. When the pool is full, new sounds are rejected. |
+
+If every playing voice outranks the newcomer, the newcomer is rejected. Equal priority is enough to steal, so a flood of identical-priority sounds keeps the newest ones and drops the quietest old ones.
+
+<Warning>
+  A globally stolen voice is **cut immediately**, without a fade, because the new sound needs the AudioSource right now. Instance-limit steals fade over **Steal Fade Time** instead. If you hear clicks from voice stealing, raise **Max Voices**, give cosmetic sounds lower priorities so they're the ones that get cut, or add instance limits so the pool rarely fills up.
+</Warning>
+
+## Virtual voices
+
+Sonority does **not** virtualize sounds. A sound that loses its voice is stopped: its handle becomes invalid and `SoundManager.SoundFinished` fires for it. A looping sound that was stolen doesn't come back when a voice frees up; restart it yourself if it matters (for example, check `handle.IsValid` in `Update`).
+
+Two things keep this from biting in practice:
+
+- **Unity's own virtualization still runs underneath.** Each pooled AudioSource gets an `AudioSource.priority` derived from the event's priority, and Unity virtualizes real voices beyond **Project Settings > Audio > Max Real Voices**. Keep Sonority's **Max Voices** at or below Unity's real voice count (32 by default) so the two limits agree.
+- **Instance limits keep the pool from filling up.** Most voice-pool exhaustion comes from one sound triggered too often. Limit that sound and the pool has room for everything else.
+
+## Per-event limits
+
+Instance limits and cooldowns are set per [sound event](/sound-effects/sound-events#limits-priority-instances-and-cooldown). They're the right tool for "no more than four bullet impacts at once" and "this sound may only play every 50 ms". There's no per-bus instance limit; give each sound event in a busy category its own Max Instances instead.
+
+| Limit | Scope | When exceeded |
+| --- | --- | --- |
+| **Max Voices** | Whole Sound Manager | Steal the lowest-priority voice (cut), or reject |
+| **Max Instances** | One sound event | Fade out one of the event's instances, or reject (`None`) |
+| **Cooldown** | One sound event | Reject |
+
+## Choosing a pool size
+
+| Game | Max Voices |
+| --- | --- |
+| Mobile, puzzle, 2D platformer | 16 to 24 |
+| Typical PC/console game | 32 (default) |
+| Busy shooter or strategy game | 48 to 64, plus instance limits on every frequently triggered event |
+
+More voices cost more CPU in Unity's mixer. Watch the [Voice Monitor](/sound-effects/voice-monitor) during your busiest scene: if the **Voices** bar regularly sits at the maximum, add instance limits first and voices second.
+
+<Note>
+  A voice is held from the moment a sound is allocated, including during a random start **Delay** and during its fade-out, until the clip ends or the fade completes.
+</Note>
+
+## Inspecting allocation
+
+Open **Window > Sonority > Voice Monitor** in Play mode to see every active voice with its event, bus, state (Delayed, Playing, Paused, Stopping), priority, level and progress. See [Voice monitor](/sound-effects/voice-monitor).
+
+From code, `SoundManager.Instance.GetActiveVoices(list)` fills a reusable `List<SoundVoiceInfo>` with the same snapshot, allocation-free:
+
+```csharp
+using System.Collections.Generic;
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class VoiceBudgetLogger : MonoBehaviour
+{
+    readonly List<SoundVoiceInfo> _voices = new List<SoundVoiceInfo>();
+
+    void Update()
+    {
+        var sm = SoundManager.Instance;
+        if (sm.ActiveVoiceCount < sm.MaxVoices) return;
+
+        sm.GetActiveVoices(_voices);
+        foreach (var v in _voices)
+            Debug.Log($"{(v.Event != null ? v.Event.name : v.Clip.name)}  prio {v.Priority}  {v.State}  vol {v.Volume:0.00}");
+    }
+}
+```

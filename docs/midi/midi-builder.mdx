@@ -1,18 +1,273 @@
 ---
 title: "Composing with MidiBuilder"
 sidebarTitle: "MidiBuilder"
-description: "Write music in code with a fluent builder: tracks, notes, chords, rests, controllers, tempo and markers."
+description: "Write music in code with a fluent builder: tracks, notes, chords, melodies in a compact notation, drum patterns, controllers, tempo, markers and loop points."
 icon: "pencil-line"
 ---
 
-`MidiBuilder` is a fluent API for composing in C#. It is perfect for procedural music, jingles, tests and tools: describe notes in beats, and get back a sequence you can play immediately or save as a `.mid` file.
+`MidiBuilder` is a fluent API for composing in C#. It's perfect for procedural music, jingles, stingers, tests and tools: describe notes in beats, and get back a `MidiFile` you can play immediately or save as a `.mid`. It lives in the engine-free core (`StefanWebb.Sound.Midi`), along with note-name, scale and chord helpers.
 
-## On this page
+```csharp VillageTheme.cs
+using StefanWebb.Sound.Midi;
 
-- Tracks, channels and programs
-- Notes, chords, rests and durations in beats
-- Controllers, pitch bend and tempo changes
-- Markers and loop points for adaptive music
-- Playing the result or writing it to disk
+var song = new MidiBuilder()
+    .Title("Village Theme").Tempo(96).TimeSignature(4, 4)
+    .Marker(0, "A").Loop(0, 16).LengthBars(4);
 
-{/* TODO(phase2) */}
+song.Track("Melody", channel: 0, program: GeneralMidiProgram.Flute)
+    .Melody(0, "E5:1 G5:0.5 A5:0.5 B5:2 | A5:1 G5:1 E5:2")
+    .Melody(8, "D5:1 E5:0.5 G5:0.5 E5:4");
+
+song.Track("Chords", 1, GeneralMidiProgram.StringEnsemble1)
+    .Chord(0, 4, "C").Chord(4, 4, "Am").Chord(8, 4, "F").Chord(12, 4, "G");
+
+song.DrumTrack()
+    .RepeatBars(0, 1, 4, d => d
+        .Drums("x...x...x...x...", "kick")
+        .Drums("....x.......x...", "snare")
+        .Drums("x.x.x.x.x.x.x.x.", "hat", velocity: 70));
+
+MidiFile file = song.Build();
+```
+
+Four bars of flute melody over strings and a drum groove, looping, in a dozen lines. Play it with `player.Play(MidiFileAsset.Create(song))`.
+
+## Time is measured in beats
+
+<Warning>
+  **Positions and lengths are in beats, and a beat is always a quarter note**, a `double` counted from 0, whatever the time signature. `Note(4, 0.5, ...)` starts on the fifth quarter note and lasts an eighth. In 6/8, a bar is 3 beats long.
+</Warning>
+
+| Want | Write |
+| --- | --- |
+| Start of the 3rd bar | `song.Bar(2)` (zero-based bar, follows time-signature changes) |
+| Two quarter notes into the 3rd bar | `song.Bar(2, 2.0)` |
+| Length of bar 9 | `song.BarLength(8)` |
+| An eighth, a dotted quarter, a triplet eighth | `0.5`, `1.5`, `1.0 / 3` |
+| Ticks for a beat position | `song.BeatsToTicks(beats)` (at `TicksPerQuarterNote`, default 480) |
+
+Channels are zero-based (0–15); `DrumTrack()` uses channel 9, the General MIDI percussion channel. Bars are zero-based too.
+
+## Song-wide events: the conductor
+
+Methods on `MidiBuilder` itself write to a **conductor track** (track 0), the format-1 convention for tempo, meter and markers. They return the builder, so they chain.
+
+| Method | Writes |
+| --- | --- |
+| `Title(string)` | The conductor track's name, which is the song title by convention. |
+| `Tempo(bpm)` · `Tempo(beat, bpm)` | A tempo at beat 0, or a tempo change later. Without a tempo at beat 0 the song gets 120 BPM. |
+| `TimeSignature(num, den, atBar = 0)` | A time signature from a zero-based bar on. Add them in bar order; they drive `Bar()` and the beat and bar events during playback. Default 4/4. |
+| `KeySignature(sharpsOrFlats, minor = false, beat = 0)` | −7 (seven flats) to +7 (seven sharps). |
+| `Marker(beat, name)` · `CuePoint(beat, text)` · `Text(beat, text)` · `Lyric(beat, text)` | Text meta events. Markers and cue points become `MidiPlayer` events and jump targets. |
+| `LoopStart(beat)` · `LoopEnd(beat)` · `Loop(startBeat, endBeat)` | `loopStart` / `loopEnd` markers, which the [sequencer](/midi/sequencer#loop-points) loops between. |
+| `LengthBeats(beats)` · `LengthBars(bars)` | Where the song ends (its End of Track). Defaults to the last event; set it so a song that ends on a rest loops on the bar line. |
+| `ConductorEvent(beat, metaType, data)` | Any other meta event. |
+
+```csharp
+song.Tempo(32, 120);                               // speed up at beat 32
+song.TimeSignature(3, 4, atBar: 8);                // waltz from the 9th bar
+song.KeySignature(-3, minor: true);                // C minor
+song.Marker(song.Bar(8), "bridge").CuePoint(song.Bar(12), "boss appears");
+```
+
+## Tracks, channels and programs
+
+`Track(name, channel = 0, program = -1)` adds a track and returns a `MidiTrackBuilder` for its events. Pass a `GeneralMidiProgram` or a zero-based program number to set the instrument at beat 0. Each track's `Channel` can be changed between calls if one track should write to several channels.
+
+| `MidiTrackBuilder` property | Default | Meaning |
+| --- | --- | --- |
+| `Channel` | from `Track(...)` | Zero-based channel of the events written next. |
+| `DefaultVelocity` | 100 | Velocity for calls that don't pass one. |
+| `Gate` | 0.95 | Fraction of each written length that sounds in `Melody` (and the default note length of `Arpeggio`). 1 is legato; 0.5 is staccato. `Note` and `Chord` use the exact length you give; drum patterns always sound for half a step. |
+
+Track builders chain into each other with `Track(...)`, `DrumTrack(...)` and `Build()`, so a whole song can be one expression.
+
+## Notes and chords
+
+```csharp NotesAndChords.cs
+MidiTrackBuilder lead = song.Track("Lead", 0, GeneralMidiProgram.LeadSquare);
+lead.Note(0, 1, 60)                       // C4 at beat 0 for one beat
+    .Note(1, 0.5, "E4", velocity: 90)     // by name
+    .Chord(2, 2, new[] { 60, 64, 67 })    // explicit pitches
+    .Chord(4, 2, "Am7")                   // chord symbol, root in octave 4
+    .Chord(6, 2, "G/B", octave: 3)        // slash chord: B bass below G3
+    .Chord(8, 4, 60, ChordQuality.Major7, inversion: 1)
+    .Arpeggio(12, 0.25, Chord.Minor("A3"), count: 16)
+    .Melody(16, "C4:0.5 D4 E4 F4 G4:2 r:1 | E4:1/3 F4 G4");
+```
+
+| Method | Does |
+| --- | --- |
+| `Note(beat, length, pitch, velocity = -1)` | One note. `pitch` is a MIDI number or a name (`"C4"` = 60, `"F#3"`, `"Bb2"`). Notes outside 0–127 are skipped. |
+| `Chord(beat, length, int[] pitches)` | Several notes starting together. |
+| `Chord(beat, length, "Am7", velocity, octave = 4)` | From a chord symbol, or a note list such as `"C4 E4 G4"` or `"C4+E4+G4"`. |
+| `Chord(beat, length, root, ChordQuality, inversion = 0)` | From a root and quality. Each inversion moves the lowest note up an octave. |
+| `Arpeggio(beat, stepBeats, pitches, count, noteLength = -1)` | `count` notes cycling through `pitches` every `stepBeats`. |
+| `Melody(startBeat, notation, velocity = -1)` | A whole line in compact notation (below). |
+
+### Melody notation
+
+`Melody` reads space-separated tokens of the form `pitch[:length[:velocity]]`:
+
+| Token | Means |
+| --- | --- |
+| `C4`, `F#3`, `Bb2`, `c##4` | A note. Sharps `#` or `s`, flats `b`, double accidentals, any case. Middle C is `C4`. |
+| `C4+E4+G4` | A chord. |
+| `r`, `-`, `_` | A rest. |
+| `:0.5`, `:1/3`, `:2` | Length in beats. Omit it to reuse the previous token's length (initially 1). |
+| `:0.5:120` | Length and velocity. |
+| <code>&#124;</code> | Ignored: use it as a bar line to keep long melodies readable. Commas and line breaks also separate tokens. |
+
+So `"C4:0.5 D4 E4 F4 G4:2 r:1"` is four eighth notes, a half note and a quarter rest.
+
+### Chord symbols
+
+Roots are a letter plus an optional `#` or `b`; the octave comes from the `octave` argument (default 4). Supported suffixes:
+
+| Suffix | Quality | Suffix | Quality |
+| --- | --- | --- | --- |
+| *(none)*, `maj` | Major | `m`, `min` | Minor |
+| `dim`, `o` | Diminished | `aug`, `+` | Augmented |
+| `sus2` | Sus2 | `sus4`, `sus` | Sus4 |
+| `5` | Power (root, fifth, octave) | `6` | Major 6 |
+| `m6` | Minor 6 | `7` | Dominant 7 |
+| `maj7`, `M7` | Major 7 | `m7`, `min7` | Minor 7 |
+| `m7b5` | Half-diminished 7 | `dim7` | Diminished 7 |
+| `mmaj7` | Minor-major 7 | `add9` | Add 9 |
+| `9` | Dominant 9 | `maj9` | Major 9 |
+| `m9` | Minor 9 | `X/Y` | Any chord with bass note Y placed below it |
+
+## Drums and step patterns
+
+```csharp Drums.cs
+song.DrumTrack()
+    .DrumPattern(0, 0.25,
+        ("kick",  "x..x..x.x..x...."),
+        ("snare", "....x.......x..o"),
+        ("hat",   "x.x.x.x.x.x.x.X."))
+    .Hit(15.5, GeneralMidiDrum.CrashCymbal1)
+    .Drums("x.x.x.x.", GeneralMidiDrum.HiMidTom, startBeat: 14, stepBeats: 0.125);
+```
+
+A pattern string has one character per step (default `stepBeats` 0.25, a sixteenth): `x` hit, `X` accent (velocity 127), `o` ghost note (half velocity), `.` `-` `_` rest. Spaces and <code>&#124;</code> are ignored. Each hit lasts half a step. Patterns work on any track, not only drums: they're step sequences on one key.
+
+| Method | Does |
+| --- | --- |
+| `Drums(pattern, drum, startBeat = 0, stepBeats = 0.25, velocity = -1)` | `drum` is an alias (`"kick"`), a GM drum name (`"Closed Hi-Hat"`), a `GeneralMidiDrum`, a note name or a key number. |
+| `DrumPattern(startBeat, stepBeats, params (string drum, string pattern)[])` | Several lines at once. |
+| `Hit(beat, GeneralMidiDrum, velocity = -1)` | One hit, a sixteenth long. |
+
+<Accordion title="Drum aliases" icon="drum">
+  | Alias | GM key | Alias | GM key |
+  | --- | --- | --- | --- |
+  | `kick`, `bd`, `bass` | 36 Bass Drum 1 | `kick2` | 35 Acoustic Bass Drum |
+  | `snare`, `sd` | 38 Acoustic Snare | `snare2` | 40 Electric Snare |
+  | `rim`, `sidestick` | 37 Side Stick | `clap` | 39 Hand Clap |
+  | `hat`, `hh`, `closedhat`, `chh` | 42 Closed Hi-Hat | `openhat`, `ohh` | 46 Open Hi-Hat |
+  | `pedalhat`, `phh` | 44 Pedal Hi-Hat | `crash` / `crash2` | 49 / 57 Crash Cymbal |
+  | `ride` / `ride2` | 51 / 59 Ride Cymbal | `ridebell` | 53 Ride Bell |
+  | `china` | 52 Chinese Cymbal | `splash` | 55 Splash Cymbal |
+  | `tom1`, `hightom` | 50 High Tom | `tom2` | 48 Hi-Mid Tom |
+  | `midtom` | 47 Low-Mid Tom | `tom3`, `lowtom` | 45 Low Tom |
+  | `tom4` | 43 High Floor Tom | `floortom` | 41 Low Floor Tom |
+  | `tambourine` | 54 | `cowbell` | 56 |
+  | `shaker` | 82 | `maracas` | 70 |
+  | `cabasa` | 69 | `claves` | 75 |
+  | `woodblock` | 76 | `triangle` / `mutetriangle` | 81 / 80 |
+  | `bongo` / `lowbongo` | 60 / 61 | `conga` / `lowconga` | 63 / 64 |
+  | `timbale` | 65 | `agogo` | 67 |
+  | `guiro` | 74 | `whistle` | 72 |
+  | `vibraslap` | 58 | `castanets` | 85 |
+  | `sticks` | 31 | `click` | 33 |
+
+  Aliases are case-insensitive. `GeneralMidi.GetDrumKey(name)` resolves the same names in your own code.
+</Accordion>
+
+## Repeats and sections
+
+Blocks shift positions so you can write a pattern once and place it anywhere. Inside a block, positions are relative to the block's start.
+
+| Method | Does |
+| --- | --- |
+| `Repeat(times, everyBeats, body)` | Runs `body` `times` times, shifted by `everyBeats` each time. |
+| `RepeatBars(startBar, barsPerRepeat, times, body)` | The same in bars, respecting time-signature changes. |
+| `At(beatOffset, body)` | Runs `body` shifted by `beatOffset` (nested blocks add up). |
+| `AtBar(bar, body)` | Runs `body` relative to the start of a zero-based bar. |
+| `Transposed(semitones, body)` | Every note in `body` is transposed, except hits written with `Drums`, `DrumPattern` and `Hit`. |
+
+```csharp
+lead.AtBar(4, t => t.Melody(0, "G4:2 E4:2"));        // starts at bar 5
+lead.Repeat(4, 1.0, t => t.Note(0, 0.5, "C5"));      // four times, one beat apart
+lead.Transposed(12, t => t.Melody(32, "C4 E4 G4"));  // an octave up
+```
+
+## Controllers, pitch bend and SysEx
+
+```csharp Controllers.cs
+var pad = song.Track("Pad", 2, GeneralMidiProgram.PadWarm);
+pad.Volume(0, 90).Pan(0, 40).Reverb(0, 100).Chorus(0, 30)
+   .Expression(0, 127)
+   .CCRamp(0, 8, MidiController.Expression, 40, 127)       // swell over two bars
+   .Modulation(8, 64)
+   .Sustain(0, true).Sustain(7.9, false)
+   .PitchBendRange(0, 12)
+   .PitchBendRamp(12, 13, 0, -12, steps: 32, range: 12)  // dive an octave
+   .PitchBendSemitones(14, 0, range: 12)
+   .Bank(1, 0, beat: 16).Program(GeneralMidiProgram.PadHalo, 16)
+   .CC(20, MidiController.Brightness, 30);
+```
+
+| Method | Writes |
+| --- | --- |
+| `Program(program, beat = 0)` · `Bank(msb, lsb = 0, beat = 0)` | Program Change; Bank Select (CC 0 + CC 32), to be followed by a Program Change. |
+| `CC(beat, controller, value)` | Any controller. Shortcuts: `Volume` (7), `Expression` (11), `Pan` (10: 0 left, 64 centre, 127 right), `Modulation` (1), `Reverb` (91), `Chorus` (93), `Sustain(beat, down)` (64). |
+| `CCRamp(startBeat, endBeat, controller, from, to, steps = 16)` | A sweep, both ends included. |
+| `PitchBend(beat, value14)` · `PitchBendSemitones(beat, semitones, range = 2)` · `PitchBendRamp(start, end, fromSemis, toSemis, steps = 16, range = 2)` | Pitch bend, raw or in semitones for a given bend range. |
+| `PitchBendRange(beat, semitones)` | Sets the bend range with RPN 0, then deselects the RPN. |
+| `Message(beat, MidiMessage)` · `SysEx(beat, byte[])` | Anything else. `Message` uses the message's own channel. |
+| `Text`, `Lyric`, `Marker`, `CuePoint`, `InstrumentName` | Meta events on this track. Song-wide markers belong on the conductor. |
+
+At the same tick, the builder orders Note Offs before controllers and program changes, and those before Note Ons, so repeated notes and patch changes on a downbeat always behave.
+
+## Getting the result
+
+| Call | Returns |
+| --- | --- |
+| `Build()` | A format-1 `MidiFile`: the conductor plus one track per `Track(...)`. The builder can keep being used, and building again gives a fresh file. |
+| `BuildSequence()` | `Build().ToSequence()`: ready for a player or engine. |
+| `ToBytes()` | Standard MIDI File bytes. |
+| `MidiFileAsset.Create(builder, name)` | A runtime asset for `MidiPlayer`. |
+
+```csharp
+player.Play(MidiFileAsset.Create(song, "Generated"));                                    // play it
+song.Build().Save(Path.Combine(Application.persistentDataPath, "generated.mid"));        // keep it
+```
+
+Saved files open in any DAW or sequencer. Saved inside `Assets/` from an Editor script, they're picked up by the [importer](/midi/importer) like any other `.mid`. The [Compose a jingle in code](/cookbook/compose-in-code) recipe does exactly that.
+
+## Music theory helpers
+
+The same namespace has small, allocation-light helpers for generating music:
+
+```csharp Theory.cs
+int c4 = NoteName.Parse("C4");                       // 60
+int[] cMajor = Scale.Notes(c4, Scale.Major);         // C4 D4 E4 F4 G4 A4 B4 C5
+int sixth = Scale.Degree("A3", Scale.Minor, 5);      // F4 (zero-based degree 5)
+int snapped = Scale.Quantize(61, c4, Scale.MajorPentatonic); // snap C#4 into C major pentatonic
+int[] fourChord = Scale.DiatonicChord(c4, Scale.Major, 3);   // F major triad
+int[] dom7 = Chord.Dominant7("G3");
+int[] parsed = Chord.Parse("F#m7", defaultOctave: 3);
+int kick = GeneralMidi.GetDrumKey("kick");           // 36
+string name = GeneralMidi.GetProgramName(81);        // "Lead 2 (sawtooth)"
+```
+
+| Type | Highlights |
+| --- | --- |
+| `NoteName` | `Parse`, `TryParse` (also accepts plain numbers like `"60"`), `ToName`, `PitchClass`. |
+| `Scale` | Interval arrays `Major`, `Minor`, `HarmonicMinor`, `MelodicMinor`, the modes (`Dorian` … `Locrian`), `MajorPentatonic`, `MinorPentatonic`, `Blues`, `WholeTone`, `Chromatic`; `Degree`, `Notes`, `Quantize`, `DiatonicChord`. |
+| `Chord` | `Build`, `Parse`, `GetIntervals`, shortcuts `Major`, `Minor`, `Diminished`, `Augmented`, `Major7`, `Minor7`, `Dominant7`. |
+| `GeneralMidi` | Program, family and drum names, `FindProgram`, `GetDrumKey`, `PercussionChannel`; enums `GeneralMidiProgram`, `GeneralMidiDrum`, `GeneralMidiFamily`. |
+
+<Callout icon="lightbulb">
+  Procedural music is mostly "pick notes from a scale, on a grid". Combine `Scale.Degree` with `System.Random` (seeded per level, so a level always gets the same tune) and a loop of `Note` calls, and you have a generator. The [procedural pickups](/cookbook/procedural-pickups) recipe uses the same idea for sound effects.
+</Callout>

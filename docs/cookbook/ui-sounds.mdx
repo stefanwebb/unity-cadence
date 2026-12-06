@@ -6,10 +6,208 @@ icon: "mouse-pointer-2"
 
 Menus feel unfinished without sound. This recipe wires UI sounds to the UI bus so they keep playing while the game is paused and ignore the 3D listener.
 
-## On this page
+<Info>
+  **You'll use:** [SoundEvent](/sound-effects/sound-events), `PlayUI()`, the UI [bus](/sound-effects/buses-and-ducking), uGUI or UI Toolkit. **Time:** 10 minutes.
+</Info>
 
-- A small UI sound set
-- Triggering from buttons
-- Playing while paused
+## Why `PlayUI`
 
-{/* TODO(phase2) */}
+`SoundEvent.PlayUI()` (and `SoundManager.PlayUI`) is made for interface sounds:
+
+- **Always 2D**, even if the event is set to 3D, so a click never pans with the camera.
+- **On the UI bus**: the Sound Manager's **UI Bus**, unless the event names its own bus. Players get a separate UI volume, and Voice ducking doesn't touch it.
+- **Ignores `AudioListener.pause`**, so menu sounds work while the game is paused.
+- Runs fades and cooldowns on **unscaled time**, so `Time.timeScale = 0` doesn't freeze them.
+
+## A small UI sound set
+
+<Steps>
+  <Step title="Create the sounds">
+    You need four or five sound events. The [SFX Generator](/sound-effects/sfx-generator) makes a convincing set in a minute: **UI Click** for click and hover (two different variations), **Blip / Select** for back, **Hit / Hurt** with a low pitch for errors.
+
+    | Event | Suggested settings |
+    | --- | --- |
+    | `UI Hover` | Volume 0.4 to 0.5, **Cooldown** 0.04 s, **Max Instances** 2 |
+    | `UI Click` | Volume 0.8, Semitones −0.3 to +0.3 |
+    | `UI Back` | A lower or reversed version of Click |
+    | `UI Error` | Short, dull, unmistakable |
+    | `UI Confirm` (optional) | A brighter two-note blip for "purchase" or "start game" |
+
+    For all of them: **Mode** 2D, **Priority** 90 to 100 (UI must never be stolen), and **Bus** UI or empty.
+  </Step>
+  <Step title="Set up the UI bus">
+    If you used **Create > Sonority > Bus Hierarchy**, you already have a UI bus. Assign it as the Sound Manager's **UI Bus**. Leaving the events' Bus empty means they follow the Sound Manager's choice.
+  </Step>
+  <Step title="Trigger them">
+    Pick one of the approaches below.
+  </Step>
+</Steps>
+
+## Triggering from buttons
+
+<Tabs>
+  <Tab title="No code (uGUI)">
+    1. Add **Component > Sonority > Sound Emitter** to the button. Assign `UI Click` and tick **Play As UI**. Leave **Triggers** empty.
+    2. In the Button's **On Click ()** list, add the button itself and choose **SoundEmitter > Play ()**.
+
+    For other sounds from the same emitter, choose **SoundEmitter > PlayEvent (SoundEvent)** and pick the sound in the event slot, for example `UI Back` on a Back button. This gives you click sounds; for hover and gamepad navigation, use the script.
+  </Tab>
+  <Tab title="Script (uGUI)">
+    One component handles hover, gamepad and keyboard navigation, clicks, submit, and clicks on disabled buttons, for any `Selectable` (Button, Toggle, Slider, Dropdown):
+
+    ```csharp UISounds.cs
+    using StefanWebb.Sound;
+    using UnityEngine;
+    using UnityEngine.EventSystems;
+    using UnityEngine.UI;
+
+    /// <summary>Hover, click and "denied" sounds for any uGUI Selectable (Button, Toggle, Slider…).</summary>
+    [RequireComponent(typeof(Selectable))]
+    public class UISounds : MonoBehaviour,
+        IPointerEnterHandler, ISelectHandler, IPointerClickHandler, ISubmitHandler
+    {
+        [SerializeField] SoundEvent hover;   // also plays when gamepad/keyboard navigation moves here
+        [SerializeField] SoundEvent click;
+        [SerializeField] SoundEvent denied;  // clicked while not interactable
+
+        Selectable _selectable;
+
+        void Awake() => _selectable = GetComponent<Selectable>();
+
+        public void OnPointerEnter(PointerEventData e)
+        {
+            if (_selectable.IsInteractable()) Play(hover);
+        }
+
+        public void OnSelect(BaseEventData e)
+        {
+            // Navigation only: mouse clicks also select, and already played the hover sound.
+            if (e is AxisEventData) Play(hover);
+        }
+
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (e.button == PointerEventData.InputButton.Left) Press();
+        }
+
+        public void OnSubmit(BaseEventData e) => Press();
+
+        void Press() => Play(_selectable.IsInteractable() ? click : denied);
+
+        static void Play(SoundEvent sound)
+        {
+            if (sound != null) sound.PlayUI();
+        }
+    }
+    ```
+
+    Add it to a button prefab once, and every button in the game sounds right. For Back buttons, assign `UI Back` as the click sound.
+  </Tab>
+  <Tab title="UI Toolkit">
+    Register callbacks on every button in a UI Document:
+
+    ```csharp MenuSounds.cs
+    using StefanWebb.Sound;
+    using UnityEngine;
+    using UnityEngine.UIElements;
+
+    public class MenuSounds : MonoBehaviour
+    {
+        [SerializeField] UIDocument document;
+        [SerializeField] SoundEvent hover, click;
+
+        void OnEnable()
+        {
+            document.rootVisualElement.Query<Button>().ForEach(button =>
+            {
+                button.RegisterCallback<PointerEnterEvent>(_ => hover.PlayUI());
+                button.RegisterCallback<FocusInEvent>(_ => hover.PlayUI());
+                button.clicked += () => click.PlayUI();
+            });
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Callout icon="lightbulb">
+  Hover sounds get spammy when the mouse sweeps across a list of buttons. The **Cooldown** (0.04 s) and **Max Instances** (2) on `UI Hover` keep it crisp without any code.
+</Callout>
+
+## Playing while paused
+
+Pause the game with `AudioListener.pause`, and every game sound freezes while UI sounds carry on:
+
+```csharp
+using StefanWebb.Sound;
+using UnityEngine;
+
+public class PauseMenu : MonoBehaviour
+{
+    [SerializeField] GameObject menu;
+    [SerializeField] SoundEvent openSound;
+    [SerializeField] SoundEvent closeSound;
+
+    public void Open()
+    {
+        menu.SetActive(true);
+        Time.timeScale = 0f;
+        AudioListener.pause = true;   // game sounds pause; PlayUI sounds don't
+        openSound.PlayUI();
+    }
+
+    public void Close()
+    {
+        menu.SetActive(false);
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        closeSound.PlayUI();
+    }
+}
+```
+
+`AudioListener.pause` pauses *every* AudioSource that doesn't ignore listener pause, including MIDI players and third-party audio. To pause only Sonority's sound effects, use `SoundManager.Instance.PauseAll()` and `ResumeAll()` instead; UI sounds are skipped by default there too.
+
+<Note>
+  Sound events played with plain `Play` while the listener is paused aren't heard until the pause ends (delayed ones wait too). For a non-UI sound that must play during the pause menu (a music sting, a voice line), tick **Ignore Listener Pause** on its event.
+</Note>
+
+## Variations
+
+<AccordionGroup>
+  <Accordion title="Error and confirm sounds from game logic" icon="circle-alert">
+    UI sounds aren't only for buttons. Play them from your logic:
+
+    ```csharp
+    public void Buy(int price)
+    {
+        if (_gold < price) { error.PlayUI(); return; }
+        _gold -= price;
+        purchase.PlayUI();
+    }
+    ```
+  </Accordion>
+  <Accordion title="A sound per slider tick" icon="sliders-horizontal">
+    Use a short tick with **Cooldown** 0.05 s and play it from the slider's `onValueChanged` with a pitch that follows the value:
+
+    ```csharp
+    slider.onValueChanged.AddListener(v =>
+        SoundManager.Instance.PlayUI(tick, 1f, 0.8f + slider.normalizedValue * 0.6f));
+    ```
+    The pitch rises as the value rises; the cooldown stops a fast drag from buzzing.
+  </Accordion>
+  <Accordion title="Through the event bus" icon="radio-tower">
+    With Zero-Alloc Events, `EventBus.Raise(PlaySoundRequest.ForUI(click))` plays a UI sound from any assembly without a reference to the Sound Manager. See [Request events](/events/request-events).
+  </Accordion>
+</AccordionGroup>
+
+## Related
+
+<Columns cols={2}>
+  <Card title="Volume settings menu" icon="sliders-horizontal" href="/cookbook/volume-settings-menu">
+    Give players a UI volume slider.
+  </Card>
+  <Card title="Procedural SFX generator" icon="wand-sparkles" href="/sound-effects/sfx-generator">
+    Generate a whole UI set in a minute.
+  </Card>
+</Columns>

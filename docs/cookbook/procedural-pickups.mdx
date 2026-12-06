@@ -1,15 +1,168 @@
 ---
 title: "Procedural pickup sounds"
-description: "Generate coin and power-up sounds with the SFX generator and vary them at runtime."
+description: "Generate coin and power-up sounds with the SFX generator, vary them at runtime, and raise the pitch for combos."
 icon: "coins"
 ---
 
-This recipe designs pickup sounds in the SFX Generator and then mutates them slightly at runtime so a stream of coins never sounds identical.
+This recipe designs pickup sounds in the SFX Generator, then mutates them slightly at runtime so a stream of coins never sounds identical, and climbs a musical scale while the player chains pickups together.
 
-## On this page
+<Info>
+  **You'll use:** the [SFX Generator](/sound-effects/sfx-generator), `SfxrClipAsset`, `SfxrParams.Mutate`, `SfxrGenerator`, `SoundMath`. **Time:** 15 minutes. No audio files needed.
+</Info>
 
-- Designing the base sound
-- Runtime variation
-- Rising pitch for combos
+## Designing the base sound
 
-{/* TODO(phase2) */}
+<Steps>
+  <Step title="Generate">
+    Open **Window > Sonority > SFX Generator** and click **Pickup / Coin** until you hear something close. Use **Again: Pickup / Coin** to stay in the family.
+  </Step>
+  <Step title="Refine">
+    A good coin is short and bright: **Sustain** around 0.05 to 0.1 s, **Decay** 0.2 to 0.3 s, a **Change Amount** (arpeggio) jump up of a fourth or fifth, and a little **Punch**. Keep **Volume** around 0.5; leave headroom for combos and other sounds.
+  </Step>
+  <Step title="Save">
+    **Export ▾ > Sfxr Clip Asset + Sound Event…**, named `Coin`. You get `Coin.asset` (the parameters, a few hundred bytes) and `Coin Event.asset` (a 2D sound event that plays it).
+  </Step>
+</Steps>
+
+At this point `coinEvent.Play()` already works. The rest of the recipe adds variety.
+
+## Runtime variation
+
+<Tabs>
+  <Tab title="Designer approach (no code)">
+    Make variations in the Editor and let the sound event pick between them:
+
+    1. With `Coin` open in the SFX Generator, press **M** (Mutate) a few times until you like the result, then **Export > Sfxr Clip Asset…** as `Coin 2`. Repeat for `Coin 3` and `Coin 4`.
+    2. Drag all four Sfxr Clips onto the `Coin Event` clip list.
+    3. Set **Playback Mode** to `Shuffle` and **Semitones** to −0.3 to +0.3.
+
+    Four related coins in shuffle order, with a touch of pitch drift, already sound far less mechanical.
+  </Tab>
+  <Tab title="Generated at startup (code)">
+    Generate the variations at runtime from one designed sound. Change `variations` or `mutation` in the Inspector and you get a new family, with no extra assets:
+
+    ```csharp PickupSounds.cs
+    using StefanWebb.Sound;
+    using StefanWebb.Sound.Sfxr;
+    using UnityEngine;
+
+    /// <summary>
+    /// Generates close variations of a designed Sfxr sound at startup, plays a different one each time,
+    /// and raises the pitch along a musical scale while the player keeps collecting.
+    /// </summary>
+    public class PickupSounds : MonoBehaviour
+    {
+        [SerializeField] SfxrClipAsset baseSound;   // designed in the SFX Generator
+        [SerializeField] SoundBus bus;               // e.g. SFX (empty = the default bus)
+        [SerializeField, Range(1, 16)] int variations = 6;
+        [SerializeField, Range(0f, 0.2f)] float mutation = 0.04f;
+
+        [Header("Combo")]
+        [SerializeField] float comboWindow = 1.2f;
+        [Tooltip("Semitone offsets for consecutive pickups (a major pentatonic run).")]
+        [SerializeField] int[] comboSteps = { 0, 2, 4, 7, 9, 12, 14, 16, 19 };
+
+        AudioClip[] _clips;
+        int _lastClip = -1, _combo;
+        float _lastPickupTime = float.NegativeInfinity;
+
+        void Awake()
+        {
+            _clips = new AudioClip[variations];
+            int rate = baseSound.sampleRate;
+            for (int i = 0; i < variations; i++)
+            {
+                SfxrParams p = baseSound.parameters.Clone();
+                if (i > 0) p.Mutate(randomSeed: 1000 + i, amount: mutation); // variation 0 is the original
+
+                float[] samples = SfxrGenerator.Render(p, rate);
+                var clip = AudioClip.Create($"{baseSound.name} {i}", samples.Length, 1, rate, false);
+                clip.SetData(samples, 0);
+                _clips[i] = clip;
+            }
+        }
+
+        void OnDestroy()
+        {
+            foreach (var clip in _clips) if (clip != null) Destroy(clip);
+        }
+
+        public void Collect()
+        {
+            // Combo: each pickup within the window climbs one step up the scale.
+            bool chained = Time.time - _lastPickupTime <= comboWindow;
+            _combo = chained ? Mathf.Min(_combo + 1, comboSteps.Length - 1) : 0;
+            _lastPickupTime = Time.time;
+            float pitch = SoundMath.SemitonesToRatio(comboSteps[_combo]);
+
+            // A different variation each time, never the same one twice in a row.
+            int i = Random.Range(0, _clips.Length);
+            if (i == _lastClip && _clips.Length > 1) i = (i + 1) % _clips.Length;
+            _lastClip = i;
+
+            SoundManager.Instance.PlayClip2D(_clips[i], bus, volume: 1f, pitch: pitch);
+        }
+    }
+    ```
+
+    Put it on a manager object, assign `Coin.asset` as **Base Sound**, and call `Collect()` from your pickup code.
+  </Tab>
+</Tabs>
+
+### How the generated variations work
+
+- `SfxrParams.Clone()` copies the designed parameters; the asset itself is never modified.
+- `Mutate(seed, amount)` nudges about half the parameters by up to ±`amount` in normalized units, keeping the waveform and volume, and leaving switched-off sections (vibrato, arpeggio, repeat, phaser) off. With 0.03 to 0.05 the results are siblings of the original; above 0.1 they start to drift into different sounds.
+- Fixed seeds (`1000 + i`) make the family **deterministic**: the same six coins every run, on every platform. Use `Random.Range(0, int.MaxValue)` for a new family each session.
+- `SfxrGenerator.Render` produces mono samples in a fraction of a millisecond per short sound. Six variations at startup cost nothing noticeable; avoid rendering in the middle of gameplay on low-end devices.
+- `PlayClip2D` plays a plain clip through the voice pool on a bus, so volume settings and voice limits still apply. Plain clips skip a sound event's cooldown and instance limit, so the script itself is the place to rate-limit if pickups can arrive many per frame.
+
+## Rising pitch for combos
+
+Chained pickups that climb a scale are one of the most satisfying sounds in games. Two details make it work:
+
+1. **Use a scale, not a ramp.** Raising pitch by a fixed ratio per pickup soon sounds out of tune. Stepping through semitone offsets of a **major pentatonic** scale (0, 2, 4, 7, 9, 12, …) always sounds musical, whatever the base pitch. `SoundMath.SemitonesToRatio(semitones)` converts an offset into a pitch ratio (12 semitones = 2×).
+2. **Reset on a timer.** Any pickup more than `comboWindow` seconds after the previous one starts the run over.
+
+<Warning>
+  Unity's `AudioSource.pitch` range tops out at 3, a little over 19 semitones, and very high playback rates also sound thin. Keep the top combo step at or below 19, or transpose the base sound down in the generator to leave room.
+</Warning>
+
+With a sound event instead of generated clips, pass the pitch as the per-play multiplier; the event's own randomization still applies on top:
+
+```csharp CoinCombo.cs
+using StefanWebb.Sound;
+using StefanWebb.Sound.Sfxr;
+using UnityEngine;
+
+public class CoinCombo : MonoBehaviour
+{
+    [SerializeField] SoundEvent coin;   // several Sfxr variations, Shuffle, ±0.3 semitones
+    [SerializeField] float comboWindow = 1.2f;
+
+    static readonly int[] Steps = { 0, 2, 4, 7, 9, 12 };
+    int _combo;
+    float _last = float.NegativeInfinity;
+
+    public void Collect(Vector3 position)
+    {
+        _combo = Time.time - _last <= comboWindow ? Mathf.Min(_combo + 1, Steps.Length - 1) : 0;
+        _last = Time.time;
+        SoundManager.Instance.Play(coin, position, 1f, SoundMath.SemitonesToRatio(Steps[_combo]));
+    }
+}
+```
+
+## Variations
+
+<AccordionGroup>
+  <Accordion title="Power-ups and level-ups" icon="zap">
+    The same pattern works for any preset family. **Power-up** sounds benefit from **Repeat Speed** (a rising "boing-boing") and a longer sustain; give them a higher **Priority** than coins so a coin shower can't steal the power-up's voice.
+  </Accordion>
+  <Accordion title="A different sound every session" icon="dice-5">
+    Skip the designed asset and generate from a preset: `SfxrPresets.Create(SfxrPreset.PickupCoin, seed)`. Store the seed (or `ToCompactString()`) in your save file to keep a player's favourite.
+  </Accordion>
+  <Accordion title="Value-dependent pickups" icon="gem">
+    Map the pickup's value to pitch or to a variation: a 1-coin pickup at base pitch, a 10-coin gem a fifth higher (`SemitonesToRatio(7)`), a 100-coin chest an octave up with a longer decay generated from the same parameters (`p.decayTime += 0.2f`).
+  </Accordion>
+</AccordionGroup>
