@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using StefanWebb.Sound.Midi;
 using StefanWebb.Sound.Synths.SoundFont;
+using GeneralMidi = StefanWebb.Sound.Synths.SoundFont.GeneralMidi;
 using Xunit;
 using Xunit.Abstractions;
 

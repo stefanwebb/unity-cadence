@@ -2,8 +2,8 @@
 
 namespace StefanWebb.Sound.Synths.SoundFont
 {
-    /// <summary>General MIDI Level 1 program, family and percussion key names (descriptive use).</summary>
-    public static class GeneralMidi
+    /// <summary>GM names used internally by the procedural bank. Public code should use <see cref="StefanWebb.Sound.Midi.GeneralMidi"/>.</summary>
+    internal static class GeneralMidi
     {
         /// <summary>The 128 GM program names, index = program number 0–127.</summary>
         public static readonly string[] ProgramNames =

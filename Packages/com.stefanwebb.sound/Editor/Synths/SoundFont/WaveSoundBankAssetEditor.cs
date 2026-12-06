@@ -118,7 +118,7 @@ namespace StefanWebb.Sound.Editor
                     using (new EditorGUILayout.HorizontalScope())
                     {
                         EditorGUILayout.PropertyField(program);
-                        if (bankNum.intValue == 0) GUILayout.Label(GeneralMidi.GetProgramName(program.intValue), EditorStyles.miniLabel, GUILayout.Width(150));
+                        if (bankNum.intValue == 0) GUILayout.Label(StefanWebb.Sound.Midi.GeneralMidi.GetProgramName(program.intValue), EditorStyles.miniLabel, GUILayout.Width(150));
                     }
 
                     DrawKeyboard(zones, 40);
@@ -342,7 +342,7 @@ namespace StefanWebb.Sound.Editor
                 {
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        var drumName = GeneralMidi.GetPercussionName(keyProp.intValue) ?? "(non-GM key)";
+                        var drumName = StefanWebb.Sound.Midi.GeneralMidi.GetDrumName(keyProp.intValue) ?? "(non-GM key)";
                         var clipName = clip.objectReferenceValue != null ? clip.objectReferenceValue.name : "(no clip)";
                         open = EditorGUILayout.Foldout(open, $"{keyProp.intValue}  {drumName}  —  {clipName}", true);
                         _foldouts[fkey] = open;
@@ -398,7 +398,7 @@ namespace StefanWebb.Sound.Editor
         {
             var used = new HashSet<int>();
             for (var i = 0; i < _drumKit.arraySize; i++) used.Add(_drumKit.GetArrayElementAtIndex(i).FindPropertyRelative("key").intValue);
-            for (var k = GeneralMidi.FirstPercussionKey; k <= GeneralMidi.LastPercussionKey; k++) if (!used.Contains(k)) return k;
+            for (var k = StefanWebb.Sound.Midi.GeneralMidi.FirstDrumKey; k <= StefanWebb.Sound.Midi.GeneralMidi.LastDrumKey; k++) if (!used.Contains(k)) return k;
             return 60;
         }
 
