@@ -44,7 +44,7 @@ namespace StefanWebb.Sound
         /// <summary>Starts the music from its initial cue/segment/state.</summary>
         void Play();
 
-        /// <summary>Stops the music (fading out where supported).</summary>
+        /// <summary>Stops the music, fading the output out over <paramref name="fadeSeconds"/> (0 = at once). Playing again during the fade cancels it.</summary>
         void Stop(float fadeSeconds);
 
         /// <summary>Sets the base music state. Returns false if unknown.</summary>
@@ -80,7 +80,7 @@ namespace StefanWebb.Sound
         /// <summary>Raised when the current cue / segment / song changes: (previous, current).</summary>
         event Action<string, string> CueChanged;
 
-        /// <summary>Routes the player's output through a bus (null = none).</summary>
+        /// <summary>Routes the player's output through a bus (null = none). Applied once: implementations must not stack it with another routing.</summary>
         void SetOutputBus(SoundBus bus);
 
         /// <summary>Fills <paramref name="info"/> with live state for the Music Debugger.</summary>
