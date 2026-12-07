@@ -1,6 +1,6 @@
 ---
 title: "Glossary"
-description: "Definitions of the game audio, MIDI, synthesis and Unity terms used throughout the Sonority docs."
+description: "Definitions of the game audio, MIDI, synthesis and Unity terms used throughout the Cadence docs."
 icon: "book-a"
 ---
 
@@ -21,7 +21,7 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : Distortion created when a signal contains frequencies above half the sample rate (the Nyquist frequency). They fold back as inharmonic tones. Pitching samples up and naive waveform generation are common causes.
 
 **asmdef**
-: An Assembly Definition file. It tells Unity to compile a folder into its own assembly with explicit references. Sonority has four. See [Architecture](/get-started/architecture#assemblies).
+: An Assembly Definition file. It tells Unity to compile a folder into its own assembly with explicit references. Cadence has four. See [Architecture](/get-started/architecture#assemblies).
 
 **Attenuation**
 : Reduction in level, usually with distance from the listener in 3D audio. The *rolloff curve* defines how quickly a sound gets quieter.
@@ -30,10 +30,10 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : The Unity component that acts as the ears of the scene, usually on the main camera. There should be exactly one active listener.
 
 **AudioMixer**
-: Unity's mixing asset: a hierarchy of groups with volume, effects, sends and snapshots. Sonority's buses and synthesizers can route into AudioMixer groups.
+: Unity's mixing asset: a hierarchy of groups with volume, effects, sends and snapshots. Cadence's buses and synthesizers can route into AudioMixer groups.
 
 **AudioSource**
-: The Unity component that plays audio at a position in the scene. Sonority pools them for sound effects and uses them to host synthesizers.
+: The Unity component that plays audio at a position in the scene. Cadence pools them for sound effects and uses them to host synthesizers.
 
 ### B
 
@@ -55,7 +55,7 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : A MIDI message that sets one of 128 controllers on a channel, such as volume (7), pan (10), expression (11) or sustain (64).
 
 **CC 111**
-: A loop-start convention: a Control Change 111 event marks where a song loops back to, with the end of the track as the loop end. Sonority's sequencer recognizes it. See [The sequencer](/midi/sequencer).
+: A loop-start convention: a Control Change 111 event marks where a song loops back to, with the end of the track as the loop end. Cadence's sequencer recognizes it. See [The sequencer](/midi/sequencer).
 
 **Centibel**
 : One tenth of a decibel. SoundFont 2 uses centibels for attenuation: 960 cB is 96 dB. See [Wavetable synthesis and SoundFonts](/synthesizers/soundfont/wavetable-synthesis).
@@ -186,7 +186,7 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : Geometry that blocks both the direct and reflected sound, such as a wall between rooms, making the sound muffled and quieter. See [Occlusion](/sound-effects/occlusion).
 
 **OnAudioFilterRead**
-: A Unity callback that receives and can modify the audio passing through a GameObject's `AudioSource`, on the audio thread. Sonority's synthesizers render inside it. Not supported on WebGL.
+: A Unity callback that receives and can modify the audio passing through a GameObject's `AudioSource`, on the audio thread. Cadence's synthesizers render inside it. Not supported on WebGL.
 
 **OPL**
 : Yamaha's FM Operator Type-L chip family. The OPL2 powered the AdLib and Sound Blaster cards; the OPL3 added stereo and four-operator voices. See [AdLib and OPL FM](/synthesizers/opl/adlib-and-opl).
@@ -229,7 +229,7 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : In FM synthesis, an operator's frequency as a multiple of the note's frequency. Integer ratios give harmonic tones; non-integer ratios give bells and metallic sounds.
 
 **Round robin**
-: Cycling through several variations of a sound in order so consecutive plays differ. Sonority's sequential and shuffle selection modes are forms of round robin.
+: Cycling through several variations of a sound in order so consecutive plays differ. Cadence's sequential and shuffle selection modes are forms of round robin.
 
 **RPN**
 : Registered Parameter Number: a standard channel parameter selected with CC 100/101 and set with data entry. RPN 0 is pitch-bend range, 1 is fine tuning and 2 is coarse tuning.
@@ -243,7 +243,7 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : A single numeric value of a digital audio signal, or a recording used as an instrument in a sampler.
 
 **ScriptableObject**
-: A Unity asset type that stores data independently of scenes. Sonority's sound events, buses and synthesizer assets are ScriptableObjects.
+: A Unity asset type that stores data independently of scenes. Cadence's sound events, buses and synthesizer assets are ScriptableObjects.
 
 **Sideband**
 : An extra frequency component produced by FM, spaced at multiples of the modulator frequency on either side of the carrier.
@@ -292,7 +292,7 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 ### U
 
 **UPM**
-: The Unity Package Manager, which installs packages such as Sonority from registries, git URLs or disk.
+: The Unity Package Manager, which installs packages such as Cadence from registries, git URLs or disk.
 
 ### V
 
@@ -300,13 +300,13 @@ Terms are listed alphabetically. Links point to the page where the idea is expla
 : How hard a note is struck, 1 to 127, sent with Note On. Usually controls loudness and often brightness.
 
 **Version define**
-: An assembly definition setting that defines a scripting symbol when a given package and version is installed. Sonority uses one to set `SONORITY_EVENTS`.
+: An assembly definition setting that defines a scripting symbol when a given package and version is installed. Cadence uses one to set `CADENCE_EVENTS`.
 
 **Vertical layering**
 : Adaptive music built by stacking simultaneous layers and fading them in and out with game intensity. See [From iMUSE to Ocarina](/adaptive-music/from-imuse-to-ocarina).
 
 **Virtual voice**
-: A sound that's still tracked logically (its position and playback time advance) but isn't currently audible or assigned a real voice. It can become real again when a voice frees up. Sonority's sound-effects pool doesn't use virtual voices: a stolen sound stops for good.
+: A sound that's still tracked logically (its position and playback time advance) but isn't currently audible or assigned a real voice. It can become real again when a voice frees up. Cadence's sound-effects pool doesn't use virtual voices: a stolen sound stops for good.
 
 **Voice**
 : A unit of playback: in the sound-effects system, a pooled `AudioSource`; in a synthesizer, the oscillators and envelopes playing one note.

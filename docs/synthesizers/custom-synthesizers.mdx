@@ -5,7 +5,7 @@ description: "Build your own real-time synthesizer on SynthesizerBase, expose it
 icon: "cpu"
 ---
 
-Sonority's five synthesizers are built on the same small foundation you can use yourself. Derive from `SynthesizerBase`, implement voices, wrap the result in a `SynthesizerAsset`, and your synth works with every `MidiPlayer`, `SynthesizerSource`, channel router and adaptive music system, with sustain pedal, pitch bend, tuning and resets handled for you.
+Cadence's five synthesizers are built on the same small foundation you can use yourself. Derive from `SynthesizerBase`, implement voices, wrap the result in a `SynthesizerAsset`, and your synth works with every `MidiPlayer`, `SynthesizerSource`, channel router and adaptive music system, with sustain pedal, pitch bend, tuning and resets handled for you.
 
 In this guide you'll build **Tiny FM**: a two-operator FM bell and electric-piano synth in about 120 lines.
 
@@ -36,7 +36,7 @@ flowchart LR
     `RenderVoices` receives cleared buffers. Add every voice into them with `+=`. Read the channel's volume, expression and pan through `Channels[ch].Gain` and `GetPanGains`, and get the note's pitch, including bend and tuning, from `EffectivePitch`.
   </Step>
   <Step title="Wrap it in an asset">
-    A `SynthesizerAsset` subclass exposes settings to the Inspector and constructs the synth. Add `[CreateAssetMenu]` so it appears under **Create > Sonority > Synthesizers**.
+    A `SynthesizerAsset` subclass exposes settings to the Inspector and constructs the synth. Add `[CreateAssetMenu]` so it appears under **Create > Cadence > Synthesizers**.
   </Step>
   <Step title="Test it">
     The synth has no Unity dependencies, so you can render it to a WAV file from a unit test or a console app and inspect the result.
@@ -47,8 +47,8 @@ flowchart LR
 
 ```csharp TinyFmSynthesizer.cs expandable
 using System;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synthesis;
 
 namespace MyGame.Audio
 {
@@ -182,14 +182,14 @@ namespace MyGame.Audio
 ## The asset
 
 ```csharp TinyFmSynthesizerAsset.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synthesis;
 using UnityEngine;
 
 namespace MyGame.Audio
 {
     /// <summary>Creates a <see cref="TinyFmSynthesizer"/> configured in the Inspector.</summary>
-    [CreateAssetMenu(menuName = "Sonority/Synthesizers/Tiny FM (Custom)", fileName = "Tiny FM")]
+    [CreateAssetMenu(menuName = "Cadence/Synthesizers/Tiny FM (Custom)", fileName = "Tiny FM")]
     public sealed class TinyFmSynthesizerAsset : SynthesizerAsset
     {
         [Range(1, 64)] public int polyphony = 16;
@@ -213,12 +213,12 @@ namespace MyGame.Audio
 
 ## Test it without Unity
 
-Because the synth only depends on the engine-free core, you can render it in a unit test or a console app. This renders a two-second bell in 512-frame blocks (the way a host would) and writes a WAV using Sonority's `WavFile` helper:
+Because the synth only depends on the engine-free core, you can render it in a unit test or a console app. This renders a two-second bell in 512-frame blocks (the way a host would) and writes a WAV using Cadence's `WavFile` helper:
 
 ```csharp RenderTinyFm.cs
 using System;
-using StefanWebb.Sound.Dsp;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Dsp;
+using StefanWebb.Cadence.Midi;
 
 const int sampleRate = 48000;
 const int block = 512;
@@ -245,7 +245,7 @@ Things worth asserting in a test: the output contains no `NaN` or infinity, the 
 
 <Steps>
   <Step title="Create the asset">
-    Once the two scripts compile, choose **Assets > Create > Sonority > Synthesizers > Tiny FM (Custom)**. Select the new asset and set **Ratio** to 3.5 and **Modulation Index** to 6 for a bell.
+    Once the two scripts compile, choose **Assets > Create > Cadence > Synthesizers > Tiny FM (Custom)**. Select the new asset and set **Ratio** to 3.5 and **Modulation Index** to 6 for a bell.
   </Step>
   <Step title="Play a song through it">
     Add a [`MidiPlayer`](/midi/midi-player), assign any `.mid` file to **Song** and the Tiny FM asset to **Synthesizer**, and enter Play mode. Every channel plays the same bell, because Tiny FM ignores Program Change; channel 10 plays it too unless you skip percussion channels in `OnNoteOn`. To keep General MIDI drums, route channel 10 to a SoundFont Sampler with a [channel override](/midi/channel-routing).
@@ -259,7 +259,7 @@ Things worth asserting in a test: the output contains no `NaN` or infinity, the 
 </Steps>
 
 ```csharp TinyFmKeyboard.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 // Plays Tiny FM from the keyboard row A, S, D, F, G, H, J (C major scale) through a SynthesizerSource.
@@ -305,7 +305,7 @@ If `CreateSynthesizer` throws or returns `null`, the host logs the problem (nami
 | `HandleUniversalSysEx(data)` | Every SysEx message (4+ bytes), before `OnSysEx`. Returns true if it handled the message. | Ignore universal messages your instrument shouldn't react to. |
 | `OnSysEx(data)` | Every SysEx message, after `HandleUniversalSysEx` | Your own manufacturer-specific messages, such as patch dumps. |
 
-By default `HandleUniversalSysEx` resets the synth on **GM System On** (and GM2 On), **GS Reset** and **XG System On**, and applies the universal real-time **Master Volume** message to `MasterVolume`. Override it to change that: Sonority's LA-like synth, for example, ignores the universal resets and Master Volume like the MT-32 when its **Ignore Universal Sys Ex** option is on (the default), so a player's "GM System On" can't wipe uploaded timbres, and the DX7-style synth uses `OnModeChange` for its mono mode.
+By default `HandleUniversalSysEx` resets the synth on **GM System On** (and GM2 On), **GS Reset** and **XG System On**, and applies the universal real-time **Master Volume** message to `MasterVolume`. Override it to change that: Cadence's LA-like synth, for example, ignores the universal resets and Master Volume like the MT-32 when its **Ignore Universal Sys Ex** option is on (the default), so a player's "GM System On" can't wipe uploaded timbres, and the DX7-style synth uses `OnModeChange` for its mono mode.
 
 ```csharp TinyFmSynthesizer.cs (additions)
 // Inside TinyFmSynthesizer:
@@ -352,4 +352,4 @@ protected override bool HandleUniversalSysEx(ReadOnlySpan<byte> data)
 ## Going further
 
 - Want a **MIDI effect** instead of a synth, such as an arpeggiator or a recorder? Implement `IMidiReceiver` and forward messages to another receiver.
-- Want reverb or chorus on your synth? The core's `StefanWebb.Sound.Dsp` namespace has `Reverb` (Freeverb-style), `Chorus`, `Biquad` filters, `OnePole` smoothers and a `DcBlocker`, all allocation-free after construction. See the [DSP reference](/api-reference/core/dsp).
+- Want reverb or chorus on your synth? The core's `StefanWebb.Cadence.Dsp` namespace has `Reverb` (Freeverb-style), `Chorus`, `Biquad` filters, `OnePole` smoothers and a `DcBlocker`, all allocation-free after construction. See the [DSP reference](/api-reference/core/dsp).

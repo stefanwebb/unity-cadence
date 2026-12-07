@@ -4,7 +4,7 @@
        Tools/unity-compile.sh, but parallel-safe and ~5 s. Run: dotnet build Tools/dotnet/UnityCheck.Runtime -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <DefineConstants>$(DefineConstants);UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER;SONORITY_EVENTS;ENABLE_INPUT_SYSTEM</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER;CADENCE_EVENTS;ENABLE_INPUT_SYSTEM</DefineConstants>
     <AssemblyName>UnityCheck.Runtime</AssemblyName>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>

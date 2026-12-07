@@ -4,12 +4,12 @@ description: "Play, stop and control sounds, buses and MIDI music by raising eve
 icon: "send"
 ---
 
-Request events let any system ask for audio without knowing the audio system exists. Raise a `PlaySoundRequest` from gameplay code and Sonority plays it; raise a `SetBusVolumeRequest` from your options menu, a `DuckBusRequest` from a cutscene, or a `PlayMidiRequest` to change the song.
+Request events let any system ask for audio without knowing the audio system exists. Raise a `PlaySoundRequest` from gameplay code and Cadence plays it; raise a `SetBusVolumeRequest` from your options menu, a `DuckBusRequest` from a cutscene, or a `PlayMidiRequest` to change the song.
 
 ```csharp Barrel.cs
 using StefanWebb.Events;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class Barrel : MonoBehaviour
@@ -41,7 +41,7 @@ flowchart LR
 | Requests | Handled by | Setup |
 | --- | --- | --- |
 | `PlaySoundRequest`, `StopSoundRequest`, `SetBusVolumeRequest`, `MuteBusRequest`, `DuckBusRequest` | `SoundEventBusListener` | **None.** It installs itself when Play mode starts (`RuntimeInitializeOnLoadMethod`, before the first scene loads). |
-| `PlayMidiRequest`, `StopMidiRequest`, `PauseMidiRequest`, `FadeMidiChannelRequest`, `MuteMidiChannelRequest`, `JumpMidiRequest` | Every `MidiPlayerEventBridge` whose **Player Id** matches | Add **Component > Sonority > Events > MIDI Player Event Bridge** to each `MidiPlayer` you want to control. |
+| `PlayMidiRequest`, `StopMidiRequest`, `PauseMidiRequest`, `FadeMidiChannelRequest`, `MuteMidiChannelRequest`, `JumpMidiRequest` | Every `MidiPlayerEventBridge` whose **Player Id** matches | Add **Component > Cadence > Events > MIDI Player Event Bridge** to each `MidiPlayer` you want to control. |
 
 The listener plays sounds through `SoundManager.Instance`, which finds the Sound Manager in your scene or creates a default one on first use, exactly as a direct `soundEvent.Play()` call would. Handling a request doesn't allocate.
 
@@ -123,8 +123,8 @@ Give the request an `Id` and you can stop it later with a `StopSoundRequest`, or
 
 ```csharp Car.cs
 using StefanWebb.Events;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class Car : MonoBehaviour
@@ -221,7 +221,7 @@ Sets or fades a bus's **live** volume, linear 0 to 1. The live volume never modi
 
 ```csharp AudioOptions.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class AudioOptions : MonoBehaviour
@@ -252,8 +252,8 @@ Temporarily lowers a bus by a number of decibels, on top of any ducking rules, f
 
 ```csharp Cutscene.cs
 using StefanWebb.Events;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class Cutscene : MonoBehaviour
@@ -295,8 +295,8 @@ The listener can also raise two notifications, so other systems can react to wha
 
 ```csharp SoundLogger.cs
 using StefanWebb.Events;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class SoundLogger : MonoBehaviour

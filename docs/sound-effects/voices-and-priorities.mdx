@@ -4,7 +4,7 @@ description: "How the pooled voice manager allocates AudioSources, enforces glob
 icon: "layers"
 ---
 
-Every sound needs a voice: a pooled AudioSource that Sonority recycles instead of instantiating. The voice manager decides which sounds get one, and which sound gives up its voice when the pool runs out.
+Every sound needs a voice: a pooled AudioSource that Cadence recycles instead of instantiating. The voice manager decides which sounds get one, and which sound gives up its voice when the pool runs out.
 
 ## The Sound Manager
 
@@ -12,10 +12,10 @@ The voice manager is the `SoundManager` component. When it initializes, it creat
 
 <Tabs>
   <Tab title="Automatic">
-    Do nothing. The first time a sound plays in Play mode, Sonority creates a `Sonority Sound Manager` GameObject with default settings and marks it `DontDestroyOnLoad`. Fine for prototypes, but it has no buses assigned.
+    Do nothing. The first time a sound plays in Play mode, Cadence creates a `Cadence Sound Manager` GameObject with default settings and marks it `DontDestroyOnLoad`. Fine for prototypes, but it has no buses assigned.
   </Tab>
   <Tab title="Configured (recommended)">
-    Add **Component > Sonority > Sound Manager** to a root GameObject in your first scene. It runs before other scripts (execution order −1000), is found instead of a new one being created, and persists across scene loads. Assign your [buses](/sound-effects/buses-and-ducking) here.
+    Add **Component > Cadence > Sound Manager** to a root GameObject in your first scene. It runs before other scripts (execution order −1000), is found instead of a new one being created, and persists across scene loads. Assign your [buses](/sound-effects/buses-and-ducking) here.
   </Tab>
 </Tabs>
 
@@ -97,11 +97,11 @@ If every playing voice outranks the newcomer, the newcomer is rejected. Equal pr
 
 ## Virtual voices
 
-Sonority does **not** virtualize sounds. A sound that loses its voice is stopped: its handle becomes invalid and `SoundManager.SoundFinished` fires for it. A looping sound that was stolen doesn't come back when a voice frees up; restart it yourself if it matters (for example, check `handle.IsValid` in `Update`).
+Cadence does **not** virtualize sounds. A sound that loses its voice is stopped: its handle becomes invalid and `SoundManager.SoundFinished` fires for it. A looping sound that was stolen doesn't come back when a voice frees up; restart it yourself if it matters (for example, check `handle.IsValid` in `Update`).
 
 Two things keep this from biting in practice:
 
-- **Unity's own virtualization still runs underneath.** Each pooled AudioSource gets an `AudioSource.priority` derived from the event's priority, and Unity virtualizes real voices beyond **Project Settings > Audio > Max Real Voices**. Keep Sonority's **Max Voices** at or below Unity's real voice count (32 by default) so the two limits agree.
+- **Unity's own virtualization still runs underneath.** Each pooled AudioSource gets an `AudioSource.priority` derived from the event's priority, and Unity virtualizes real voices beyond **Project Settings > Audio > Max Real Voices**. Keep Cadence's **Max Voices** at or below Unity's real voice count (32 by default) so the two limits agree.
 - **Instance limits keep the pool from filling up.** Most voice-pool exhaustion comes from one sound triggered too often. Limit that sound and the pool has room for everything else.
 
 ## Per-event limits
@@ -130,13 +130,13 @@ More voices cost more CPU in Unity's mixer. Watch the [Voice Monitor](/sound-eff
 
 ## Inspecting allocation
 
-Open **Window > Sonority > Voice Monitor** in Play mode to see every active voice with its event, bus, state (Delayed, Playing, Paused, Stopping), priority, level and progress. See [Voice monitor](/sound-effects/voice-monitor).
+Open **Window > Cadence > Voice Monitor** in Play mode to see every active voice with its event, bus, state (Delayed, Playing, Paused, Stopping), priority, level and progress. See [Voice monitor](/sound-effects/voice-monitor).
 
 From code, `SoundManager.Instance.GetActiveVoices(list)` fills a reusable `List<SoundVoiceInfo>` with the same snapshot, allocation-free:
 
 ```csharp
 using System.Collections.Generic;
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class VoiceBudgetLogger : MonoBehaviour

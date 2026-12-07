@@ -1,11 +1,11 @@
 using System;
 using System.Diagnostics;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.SoundFont;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
     public class SoundFontSynthesizerTests
     {

@@ -1,10 +1,10 @@
 ---
 title: "Installation"
-description: "Add Sonority to a Unity 6 project from git or from disk, and optionally install Zero-Alloc Events for the event-bus integration."
+description: "Add Cadence to a Unity 6 project from git or from disk, and optionally install Zero-Alloc Events for the event-bus integration."
 icon: "download"
 ---
 
-Sonority is a single Unity Package Manager (UPM) package, `com.stefanwebb.sound`, with **no required dependencies**. Install it, and everything except the event-bus integration is ready to use. Add [Zero-Alloc Events](https://github.com/stefanwebb/unity-events) as well and the integration assembly switches itself on.
+Cadence is a single Unity Package Manager (UPM) package, `com.stefanwebb.cadence`, with **no required dependencies**. Install it, and everything except the event-bus integration is ready to use. Add [Zero-Alloc Events](https://github.com/stefanwebb/unity-events) as well and the integration assembly switches itself on.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Sonority is a single Unity Package Manager (UPM) package, `com.stefanwebb.sound`
 | **Render pipeline** | Any. The package itself has no rendering dependencies. |
 
 <Warning>
-  The synthesizers render through `OnAudioFilterRead`, which **Unity does not support on WebGL**. On WebGL, AudioClip-based features (sound events, buses, stem music) work, but MIDI playback through Sonority's synthesizers does not. See [Troubleshooting](/resources/troubleshooting#webgl).
+  The synthesizers render through `OnAudioFilterRead`, which **Unity does not support on WebGL**. On WebGL, AudioClip-based features (sound events, buses, stem music) work, but MIDI playback through Cadence's synthesizers does not. See [Troubleshooting](/resources/troubleshooting#webgl).
 </Warning>
 
 ## Install the package
@@ -37,7 +37,7 @@ Pick whichever fits your workflow. All three produce the same result.
         The package lives in a subfolder of the repository, so the URL includes a `path` query:
 
         ```text
-        https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.sound
+        https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence
         ```
 
         Click **Install**. Unity clones the repository, imports the package and compiles it.
@@ -50,7 +50,7 @@ Pick whichever fits your workflow. All three produce the same result.
     ```json Packages/manifest.json highlight={3}
     {
       "dependencies": {
-        "com.stefanwebb.sound": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.sound",
+        "com.stefanwebb.cadence": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence",
         "com.unity.modules.audio": "1.0.0"
       }
     }
@@ -69,18 +69,18 @@ Pick whichever fits your workflow. All three produce the same result.
       </Step>
       <Step title="Install from disk">
         In **Window > Package Manager**, click **+ > Install package from disk...** and select
-        `Packages/com.stefanwebb.sound/package.json` inside the clone.
+        `Packages/com.stefanwebb.cadence/package.json` inside the clone.
       </Step>
     </Steps>
 
     Unity writes a `file:` reference into your manifest, for example:
 
     ```json
-    "com.stefanwebb.sound": "file:../../sound-subsystem/Packages/com.stefanwebb.sound"
+    "com.stefanwebb.cadence": "file:../../sound-subsystem/Packages/com.stefanwebb.cadence"
     ```
 
     <Callout icon="lightbulb">
-      To change Sonority's code inside your own project, copy the `com.stefanwebb.sound` folder into your project's `Packages/` folder instead. Unity treats it as an *embedded* package and you can edit it in place.
+      To change Cadence's code inside your own project, copy the `com.stefanwebb.cadence` folder into your project's `Packages/` folder instead. Unity treats it as an *embedded* package and you can edit it in place.
     </Callout>
   </Tab>
 </Tabs>
@@ -90,14 +90,14 @@ Pick whichever fits your workflow. All three produce the same result.
 Git dependencies follow the default branch unless you pin them. Append a tag or commit hash after `#` to lock the version your project uses:
 
 ```text
-https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.sound#v0.1.0
+https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence#v0.1.0
 ```
 
 Unity records the resolved commit in `Packages/packages-lock.json`, so teammates get exactly the same code.
 
 ## Add the event bus (optional)
 
-Sonority integrates with **Zero-Alloc Events** (`com.stefanwebb.events`), a global, allocation-free publish/subscribe event bus. With it installed you can play sounds by raising request events, make any `IEvent` audible with a component, and receive beat, bar and marker notifications from the music. See [Event bus integration](/events/overview).
+Cadence integrates with **Zero-Alloc Events** (`com.stefanwebb.events`), a global, allocation-free publish/subscribe event bus. With it installed you can play sounds by raising request events, make any `IEvent` audible with a component, and receive beat, bar and marker notifications from the music. See [Event bus integration](/events/overview).
 
 <CodeGroup>
 ```text Package Manager git URL
@@ -108,45 +108,45 @@ https://github.com/stefanwebb/unity-events.git#v1.0.2
 {
   "dependencies": {
     "com.stefanwebb.events": "https://github.com/stefanwebb/unity-events.git#v1.0.2",
-    "com.stefanwebb.sound": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.sound"
+    "com.stefanwebb.cadence": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence"
   }
 }
 ```
 </CodeGroup>
 
-There's nothing to configure. The `StefanWebb.Sound.Events` assembly has a **version define** that sets `SONORITY_EVENTS` when `com.stefanwebb.events` 1.0.0 or later is present, and a **define constraint** that compiles the assembly only when that symbol is set. Remove the events package and the integration disappears cleanly, leaving the rest of Sonority untouched.
+There's nothing to configure. The `StefanWebb.Cadence.Events` assembly has a **version define** that sets `CADENCE_EVENTS` when `com.stefanwebb.events` 1.0.0 or later is present, and a **define constraint** that compiles the assembly only when that symbol is set. Remove the events package and the integration disappears cleanly, leaving the rest of Cadence untouched.
 
 ```mermaid
 flowchart LR
-  E["com.stefanwebb.events<br/>installed?"] -->|yes| D["SONORITY_EVENTS defined"]
-  D --> A["StefanWebb.Sound.Events<br/>compiles"]
-  E -->|no| S["Integration assembly skipped<br/>(rest of Sonority unaffected)"]
+  E["com.stefanwebb.events<br/>installed?"] -->|yes| D["CADENCE_EVENTS defined"]
+  D --> A["StefanWebb.Cadence.Events<br/>compiles"]
+  E -->|no| S["Integration assembly skipped<br/>(rest of Cadence unaffected)"]
 ```
 
-<Accordion title="Using SONORITY_EVENTS in your own code" icon="code">
-  Version defines are per assembly. If your own scripts need `#if SONORITY_EVENTS` blocks, add the same version define to **your** assembly definition: in the asmdef Inspector, under **Version Defines**, add resource `com.stefanwebb.events`, define `SONORITY_EVENTS`, expression `1.0.0`. Scripts in `Assembly-CSharp` (no asmdef) can't use version defines; add the symbol under **Project Settings > Player > Scripting Define Symbols** instead.
+<Accordion title="Using CADENCE_EVENTS in your own code" icon="code">
+  Version defines are per assembly. If your own scripts need `#if CADENCE_EVENTS` blocks, add the same version define to **your** assembly definition: in the asmdef Inspector, under **Version Defines**, add resource `com.stefanwebb.events`, define `CADENCE_EVENTS`, expression `1.0.0`. Scripts in `Assembly-CSharp` (no asmdef) can't use version defines; add the symbol under **Project Settings > Player > Scripting Define Symbols** instead.
 </Accordion>
 
 ## What's optional
 
 | Piece | Where | Needed for |
 | --- | --- | --- |
-| **Sonority package** | `com.stefanwebb.sound` | Everything. Required. |
+| **Cadence package** | `com.stefanwebb.cadence` | Everything. Required. |
 | **Zero-Alloc Events** | `com.stefanwebb.events` | Request events, sound-on-event components, music notification events. |
 | **Your own banks** | `.sf2`, `.syx`, `.sbi`, `.ibk`, `.op2`, `.wopl` files | Optional. Every synth has a built-in original bank. |
-| **Demo scenes** | `Assets/Sonority Demos` in the repository | Learning and exploring. Demos may use URP, the Input System, uGUI and TextMesh Pro, which the package itself never depends on. |
+| **Demo scenes** | `Assets/Cadence Demos` in the repository | Learning and exploring. Demos may use URP, the Input System, uGUI and TextMesh Pro, which the package itself never depends on. |
 
 ## Check the installation
 
 <Steps>
   <Step title="Look for the package">
-    **Window > Package Manager > In Project** lists **Sonority Sound System 0.1.0**.
+    **Window > Package Manager > In Project** lists **Cadence Sound System 0.1.0**.
   </Step>
   <Step title="Find the menus">
-    Right-click in the Project window and open **Create > Sonority**: you'll see sound, bus, music and synthesizer assets. Editor tools live under **Window > Sonority**, and components under **Add Component > Sonority**.
+    Right-click in the Project window and open **Create > Cadence**: you'll see sound, bus, music and synthesizer assets. Editor tools live under **Window > Cadence**, and components under **Add Component > Cadence**.
   </Step>
   <Step title="Check the console">
-    There should be no compile errors. If you installed Zero-Alloc Events, the event-bus types in the `StefanWebb.Sound.Events` namespace are now available to your scripts; if you didn't, that assembly is silently skipped, which is expected.
+    There should be no compile errors. If you installed Zero-Alloc Events, the event-bus types in the `StefanWebb.Cadence.Events` namespace are now available to your scripts; if you didn't, that assembly is silently skipped, which is expected.
   </Step>
 </Steps>
 
@@ -156,5 +156,5 @@ flowchart LR
 
 ## Updating and removing
 
-- **Update:** in the Package Manager select Sonority and click **Update**, or change the `#tag` in your manifest. For unpinned git dependencies, remove the package's entry from `packages-lock.json` to force Unity to fetch the latest commit.
-- **Remove:** select Sonority in the Package Manager and click **Remove**. Assets you created (sound events, synthesizer assets) stay in your project but show as missing scripts until you reinstall.
+- **Update:** in the Package Manager select Cadence and click **Update**, or change the `#tag` in your manifest. For unpinned git dependencies, remove the package's entry from `packages-lock.json` to force Unity to fetch the latest commit.
+- **Remove:** select Cadence in the Package Manager and click **Remove**. Assets you created (sound events, synthesizer assets) stay in your project but show as missing scripts until you reinstall.

@@ -5,7 +5,7 @@ description: "Interactive MIDI in the style of iMUSE. Walk between four location
 icon: "anchor"
 ---
 
-In the early 1990s, LucasArts' iMUSE system let the music follow the player around a game world without ever cutting off mid-phrase. Harbour Town does the same with Sonority's `InteractiveMusicPlayer`. The town has four locations, each with its own piece of music. When you walk to a new one, the transition waits for the next **decision point** written into the MIDI, then plays a short composed **bridge** that leads into the next piece. A guard, a bard, the fog and a lighthouse beam arm **hooks** that change the music while it plays. You can switch the whole score to the LA-like synth and watch the location names appear on its LCD.
+In the early 1990s, LucasArts' iMUSE system let the music follow the player around a game world without ever cutting off mid-phrase. Harbour Town does the same with Cadence's `InteractiveMusicPlayer`. The town has four locations, each with its own piece of music. When you walk to a new one, the transition waits for the next **decision point** written into the MIDI, then plays a short composed **bridge** that leads into the next piece. A guard, a bard, the fog and a lighthouse beam arm **hooks** that change the music while it plays. You can switch the whole score to the LA-like synth and watch the location names appear on its LCD.
 
 <Frame caption="Harbour Town, halfway through the bridge from the Harbour to the Market. The hooks panel shows fog and suspicious armed, the log shows the queued transition, and the timeline shows the decision points.">
   <img src="/images/demos/harbour-town.jpg" alt="Harbour Town with a transition card reading Harbour to Market, a hooks panel, an event log and a cue timeline" />
@@ -30,7 +30,7 @@ In the early 1990s, LucasArts' iMUSE system let the music follow the player arou
 
 ## Open and play
 
-Open `Assets/Sonority Demos/Scenes/Harbour Town.unity` and press **Play**, or click **Harbour Town** in the [demo hub](/demos/overview). You start at the Harbour, and the Harbour cue plays on the SoundFont synth.
+Open `Assets/Cadence Demos/Scenes/Harbour Town.unity` and press **Play**, or click **Harbour Town** in the [demo hub](/demos/overview). You start at the Harbour, and the Harbour cue plays on the SoundFont synth.
 
 The town is a square, with a road around the edge:
 
@@ -119,7 +119,7 @@ song.DefaultTransition = new TransitionDefinition { timing = MusicTiming.NextDec
 The decision points and hook checks are **markers inside the MIDI files**, so the composer decides where the music can change. The controller only says where the player wants to go.
 
 <Callout icon="lightbulb">
-  The asset also defines **commands** that this scene doesn't use, such as `QuietMelody`, `MarketBellTone` and `HomeAfterPhrase`. Open **Window > Sonority > Music Debugger** while the scene plays to trigger them, poke cues and arm hooks yourself.
+  The asset also defines **commands** that this scene doesn't use, such as `QuietMelody`, `MarketBellTone` and `HomeAfterPhrase`. Open **Window > Cadence > Music Debugger** while the scene plays to trigger them, poke cues and arm hooks yourself.
 </Callout>
 
 ### Requesting a cue
@@ -189,7 +189,7 @@ private void SendLcd(string text)
 
 <Columns cols={2}>
   <Card title="Adaptive music overview" icon="git-branch" href="/adaptive-music/overview">
-    How interactive, layered and stem music fit together in Sonority.
+    How interactive, layered and stem music fit together in Cadence.
   </Card>
   <Card title="An adventure-game score on the LA-like synth" icon="monitor-speaker" href="/cookbook/adventure-game-la">
     Room-by-room music with custom timbres and LCD messages.

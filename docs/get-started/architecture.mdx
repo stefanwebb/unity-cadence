@@ -1,24 +1,24 @@
 ---
 title: "Architecture"
-description: "How Sonority is put together: assemblies and the engine-free core, the audio thread and the main thread, how a MIDI note travels from a MidiPlayer to your speakers, and the synthesizer contract."
+description: "How Cadence is put together: assemblies and the engine-free core, the audio thread and the main thread, how a MIDI note travels from a MidiPlayer to your speakers, and the synthesizer contract."
 icon: "blocks"
 ---
 
-Sonority is built in layers. At the bottom is a pure C# core that knows nothing about Unity: DSP, MIDI, synthesizers and music logic. On top sits a thin Unity layer of components and assets. Around it are an optional event-bus integration and Editor tools. This page walks through those layers, the two threads they run on, and the contracts that hold them together.
+Cadence is built in layers. At the bottom is a pure C# core that knows nothing about Unity: DSP, MIDI, synthesizers and music logic. On top sits a thin Unity layer of components and assets. Around it are an optional event-bus integration and Editor tools. This page walks through those layers, the two threads they run on, and the contracts that hold them together.
 
 ## Assemblies
 
 ```mermaid
 flowchart TB
   subgraph Editor["Editor only"]
-    ED["StefanWebb.Sound.Editor<br/><small>importers · inspectors · windows</small>"]
+    ED["StefanWebb.Cadence.Editor<br/><small>importers · inspectors · windows</small>"]
   end
   subgraph Optional["Compiles only with Zero-Alloc Events"]
-    EV["StefanWebb.Sound.Events<br/><small>requests · SoundOnEvent · notifications</small>"]
+    EV["StefanWebb.Cadence.Events<br/><small>requests · SoundOnEvent · notifications</small>"]
     ZAE[("com.stefanwebb.events<br/>StefanWebb.Events")]
   end
-  U["StefanWebb.Sound<br/><small>MonoBehaviours · ScriptableObjects · audio hosting</small>"]
-  C["StefanWebb.Sound.Core<br/><small>DSP · MIDI · synthesizers · music logic<br/>noEngineReferences</small>"]
+  U["StefanWebb.Cadence<br/><small>MonoBehaviours · ScriptableObjects · audio hosting</small>"]
+  C["StefanWebb.Cadence.Core<br/><small>DSP · MIDI · synthesizers · music logic<br/>noEngineReferences</small>"]
   ED --> U
   ED --> C
   EV --> U
@@ -35,28 +35,28 @@ flowchart TB
 
 | Assembly | Folder | Depends on | What lives there |
 | --- | --- | --- | --- |
-| `StefanWebb.Sound.Core` | `Runtime/Core` | nothing | DSP building blocks, MIDI messages and files, the sequencer, every synthesizer engine, adaptive music logic. **No `UnityEngine` reference.** |
-| `StefanWebb.Sound` | `Runtime/Unity` | Core | Components (`MidiPlayer`, `SynthesizerSource`, emitters, zones), assets (`SoundEvent`, `SoundBus`, `SynthesizerAsset`), the voice manager and audio-thread hosting. |
-| `StefanWebb.Sound.Events` | `Runtime/Events` | Core, Sound, `StefanWebb.Events` | Request events, `SoundOnEvent<TEvent>`, music notification events. Built only when `SONORITY_EVENTS` is defined. |
-| `StefanWebb.Sound.Editor` | `Editor` | Core, Sound | `.mid` and `.syx` importers, inspectors, the SFX generator, FM patch editor and voice monitor windows. |
+| `StefanWebb.Cadence.Core` | `Runtime/Core` | nothing | DSP building blocks, MIDI messages and files, the sequencer, every synthesizer engine, adaptive music logic. **No `UnityEngine` reference.** |
+| `StefanWebb.Cadence` | `Runtime/Unity` | Core | Components (`MidiPlayer`, `SynthesizerSource`, emitters, zones), assets (`SoundEvent`, `SoundBus`, `SynthesizerAsset`), the voice manager and audio-thread hosting. |
+| `StefanWebb.Cadence.Events` | `Runtime/Events` | Core, `StefanWebb.Cadence`, `StefanWebb.Events` | Request events, `SoundOnEvent<TEvent>`, music notification events. Built only when `CADENCE_EVENTS` is defined. |
+| `StefanWebb.Cadence.Editor` | `Editor` | Core, `StefanWebb.Cadence` | `.mid` and `.syx` importers, inspectors, the SFX generator, FM patch editor and voice monitor windows. |
 
 ### Namespaces
 
 | Namespace | Contents |
 | --- | --- |
-| `StefanWebb.Sound` | Unity-facing types: components, assets, the voice manager. |
-| `StefanWebb.Sound.Midi` | `MidiMessage`, controllers, notes, SysEx helpers, MIDI files, the sequencer. |
-| `StefanWebb.Sound.Synthesis` | `ISynthesizer`, `SynthesizerBase`, `MidiChannelState`, the reference `SineSynthesizer`. |
-| `StefanWebb.Sound.Dsp` | `Biquad`, `OnePole`, `DcBlocker`, `DspMath`, `Reverb`, `Chorus`, `WavFile`. |
-| `StefanWebb.Sound.Synths.SoundFont` / `.DX7` / `.LA` / `.OPL` / `.Chip` | One namespace per synthesizer engine. |
-| `StefanWebb.Sound.Music` | Interactive and layered MIDI, stems, stingers, musical time. |
-| `StefanWebb.Sound.Sfxr` | The procedural sound-effect generator. |
-| `StefanWebb.Sound.Events` | The event-bus integration. |
-| `StefanWebb.Sound.Editor` | Editor tooling. |
+| `StefanWebb.Cadence` | Unity-facing types: components, assets, the voice manager. |
+| `StefanWebb.Cadence.Midi` | `MidiMessage`, controllers, notes, SysEx helpers, MIDI files, the sequencer. |
+| `StefanWebb.Cadence.Synthesis` | `ISynthesizer`, `SynthesizerBase`, `MidiChannelState`, the reference `SineSynthesizer`. |
+| `StefanWebb.Cadence.Dsp` | `Biquad`, `OnePole`, `DcBlocker`, `DspMath`, `Reverb`, `Chorus`, `WavFile`. |
+| `StefanWebb.Cadence.Synths.SoundFont` / `.DX7` / `.LA` / `.OPL` / `.Chip` | One namespace per synthesizer engine. |
+| `StefanWebb.Cadence.Music` | Interactive and layered MIDI, stems, stingers, musical time. |
+| `StefanWebb.Cadence.Sfxr` | The procedural sound-effect generator. |
+| `StefanWebb.Cadence.Events` | The event-bus integration. |
+| `StefanWebb.Cadence.Editor` | Editor tooling. |
 
 ## The engine-free core
 
-The `StefanWebb.Sound.Core` assembly is compiled with `noEngineReferences: true`, so the compiler itself guarantees that nothing in it can touch a Unity API. That buys three things:
+The `StefanWebb.Cadence.Core` assembly is compiled with `noEngineReferences: true`, so the compiler itself guarantees that nothing in it can touch a Unity API. That buys three things:
 
 <Columns cols={3}>
   <Card title="Testable" icon="flask-conical">
@@ -205,7 +205,7 @@ flowchart LR
 
 ## The synthesizer contract
 
-Every synthesizer, whether it's the SoundFont sampler or the chiptune PSG, implements one small interface from `StefanWebb.Sound.Synthesis`. Anything that can consume MIDI is an `IMidiReceiver`; a synthesizer also renders audio.
+Every synthesizer, whether it's the SoundFont sampler or the chiptune PSG, implements one small interface from `StefanWebb.Cadence.Synthesis`. Anything that can consume MIDI is an `IMidiReceiver`; a synthesizer also renders audio.
 
 ```csharp Runtime/Core/Synthesis/ISynthesizer.cs
 public interface IMidiReceiver
@@ -289,7 +289,7 @@ public abstract class SynthesizerAsset : ScriptableObject
 }
 ```
 
-`CreateSynthesizer` is called on the main thread, where it's fine to load banks and parse files. The host then calls `Initialize` with the output sample rate before the first render. Every built-in synth has a `SynthesizerAsset` subclass under **Create > Sonority > Synthesizers**, and so can yours: see [Custom synthesizers](/synthesizers/custom-synthesizers).
+`CreateSynthesizer` is called on the main thread, where it's fine to load banks and parse files. The host then calls `Initialize` with the output sample rate before the first render. Every built-in synth has a `SynthesizerAsset` subclass under **Create > Cadence > Synthesizers**, and so can yours: see [Custom synthesizers](/synthesizers/custom-synthesizers).
 
 ## Real-time rules
 

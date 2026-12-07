@@ -5,11 +5,11 @@ description: "Reference for MidiPlayer, SynthesizerSource, MidiFileAsset, SysExA
 icon: "piano"
 ---
 
-The components and assets that host synthesizers and play MIDI inside Unity. They live in the `StefanWebb.Sound` namespace of the `StefanWebb.Sound` assembly. The engine-free types they wrap (`MidiPlaybackEngine`, `MidiSequence`, `MidiFile`...) are in [`StefanWebb.Sound.Midi`](/api-reference/core/midi); the synth engines are in [`StefanWebb.Sound.Synths.*`](/api-reference/core/synths).
+The components and assets that host synthesizers and play MIDI inside Unity. They live in the `StefanWebb.Cadence` namespace of the `StefanWebb.Cadence` assembly. The engine-free types they wrap (`MidiPlaybackEngine`, `MidiSequence`, `MidiFile`...) are in [`StefanWebb.Cadence.Midi`](/api-reference/core/midi); the synth engines are in [`StefanWebb.Cadence.Synths.*`](/api-reference/core/synths).
 
 ```csharp
-using StefanWebb.Sound;        // MidiPlayer, SynthesizerSource, MidiFileAsset, synthesizer assets
-using StefanWebb.Sound.Midi;   // MidiSequence, MidiMessage, TransitionTiming, SequencerState...
+using StefanWebb.Cadence;        // MidiPlayer, SynthesizerSource, MidiFileAsset, synthesizer assets
+using StefanWebb.Cadence.Midi;   // MidiSequence, MidiMessage, TransitionTiming, SequencerState...
 ```
 
 All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
@@ -29,7 +29,7 @@ All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
 
 ## MidiPlayer
 
-`public sealed class MidiPlayer : MonoBehaviour` · **Add Component > Sonority > MIDI Player** · `[RequireComponent(typeof(AudioSource))]` · `[DisallowMultipleComponent]`
+`public sealed class MidiPlayer : MonoBehaviour` · **Add Component > Cadence > MIDI Player** · `[RequireComponent(typeof(AudioSource))]` · `[DisallowMultipleComponent]`
 
 Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synthesizer on this GameObject's `AudioSource`, sample-accurately, rendering in `OnAudioFilterRead`. The API forwards to the thread-safe `Engine`; song events are queued by the audio thread and raised in `Update` as C# events and UnityEvents. Channels, bars and beats are **zero-based** in code; the Inspector shows channels 1–16. Guide: [MidiPlayer component](/midi/midi-player).
 
@@ -43,7 +43,7 @@ Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synth
 | `playOnAwake` | `bool` | true | Start when enabled. |
 | `loop` | `bool` | true | Loop (song loop points if present, else the whole song). |
 | `loopCount` | `int` (min −1) | −1 | Loops before playing to the end; −1 = forever. |
-| `synthesizer` | `SynthesizerAsset` | null | Default synth for all channels; null = the built-in General MIDI SoundFont synth (procedural *Sonority GM* bank). |
+| `synthesizer` | `SynthesizerAsset` | null | Default synth for all channels; null = the built-in General MIDI SoundFont synth (procedural *Cadence GM* bank). |
 | `channelOverrides` | `List<ChannelSynthOverride>` | empty | Per-channel-range synths. |
 | `startupSysEx` | `SysExAsset[]` | empty | Sent to the synths whenever they're created. |
 | `tempoScale` | `float` 0.25–4 | 1 | Speed multiplier (`MinTempoScale`–`MaxTempoScale`). |
@@ -116,7 +116,7 @@ Plays MIDI songs (`MidiFileAsset`, `MidiFile` or `MidiSequence`) through a synth
 
 ## SynthesizerSource
 
-`public sealed class SynthesizerSource : MonoBehaviour` · **Add Component > Sonority > Synthesizer Source** · `[RequireComponent(typeof(AudioSource))]` · `[DisallowMultipleComponent]`
+`public sealed class SynthesizerSource : MonoBehaviour` · **Add Component > Cadence > Synthesizer Source** · `[RequireComponent(typeof(AudioSource))]` · `[DisallowMultipleComponent]`
 
 Hosts a synthesizer on an `AudioSource` so it can be played live from scripts and routed through mixer groups. Renders in `OnAudioFilterRead` at `AudioSettings.outputSampleRate`. All MIDI methods are thread-safe: messages are queued lock-free and applied at the start of the next audio block. Output gain follows the same rule as `MidiPlayer`: `Volume` × `Bus` effective volume × `AudioSource.volume` (0 if muted), in both `Spatialize` modes. Guide: [SynthesizerSource component](/midi/synthesizer-source).
 
@@ -209,11 +209,11 @@ A project asset that configures and creates a synthesizer. MIDI players and musi
   Creates a new, **uninitialized** synthesizer configured from this asset. The host calls [`ISynthesizer.Initialize`](/api-reference/core/synthesis#isynthesizer) with the output sample rate before rendering. Implementations may load and parse data here. The synth copies the asset's settings, so later edits to the asset only affect synths created afterwards.
 </ResponseField>
 
-Every synthesizer ships a subclass with `[CreateAssetMenu(menuName = "Sonority/Synthesizers/...")]`, so it appears under **Create > Sonority > Synthesizers**. To write your own, see [Custom synthesizers](/synthesizers/custom-synthesizers). If `CreateSynthesizer` throws or returns null, `MidiPlayer`, `SynthesizerSource` and `MusicStinger` log the problem and fall back to the default General MIDI synth: a `SoundFontSynthesizer` playing the procedural *Sonority GM* bank (and to a `SineSynthesizer` only if that bank can't be created). The same default is used when no asset is assigned.
+Every synthesizer ships a subclass with `[CreateAssetMenu(menuName = "Cadence/Synthesizers/...")]`, so it appears under **Create > Cadence > Synthesizers**. To write your own, see [Custom synthesizers](/synthesizers/custom-synthesizers). If `CreateSynthesizer` throws or returns null, `MidiPlayer`, `SynthesizerSource` and `MusicStinger` log the problem and fall back to the default General MIDI synth: a `SoundFontSynthesizer` playing the procedural *Cadence GM* bank (and to a `SineSynthesizer` only if that bank can't be created). The same default is used when no asset is assigned.
 
 ### SineSynthesizerAsset
 
-`public sealed class SineSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > Sine (Test)**
+`public sealed class SineSynthesizerAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > Sine (Test)**
 
 Creates a [`SineSynthesizer`](/api-reference/core/synthesis#sinesynthesizer), a dependency-free fallback synth.
 
@@ -224,9 +224,9 @@ Creates a [`SineSynthesizer`](/api-reference/core/synthesis#sinesynthesizer), a 
 
 ### OPLSynthesizerAsset
 
-`public sealed class OPLSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > OPL FM (AdLib)**
+`public sealed class OPLSynthesizerAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > OPL FM (AdLib)**
 
-Creates an `OPLSynthesizer`: a General MIDI synth in the style of an AdLib (OPL2) or Sound Blaster (OPL3) FM card, using the built-in *Sonority FM-AdLib GM* bank unless a bank asset is assigned. Guide: [OPL guide](/synthesizers/opl/guide).
+Creates an `OPLSynthesizer`: a General MIDI synth in the style of an AdLib (OPL2) or Sound Blaster (OPL3) FM card, using the built-in *Cadence FM-AdLib GM* bank unless a bank asset is assigned. Guide: [OPL guide](/synthesizers/opl/guide).
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -246,7 +246,7 @@ Creates an `OPLSynthesizer`: a General MIDI synth in the style of an AdLib (OPL2
 
 ### OPLBankAsset
 
-`public sealed class OPLBankAsset : ScriptableObject` · **Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**
+`public sealed class OPLBankAsset : ScriptableObject` · **Create > Cadence > Synthesizers > OPL Bank (editable copy of built-in)**
 
 An OPL instrument bank: 128 melodic programs and 128 percussion slots (by MIDI key). Importing a `.op2` (DMX), `.wopl`, `.ibk` or `.sbi` file creates a read-only one; the Create menu makes an editable copy of the built-in bank. Assign it to an `OPLSynthesizerAsset`. Guide: [OPL instrument banks](/synthesizers/opl/instrument-banks).
 
@@ -259,9 +259,9 @@ An OPL instrument bank: 128 melodic programs and 128 percussion slots (by MIDI k
 
 ### ChipSynthesizerAsset
 
-`public sealed class ChipSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > Chiptune PSG**
+`public sealed class ChipSynthesizerAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > Chiptune PSG**
 
-Creates a `ChipSynthesizer`: a chiptune programmable sound generator with pulse, triangle, noise and wavetable channels and tracker-style instruments. The instrument list, GM program map and drum kit are edited in the Inspector and default to the built-in *Sonority Chip* set. Guide: [Chiptune guide](/synthesizers/chip/guide).
+Creates a `ChipSynthesizer`: a chiptune programmable sound generator with pulse, triangle, noise and wavetable channels and tracker-style instruments. The instrument list, GM program map and drum kit are edited in the Inspector and default to the built-in *Cadence Chip* set. Guide: [Chiptune guide](/synthesizers/chip/guide).
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -276,7 +276,7 @@ Creates a `ChipSynthesizer`: a chiptune programmable sound generator with pulse,
 | `useGmProgramMap` | `bool` | true | Bank 0 programs go through the GM program map; off (or bank MSB ≥ 1), program *N* plays instrument *N*. |
 | `modWheelVibratoCents` | `float` 0–200 | 50 | Mod-wheel vibrato depth. |
 | `masterVolume` | `float` 0–2 | 1 | Linear output gain. |
-| `instruments` | `List<ChipInstrument>` | built-in set | Melodic instruments. Empty = the built-in *Sonority Chip* set. |
+| `instruments` | `List<ChipInstrument>` | built-in set | Melodic instruments. Empty = the built-in *Cadence Chip* set. |
 | `programMap` | `int[128]` | built-in GM map | For each GM program, the index of the instrument to play. |
 | `drumKit` | `ChipDrumKit` | built-in kit | Drum kit for the percussion channel (MIDI channel 10). |
 
@@ -289,9 +289,9 @@ Creates a `ChipSynthesizer`: a chiptune programmable sound generator with pulse,
 
 ### SoundFontSynthesizerAsset
 
-`public sealed class SoundFontSynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > SoundFont Sampler**
+`public sealed class SoundFontSynthesizerAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > SoundFont Sampler**
 
-Creates a [`SoundFontSynthesizer`](/api-reference/core/synths#soundfontsynthesizer): a General MIDI / GS wavetable sampler. Leave `soundFont` empty to play the built-in procedural *Sonority GM* bank (generated once per session in about a second, then cached), or assign any imported `.sf2` or `.dls`. This is also the synth `MidiPlayer`, `SynthesizerSource` and the MIDI preview use when no synthesizer is assigned. Guide: [SoundFont guide](/synthesizers/soundfont/guide).
+Creates a [`SoundFontSynthesizer`](/api-reference/core/synths#soundfontsynthesizer): a General MIDI / GS wavetable sampler. Leave `soundFont` empty to play the built-in procedural *Cadence GM* bank (generated once per session in about a second, then cached), or assign any imported `.sf2` or `.dls`. This is also the synth `MidiPlayer`, `SynthesizerSource` and the MIDI preview use when no synthesizer is assigned. Guide: [SoundFont guide](/synthesizers/soundfont/guide).
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -316,7 +316,7 @@ Creates a [`SoundFontSynthesizer`](/api-reference/core/synths#soundfontsynthesiz
 
 ```csharp LoadingScreen.cs
 using System.Collections;
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class LoadingScreen : MonoBehaviour
@@ -350,7 +350,7 @@ A SoundFont 2 bank in the project: the raw `.sf2` bytes. Every `.sf2` and `.dls`
 
 ### WaveSoundBankAsset
 
-`public sealed class WaveSoundBankAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > Wave Soundbank (AudioClips)**
+`public sealed class WaveSoundBankAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > Wave Soundbank (AudioClips)**
 
 A designer-friendly "wave soundbank": GM instruments and a drum kit built from your own `AudioClip`s, played by the `SoundFontSynthesizer`. The asset is itself a synthesizer asset. On `CreateSynthesizer` (main thread) the clips are read and converted into an in-memory SoundFont, cached until the asset changes. **Clips must be readable**: set their Load Type to *Decompress On Load*; unreadable zones are skipped with a warning. Stereo clips become linked left/right sample pairs. Guide: [Wave soundbanks](/synthesizers/soundfont/wave-soundbanks).
 
@@ -385,13 +385,13 @@ Nested serializable types:
 
 ### DX7SynthesizerAsset
 
-`public sealed class DX7SynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > DX7 FM**
+`public sealed class DX7SynthesizerAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > DX7 FM**
 
 Configures a [`DX7Synthesizer`](/api-reference/core/synths#dx7synthesizer): a DX7-compatible six-operator FM synth, 16-part multitimbral. Guide: [DX7 guide](/synthesizers/fm/guide).
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `banks` | `List<SysExAsset>` | empty | `.syx` files with DX7 32-voice bulk dumps (single-voice dumps are collected into extra banks). Programs 0–31 play the first bank, 32–63 the second and so on. Empty = the built-in *Sonority FM 1* and *Sonority FM 2* banks. |
+| `banks` | `List<SysExAsset>` | empty | `.syx` files with DX7 32-voice bulk dumps (single-voice dumps are collected into extra banks). Programs 0–31 play the first bank, 32–63 the second and so on. Empty = the built-in *Cadence FM 1* and *Cadence FM 2* banks. |
 | `generalMidiMapping` | `bool` | true | Channel 10 plays the FM drum kit, and **while no user banks are in use** GM program numbers map to the closest built-in patch. With banks assigned here (or after the synth receives a 32-voice bulk dump), melodic programs select from your banks by number; the drum kit stays. Off: channel 10 plays melodically too. |
 | `initialPrograms` | `int[16]` | all 0 | Program per MIDI channel at start and after a reset. |
 | `polyphonyPerChannel` | `int` 1–64 | 16 | Maximum notes one channel may play. |
@@ -411,7 +411,7 @@ Configures a [`DX7Synthesizer`](/api-reference/core/synths#dx7synthesizer): a DX
 
 ### LASynthesizerAsset
 
-`public sealed class LASynthesizerAsset : SynthesizerAsset` · **Create > Sonority > Synthesizers > LA-like**
+`public sealed class LASynthesizerAsset : SynthesizerAsset` · **Create > Cadence > Synthesizers > LA-like**
 
 Creates an [`LASynthesizer`](/api-reference/core/synths#lasynthesizer), the LA-like synth: an original Linear Arithmetic synth that accepts MT-32-format SysEx but isn't sound-accurate. Add a game's setup files to `startupSysEx` and they're sent after every reset, as the game would at start-up. `CreateLA` calls `LASynthesizer.WarmUp()` first, so the PCM bank is generated on the main thread rather than in `Initialize` on the audio thread. Guide: [MT-32 guide](/synthesizers/la/guide).
 
@@ -423,7 +423,7 @@ Creates an [`LASynthesizer`](/api-reference/core/synths#lasynthesizer), the LA-l
 | `reverbMode` · `reverbTime` · `reverbLevel` | `LAReverbMode` · `int` 0–7 · `int` 0–7 | `Room` · 5 · 3 | Reverb at reset (music SysEx usually sets its own). |
 | `masterVolume` | `int` 0–100 | 100 | Master volume (system area) at reset; SysEx may change it. |
 | `outputGain` | `float` 0–2 | 1 | Linear gain after the synth, invisible to SysEx. |
-| `powerUpMessage` | `string` | `"Sonority LA Synth"` | LCD text after a reset (max 20 characters). |
+| `powerUpMessage` | `string` | `"Cadence LA Synth"` | LCD text after a reset (max 20 characters). |
 | `deviceId` | `int` 0–127 | 16 (0x10) | SysEx device ID the unit answers to. |
 | `acceptAnyDeviceId` | `bool` | false | Accept MT-32 SysEx for any device ID. |
 | `gmPanDirection` | `bool` | false | CC 10 uses the GM direction (0 = left) instead of the MT-32's (0 = right). |
@@ -455,7 +455,7 @@ A main-thread view of a running `LASynthesizer`'s 20-character LCD, for game UI.
 | `void ShowMessage(string text)` | Shows a message (queued as a display SysEx; applied at the next audio block). <Badge color="gray">Any thread</Badge> |
 
 ```csharp LcdLabel.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -475,7 +475,7 @@ public sealed class LcdLabel : MonoBehaviour
 
 ### LADisplayReadout
 
-`public sealed class LADisplayReadout : MonoBehaviour` · **Add Component > Sonority > LA Display Readout**
+`public sealed class LADisplayReadout : MonoBehaviour` · **Add Component > Cadence > LA Display Readout**
 
 Mirrors the LCD of a running LA synth into a UnityEvent, so a UI label can show it without code: wire `onTextChanged` to a Text or TMP `text` setter. The synth is found through its asset (the most recently started instance) or set explicitly.
 

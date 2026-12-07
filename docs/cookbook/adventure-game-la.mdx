@@ -24,7 +24,7 @@ export const Lcd = ({ text = "", theme = "amber", caption }) => {
   );
 };
 
-In 1988 the most impressive moment of a PC adventure game often came before the title screen: the music module's display lit up with a greeting while the game quietly uploaded its own instruments, and then the score began, with harps and choirs that the PC speaker could never have made. This recipe recreates that whole experience with Sonority's [LA-like synth](/synthesizers/la/guide):
+In 1988 the most impressive moment of a PC adventure game often came before the title screen: the music module's display lit up with a greeting while the game quietly uploaded its own instruments, and then the score began, with harps and choirs that the PC speaker could never have made. This recipe recreates that whole experience with Cadence's [LA-like synth](/synthesizers/la/guide):
 
 - a **setup file** with custom timbres, a rhythm sound effect, a partial budget and a boot message, sent every time the synth starts;
 - the **LCD text** mirrored into your UI;
@@ -46,7 +46,7 @@ flowchart LR
   LCD --> RO["LA Display Readout"] --> UI["TextMeshPro label"]
 ```
 
-You need Sonority [installed](/get-started/installation), a few MIDI files for your rooms (written for the MT-32 channel layout, see step 1), and TextMeshPro for the label.
+You need Cadence [installed](/get-started/installation), a few MIDI files for your rooms (written for the MT-32 channel layout, see step 1), and TextMeshPro for the label.
 
 <Steps>
   <Step title="Write (or pick) the score" icon="music">
@@ -72,7 +72,7 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
     ```csharp Assets/Editor/BuildAdventureSetup.cs
     using System.Collections.Generic;
     using System.IO;
-    using StefanWebb.Sound.Synths.LA;
+    using StefanWebb.Cadence.Synths.LA;
     using UnityEditor;
 
     public static class BuildAdventureSetup
@@ -140,12 +140,12 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
     Run **Tools → Adventure → Build LA Setup**. `Assets/Audio/LA/Adventure Setup.syx` appears, imported as a `SysExAsset`.
 
     <Callout icon="lightbulb">
-    Prefer designing sounds by ear? The [Timbre Editor](/synthesizers/la/guide#the-timbre-editor) (**Window → Sonority → LA Timbre Editor**) auditions timbres on the running synth and saves the same kind of setup file. Or start from the shipped `LA Example Setup.syx`, which is [decoded here](/synthesizers/la/sysex-and-display#the-shipped-examples).
+    Prefer designing sounds by ear? The [Timbre Editor](/synthesizers/la/guide#the-timbre-editor) (**Window → Cadence → LA Timbre Editor**) auditions timbres on the running synth and saves the same kind of setup file. Or start from the shipped `LA Example Setup.syx`, which is [decoded here](/synthesizers/la/sysex-and-display#the-shipped-examples).
     </Callout>
   </Step>
 
   <Step title="Create the synth and the music player" icon="monitor-speaker">
-    1. **Create → Sonority → Synthesizers → LA-like**, and name the asset `Adventure LA`.
+    1. **Create → Cadence → Synthesizers → LA-like**, and name the asset `Adventure LA`.
     2. Add `Adventure Setup.syx` to its **Startup Sys Ex** list. Leave **Channel Mapping** on *Standard*.
     3. Create a `Music` GameObject with an **Audio Source** and a **MIDI Player**. Set the player's **Synthesizer** to `Adventure LA`, its **Song** to the title theme, and leave **Loop** and **Play On Awake** on.
 
@@ -155,7 +155,7 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
   </Step>
 
   <Step title="Show the LCD in your UI" icon="monitor">
-    Create a TextMeshPro text (a monospaced font looks the part). On any GameObject, add **Add Component → Sonority → LA Display Readout**:
+    Create a TextMeshPro text (a monospaced font looks the part). On any GameObject, add **Add Component → Cadence → LA Display Readout**:
 
     | Field | Set to |
     |---|---|
@@ -172,9 +172,9 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
     Put a trigger collider on each room and add this component. When the player walks in, it queues the room's song to start at the next bar, switches the reverb, and prints the room's name on the LCD.
 
     ```csharp RoomMusic.cs
-    using StefanWebb.Sound;
-    using StefanWebb.Sound.Midi;
-    using StefanWebb.Sound.Synths.LA;
+    using StefanWebb.Cadence;
+    using StefanWebb.Cadence.Midi;
+    using StefanWebb.Cadence.Synths.LA;
     using UnityEngine;
 
     [RequireComponent(typeof(Collider))]
@@ -239,8 +239,8 @@ You need Sonority [installed](/get-started/installation), a few MIDI files for y
     The setup put a thunder timbre on rhythm key 87. Any Note On for that key on channel 10 (index `9`) plays it through the synth, mixed and reverberated with the music:
 
     ```csharp Thunder.cs
-    using StefanWebb.Sound;
-    using StefanWebb.Sound.Midi;
+    using StefanWebb.Cadence;
+    using StefanWebb.Cadence.Midi;
     using UnityEngine;
 
     public class Thunder : MonoBehaviour

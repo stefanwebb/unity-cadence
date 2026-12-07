@@ -11,10 +11,10 @@ icon: "speaker"
 
 <Steps>
   <Step title="Add the component">
-    Select a GameObject and choose **Add Component > Sonority > Synthesizer Source**. Unity adds an `AudioSource` alongside it.
+    Select a GameObject and choose **Add Component > Cadence > Synthesizer Source**. Unity adds an `AudioSource` alongside it.
   </Step>
   <Step title="Pick a synthesizer">
-    Assign a synthesizer asset (**Assets > Create > Sonority > Synthesizers > ...**), for example **OPL FM (AdLib)** or **Chiptune PSG**. Leave it empty for the built-in General MIDI SoundFont synth (the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank).
+    Assign a synthesizer asset (**Assets > Create > Cadence > Synthesizers > ...**), for example **OPL FM (AdLib)** or **Chiptune PSG**. Leave it empty for the built-in General MIDI SoundFont synth (the procedural [Cadence GM](/synthesizers/soundfont/cadence-gm) bank).
   </Step>
   <Step title="Try it in Play mode">
     Enter Play mode and look at the Inspector. A panel shows the synth's name, sample rate, active voices and output peak (for example `OPL FM @ 48000 Hz   voices 3   peak 0.41`), a **Test channel** slider (1–16), a **Program** slider with a **Set** button and the General MIDI name of the program, **Play C major chord** / **Release chord**, and **All notes off**. No code needed to hear your patch.
@@ -25,7 +25,7 @@ icon: "speaker"
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| **Synthesizer** | `SynthesizerAsset` | none (Sonority GM) | The synthesizer to host. Empty = the built-in General MIDI SoundFont synth. If the asset fails to create a synth, the component logs why and uses that GM synth instead. The GM bank is generated once per session (about a second; the first use waits unless `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` ran earlier). |
+| **Synthesizer** | `SynthesizerAsset` | none (Cadence GM) | The synthesizer to host. Empty = the built-in General MIDI SoundFont synth. If the asset fails to create a synth, the component logs why and uses that GM synth instead. The GM bank is generated once per session (about a second; the first use waits unless `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` ran earlier). |
 | **Spatialize** | `bool` | off | Multiply the synth by the AudioSource's signal so the AudioSource's 3D rolloff, spatial blend and panning apply. The AudioSource's volume applies either way. See [below](#2d-or-3d-the-spatialize-switch). |
 | **Volume** | `float` 0–2 | 1 | Output gain applied to the synth. |
 | **Bus** | `SoundBus` | none | Optional [bus](/sound-effects/buses-and-ducking): its effective volume (parents, mute, solo, ducking) is applied to the output, and the bus counts as active while the source is producing sound. Use this *or* a `SoundBusRouting`, not both. |
@@ -33,7 +33,7 @@ icon: "speaker"
 
 ## How it drives the AudioSource
 
-Unity only calls `OnAudioFilterRead` on a GameObject whose AudioSource is playing. So when the component is enabled it gives the AudioSource a generated looping clip of constant 1.0 (the "Sonority Synth Carrier"), turns the source's own Play On Awake off and Loop on, and starts it. On every audio buffer it then renders the synth and writes it into Unity's buffer.
+Unity only calls `OnAudioFilterRead` on a GameObject whose AudioSource is playing. So when the component is enabled it gives the AudioSource a generated looping clip of constant 1.0 (the "Cadence Synth Carrier"), turns the source's own Play On Awake off and Loop on, and starts it. On every audio buffer it then renders the synth and writes it into Unity's buffer.
 
 ```mermaid
 flowchart LR
@@ -67,7 +67,7 @@ Don't assign your own clip to that AudioSource; the component replaces it. When 
 </Columns>
 
 ```csharp SpatialSynth.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class SpatialSynth : MonoBehaviour
@@ -116,8 +116,8 @@ All MIDI methods are **thread-safe** and normally called from the main thread. M
 
 ```csharp ChimeInstrument.cs
 using System.Collections;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 [RequireComponent(typeof(SynthesizerSource))]
@@ -183,7 +183,7 @@ A source's engine doesn't raise beat events, and nothing reads its song-event qu
 
 ### Live input from devices or other code
 
-Sonority doesn't read hardware MIDI ports itself, but anything that can produce MIDI bytes can play a `SynthesizerSource`: a MIDI input plugin, the Input System mapping keys to notes, a network stream, a rhythm-game chart. Turn each incoming message into a `MidiMessage` and call `Send`:
+Cadence doesn't read hardware MIDI ports itself, but anything that can produce MIDI bytes can play a `SynthesizerSource`: a MIDI input plugin, the Input System mapping keys to notes, a network stream, a rhythm-game chart. Turn each incoming message into a `MidiMessage` and call `Send`:
 
 ```csharp
 void OnMidiBytes(byte status, byte data1, byte data2) => synth.Send(new MidiMessage(status, data1, data2));
@@ -205,7 +205,7 @@ void OnMidiSysEx(byte[] message) => synth.SendSysEx(message);
 Because a rebuild produces a fresh synth at power-on defaults, re-send your setup in `SynthesizerCreated`:
 
 ```csharp SourceSetup.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class SourceSetup : MonoBehaviour

@@ -1,8 +1,8 @@
 using System;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.LA;
 
-namespace StefanWebb.Sound.Tests.LA
+namespace StefanWebb.Cadence.Tests.LA
 {
     /// <summary>Helpers shared by the LA synthesizer tests.</summary>
     internal static class LATestUtil

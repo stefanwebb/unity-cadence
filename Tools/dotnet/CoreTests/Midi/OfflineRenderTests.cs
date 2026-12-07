@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using System.Linq;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synthesis;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     public class OfflineRenderTests
     {

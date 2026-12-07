@@ -1,18 +1,18 @@
 ---
 title: "Demo scenes"
 sidebarTitle: "Overview"
-description: "Eight playable Unity scenes that show off every part of Sonority: sound effects, the event bus, a MIDI jukebox, a synth playground and three adaptive-music demos."
+description: "Eight playable Unity scenes that show off every part of Cadence: sound effects, the event bus, a MIDI jukebox, a synth playground and three adaptive-music demos."
 icon: "play"
 ---
 
-Reading about game audio only gets you so far. The Sonority repository includes **eight playable scenes** that show every system working in a small game. You can walk an arena full of sound, play a DX7 from your computer keyboard, and hear the music follow you around a harbour town. Every scene explains itself on screen and shows you what the engine is doing while it plays.
+Reading about game audio only gets you so far. The Cadence repository includes **eight playable scenes** that show every system working in a small game. You can walk an arena full of sound, play a DX7 from your computer keyboard, and hear the music follow you around a harbour town. Every scene explains itself on screen and shows you what the engine is doing while it plays.
 
-<Frame caption="The Sonority Demo Hub. An original ambient loop, Nebula Drift, plays behind a 3D ring that reacts to its spectrum. Click a card to open a demo.">
-  <img src="/images/demos/sonority-demo-hub.jpg" alt="The Sonority Demo Hub: a title, seven demo cards and a ring of spectrum bars on a neon grid" />
+<Frame caption="The Cadence Demo Hub. An original ambient loop, Nebula Drift, plays behind a 3D ring that reacts to its spectrum. Click a card to open a demo.">
+  <img src="/images/demos/cadence-demo-hub.jpg" alt="The Cadence Demo Hub: a title, seven demo cards and a ring of spectrum bars on a neon grid" />
 </Frame>
 
 <Info>
-  The demos live in the Unity project that hosts the package, in `Assets/Sonority Demos`. They are **not** part of `com.stefanwebb.sound`, so installing Sonority from git doesn't import them. Clone the repository to run them. The demos use URP, the Input System, UI Toolkit and [Zero-Alloc Events](https://github.com/stefanwebb/unity-events). The package itself depends on none of these.
+  The demos live in the Unity project that hosts the package, in `Assets/Cadence Demos`. They are **not** part of `com.stefanwebb.cadence`, so installing Cadence from git doesn't import them. Clone the repository to run them. The demos use URP, the Input System, UI Toolkit and [Zero-Alloc Events](https://github.com/stefanwebb/unity-events). The package itself depends on none of these.
 </Info>
 
 ## The scenes
@@ -56,7 +56,7 @@ Reading about game audio only gets you so far. The Sonority repository includes 
     In Unity Hub, choose **Add > Add project from disk**, pick the cloned folder and open it with **Unity 6000.6** or later. The project was last saved with 6000.6.8f1. The first import takes a few minutes, because Unity has to import the synth banks, songs and generated audio.
   </Step>
   <Step title="Open the hub" icon="layout-grid">
-    In the Project window, open `Assets/Sonority Demos/Scenes/Sonority Demo Hub.unity` and press **Play**.
+    In the Project window, open `Assets/Cadence Demos/Scenes/Cadence Demo Hub.unity` and press **Play**.
   </Step>
   <Step title="Pick a demo" icon="mouse-pointer-click">
     Click a card. Each scene has a header with a back button, side panels with live readouts, and a footer that lists its keys. Press <kbd>Esc</kbd> to return to the hub at any time.
@@ -64,16 +64,16 @@ Reading about game audio only gets you so far. The Sonority repository includes 
 </Steps>
 
 <Callout icon="lightbulb">
-  You can also open any scene in `Assets/Sonority Demos/Scenes` and press Play directly. The scene's `DemoShell` creates a configured Sound Manager, the buses and an EventSystem if none exist, so every scene runs on its own.
+  You can also open any scene in `Assets/Cadence Demos/Scenes` and press Play directly. The scene's `DemoShell` creates a configured Sound Manager, the buses and an EventSystem if none exist, so every scene runs on its own.
 </Callout>
 
 ### Scene files
 
-All eight scenes are in `Assets/Sonority Demos/Scenes`. They're added to **Build Settings** in this order, with the hub first:
+All eight scenes are in `Assets/Cadence Demos/Scenes`. They're added to **Build Settings** in this order, with the hub first:
 
 | # | Scene file | Demo |
 | --- | --- | --- |
-| 0 | `Sonority Demo Hub.unity` | The hub (this page) |
+| 0 | `Cadence Demo Hub.unity` | The hub (this page) |
 | 1 | `Sound Effects Playground.unity` | [Sound Effects Playground](/demos/sound-effects) |
 | 2 | `Event Bus Integration.unity` | [Event Bus Integration](/demos/event-bus) |
 | 3 | `MIDI Jukebox.unity` | [MIDI Jukebox](/demos/midi-jukebox) |
@@ -129,10 +129,10 @@ Each scene's footer lists its own keys, and so does each demo page in these docs
 
 ## Watch the engine work
 
-The scenes show their own live readouts, but Sonority's Editor tools work in them too. Leave these open while a demo plays:
+The scenes show their own live readouts, but Cadence's Editor tools work in them too. Leave these open while a demo plays:
 
-- **Window > Sonority > Voice Monitor** lists every active voice with its sound event, bus, priority and position. See [Voice monitor](/sound-effects/voice-monitor).
-- **Window > Sonority > Music Debugger** works with the three music demos. Pick a player to see its cue or state, the pending transition, the bar and beat, layer volumes, parameters and hooks, and change them yourself.
+- **Window > Cadence > Voice Monitor** lists every active voice with its sound event, bus, priority and position. See [Voice monitor](/sound-effects/voice-monitor).
+- **Window > Cadence > Music Debugger** works with the three music demos. Pick a player to see its cue or state, the pending transition, the bar and beat, layer volumes, parameters and hooks, and change them yourself.
 - **Window > Analysis > Event Bus Debugger** shows every event type, its subscribers and how often it was raised. Try it in the [Event Bus Integration](/demos/event-bus) and [Adaptive Overworld](/demos/adaptive-overworld) scenes.
 
 ## How the scenes are made
@@ -141,17 +141,17 @@ The scenes are **generated from code**, so don't edit them by hand. Change the b
 
 <Steps>
   <Step title="Rebuild from the menu">
-    Choose **Tools > Sonority > Rebuild Demo Scenes**. The builder creates the shared assets, builds each scene from code, saves it to `Assets/Sonority Demos/Scenes`, adds the scenes to Build Settings with the hub first, and opens the hub.
+    Choose **Tools > Cadence > Rebuild Demo Scenes**. The builder creates the shared assets, builds each scene from code, saves it to `Assets/Cadence Demos/Scenes`, adds the scenes to Build Settings with the hub first, and opens the hub.
   </Step>
   <Step title="Or rebuild in batch mode">
     ```bash
-    Unity -batchmode -projectPath . -executeMethod Sonority.Demos.Editor.DemoSceneBuilder.BuildAllBatch
+    Unity -batchmode -projectPath . -executeMethod Cadence.Demos.Editor.DemoSceneBuilder.BuildAllBatch
     ```
     The batch entry point exits with code `1` if anything fails.
   </Step>
 </Steps>
 
-The builder writes the shared assets to `Assets/Sonority Demos/Generated`:
+The builder writes the shared assets to `Assets/Cadence Demos/Generated`:
 
 - The bus hierarchy. **Master** is the parent of **Music**, **SFX**, **UI**, **Ambience** and **Voice**. Voice ducks Music by 15 dB and Ambience by 8 dB.
 - The Sound Manager prefab.
@@ -159,16 +159,16 @@ The builder writes the shared assets to `Assets/Sonority Demos/Generated`:
 - Every `SoundEvent`, synth asset and song used by the scenes.
 - Materials, the post-processing profile and the UI panel settings.
 
-The music assets in `Assets/Sonority Demos/Music` are the exception. The compositions, state profiles, stems, stingers and prefabs were authored once and are used as they are.
+The music assets in `Assets/Cadence Demos/Music` are the exception. The compositions, state profiles, stems, stingers and prefabs were authored once and are used as they are.
 
 ```text
-Assets/Sonority Demos/
+Assets/Cadence Demos/
 ├── Scenes/          the eight generated scenes
 ├── Editor/          DemoSceneBuilder and one DemoScene*.cs builder per scene
 ├── Scripts/         runtime MonoBehaviours: one controller per scene, shared UI and visuals
 ├── Generated/       buses, sound events, sfxr clips, synths, songs (rebuilt by the menu item)
 ├── Music/           adaptive-music compositions, state profiles, stems and stingers
-├── UI/              SonorityDemo.uss
+├── UI/              CadenceDemo.uss
 └── Tests/           DemoSmokeTests.cs
 ```
 
@@ -179,7 +179,7 @@ Most of the logic lives in one controller per scene under `Scripts/`. The UI is 
 `Tests/DemoSmokeTests.cs` is a play-mode test. It loads every scene, drives it through a short auto-pilot, fails on any logged error and saves screenshots to `Logs/DemoScreenshots/`. The screenshots in these docs come from that test.
 
 ```bash
-Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter Sonority.Demos.Tests
+Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter Cadence.Demos.Tests
 ```
 
 Leave out `-nographics` if you want the screenshots.

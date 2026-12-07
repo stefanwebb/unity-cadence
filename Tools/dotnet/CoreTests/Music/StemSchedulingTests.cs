@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Music;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Music
+namespace StefanWebb.Cadence.Tests.Music
 {
     public class StemSchedulingTests
     {

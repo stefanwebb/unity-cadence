@@ -34,7 +34,7 @@ The demo project ships an original overworld theme, *Wide Fields*, written for l
 | `danger` | 5 low horns · 6 tremolo strings | 5 horns · 6 tremolo strings |
 | `night` | 7 celesta · 8 soft choir | (silent: no channels 7–8) |
 
-The mix lives in the **Overworld States** profile (`Assets/Sonority Demos/Music/Overworld`):
+The mix lives in the **Overworld States** profile (`Assets/Cadence Demos/Music/Overworld`):
 
 | State | Priority | Kind | base | melody | riding | danger | night | Fade | Song |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -83,10 +83,10 @@ gantt
 
 <Steps>
   <Step title="Drop in the prefab">
-    Drag `Assets/Sonority Demos/Music/Prefabs/Overworld Layered Music.prefab` into a scene and enter Play Mode. It's a `MidiPlayer` with a `LayeredMusicPlayer` using the Overworld States profile and the songs `overworld` and `battle`.
+    Drag `Assets/Cadence Demos/Music/Prefabs/Overworld Layered Music.prefab` into a scene and enter Play Mode. It's a `MidiPlayer` with a `LayeredMusicPlayer` using the Overworld States profile and the songs `overworld` and `battle`.
   </Step>
   <Step title="Open the Music Debugger">
-    **Window > Sonority > Music Debugger** lists the states as buttons (click to set the base state, toggle to stack an overlay), a live bar per layer showing its current and target volume, sliders for `danger` and `speed`, and all 16 channels with their volumes and level meters.
+    **Window > Cadence > Music Debugger** lists the states as buttons (click to set the base state, toggle to stack an overlay), a live bar per layer showing its current and target volume, sliders for `danger` and `speed`, and all 16 channels with their volumes and level meters.
   </Step>
   <Step title="Play with it">
     Set **Riding**, toggle **Night** on, drag `danger` up, then toggle **Battle**: the music switches to the battle variation at the next bar line, at the same bar, with the same layers up. Toggle Battle off and the fields return.
@@ -100,10 +100,10 @@ gantt
     Put each layer's instruments on their own MIDI channels and make every combination sound finished on its own: the base layer alone should already be music.
   </Step>
   <Step title="Create a state profile">
-    **Create > Sonority > Music > Music State Profile**. Add the **Layers**, then the **States** with their layer volumes, then **Parameters** and **Mappings**. The inspector has a **States × layers** grid for editing the whole mix at a glance, warns about duplicate names, unknown layers and a missing initial state, and has a **Preview the mix** panel: pick a state, drag the parameter sliders, and see the resolved volume of every layer right in the Inspector.
+    **Create > Cadence > Music > Music State Profile**. Add the **Layers**, then the **States** with their layer volumes, then **Parameters** and **Mappings**. The inspector has a **States × layers** grid for editing the whole mix at a glance, warns about duplicate names, unknown layers and a missing initial state, and has a **Preview the mix** panel: pick a state, drag the parameter sliders, and see the resolved volume of every layer right in the Inspector.
   </Step>
   <Step title="Add the player">
-    **Add Component > Sonority > Music > Layered Music Player** (it adds a `MidiPlayer`). Assign the profile, add your **Songs** with an id each, and under **Layer Channels** list the zero-based MIDI channels of every layer. Channels that belong to no layer always play at full volume. The inspector warns about layers without channels.
+    **Add Component > Cadence > Music > Layered Music Player** (it adds a `MidiPlayer`). Assign the profile, add your **Songs** with an id each, and under **Layer Channels** list the zero-based MIDI channels of every layer. Channels that belong to no layer always play at full volume. The inspector warns about layers without channels.
   </Step>
   <Step title="Drive it">
     Call `SetState`, `SetStateActive` and `SetParameter` from gameplay, or go through the [Music Director](/adaptive-music/overview#the-music-director) and the [event bus](/events/music-events#adaptive-music-events).
@@ -191,7 +191,7 @@ Parameters are continuous game values, like distance to the nearest enemy or the
 Several mappings can target one layer; they apply in order. Curves are Unity `AnimationCurve`s (x = parameter value, y = volume 0–1). In the Overworld profile, `speed` uses **Max** on `riding`, so galloping fast brings the rhythm section in even in the Explore state; in the **Dungeon States** profile, `tension` uses **Max** to bring the tension layer in and **Multiply** to thin the bell melody to 40 %.
 
 ```csharp ThreatToMusic.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class ThreatToMusic : MonoBehaviour
@@ -243,8 +243,8 @@ States can also change **tempo** (gliding over the fade, through `MidiPlayer.Tem
 The state logic is the engine-free [`MusicStateMachine`](/api-reference/core/music#musicstatemachine), so you can drive any mixer with it, in Unity or out:
 
 ```csharp MiniLayers.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Music;
 using UnityEngine;
 
 public sealed class MiniLayers : MonoBehaviour

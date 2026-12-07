@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c0a86fae46824f9bae9d913426f3ef7, type: 3}
+  m_Name: Section Whoosh
+  m_EditorClassIdentifier: StefanWebb.Cadence::StefanWebb.Cadence.SoundEvent
+  entries:
+  - clip: {fileID: 0}
+    sfxr: {fileID: 11400000, guid: adb95ab3f4a23435ebfa13afcef92766, type: 2}
+    weight: 1
+    volume: 1
+    semitones: 0
+  playbackMode: 1
+  volume: {x: 1, y: 1}
+  pitch: {x: 1, y: 1}
+  semitones: {x: 0, y: 0}
+  delay: {x: 0, y: 0}
+  loop: 0
+  fadeIn: 0
+  fadeOut: 0.05
+  priority: 70
+  maxInstances: 0
+  stealPolicy: 0
+  cooldown: 0
+  spatialMode: 0
+  spatialBlend: 1
+  minDistance: 1
+  maxDistance: 50
+  rolloff: 0
+  customRolloff:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  dopplerLevel: 1
+  spread: 0
+  stereoPan: 0
+  reverbZoneMix: 1
+  bus: {fileID: 11400000, guid: cfa22a7a866614979bfc18c9dcc7a31b, type: 2}
+  mixerGroup: {fileID: 0}
+  ignoreListenerPause: 0

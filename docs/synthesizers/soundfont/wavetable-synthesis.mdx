@@ -5,7 +5,7 @@ description: "How 90s 'wavetable' sound cards turned short recordings into whole
 icon: "graduation-cap"
 ---
 
-Put a General MIDI file on a mid-90s PC and the box on the shelf decided what you heard. A cheap card gave you buzzy FM. A card that said **"wavetable"** on the box gave you something that sounded like real pianos, real strings and a real drum kit. This page explains how those cards worked, why the SoundFont format became the lingua franca of sampled instruments, and how Sonority's SoundFont sampler follows the same ideas.
+Put a General MIDI file on a mid-90s PC and the box on the shelf decided what you heard. A cheap card gave you buzzy FM. A card that said **"wavetable"** on the box gave you something that sounded like real pianos, real strings and a real drum kit. This page explains how those cards worked, why the SoundFont format became the lingua franca of sampled instruments, and how Cadence's SoundFont sampler follows the same ideas.
 
 ## Two meanings of "wavetable"
 
@@ -20,7 +20,7 @@ The word means different things depending on who you ask, and both meanings are 
   </Card>
 </Columns>
 
-Sonority's SoundFont sampler is the second kind. When this documentation says "wavetable" in the SoundFont context, it means sample playback.
+Cadence's SoundFont sampler is the second kind. When this documentation says "wavetable" in the SoundFont context, it means sample playback.
 
 ## A short history
 
@@ -202,13 +202,13 @@ flowchart LR
 A few behaviours were left loose by the specification or were defined by what the original hardware did, and players differ slightly as a result. A bank tuned on one player can sound a little louder, darker or wetter on another. If a bank sounds off, compare it in a second player before blaming the bank.
 </Warning>
 
-## How Sonority does it
+## How Cadence does it
 
-Sonority's SoundFont sampler is a full SoundFont 2 player in the engine-free core, implementing `ISynthesizer` on top of `SynthesizerBase`. It reads the RIFF structure, walks presets and instruments, applies generators and the default modulators, and runs each voice through the envelopes, LFOs, filter and effects sends described above, on Unity's audio thread with no allocations.
+Cadence's SoundFont sampler is a full SoundFont 2 player in the engine-free core, implementing `ISynthesizer` on top of `SynthesizerBase`. It reads the RIFF structure, walks presets and instruments, applies generators and the default modulators, and runs each voice through the envelopes, LFOs, filter and effects sends described above, on Unity's audio thread with no allocations.
 
 <Columns cols={2}>
-  <Card title="Zero assets with Sonority GM" icon="sparkles" href="/synthesizers/soundfont/sonority-gm">
-    The package ships with **Sonority GM**, a General MIDI bank whose every sample is **generated procedurally** by code. MIDI plays the moment you add a player, and because nothing in it was recorded or copied, it is original and free to ship in your game.
+  <Card title="Zero assets with Cadence GM" icon="sparkles" href="/synthesizers/soundfont/cadence-gm">
+    The package ships with **Cadence GM**, a General MIDI bank whose every sample is **generated procedurally** by code. MIDI plays the moment you add a player, and because nothing in it was recorded or copied, it is original and free to ship in your game.
   </Card>
   <Card title="Your own instruments" icon="waves" href="/synthesizers/soundfont/wave-soundbanks">
     **Wave soundbanks** let you build instruments from your own AudioClips in the Inspector, with key ranges, velocity layers, root keys and loops: the same model as an `.sf2`, without leaving Unity.
@@ -222,5 +222,5 @@ Sonority's SoundFont sampler is a full SoundFont 2 player in the engine-free cor
 </Columns>
 
 <Note>
-Why generate a bank rather than bundle one? Most well-known GM SoundFonts are either too large to ship in a package or come with licence terms that are hard to pass on to every game that uses Sonority. A procedural bank sidesteps both: it is built from code rather than recordings, so it adds little to your package and carries no third-party rights.
+Why generate a bank rather than bundle one? Most well-known GM SoundFonts are either too large to ship in a package or come with licence terms that are hard to pass on to every game that uses Cadence. A procedural bank sidesteps both: it is built from code rather than recordings, so it adds little to your package and carries no third-party rights.
 </Note>

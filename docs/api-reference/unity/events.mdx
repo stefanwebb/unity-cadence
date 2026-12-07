@@ -1,15 +1,15 @@
 ---
 title: "Event bus integration API"
 sidebarTitle: "Events"
-description: "Reference for StefanWebb.Sound.Events: sound, MIDI and music requests and notifications, SoundOnEvent<TEvent>, SoundEventTrigger, EventSoundMap, the MIDI and music bridges, MusicEventMap and the event member readers."
+description: "Reference for StefanWebb.Cadence.Events: sound, MIDI and music requests and notifications, SoundOnEvent<TEvent>, SoundEventTrigger, EventSoundMap, the MIDI and music bridges, MusicEventMap and the event member readers."
 icon: "radio-tower"
 ---
 
-Types in the `StefanWebb.Sound.Events` assembly, which compiles only when Zero-Alloc Events (`com.stefanwebb.events` 1.0.0 or later) is installed. Everything here runs on the <Badge color="teal">Main thread</Badge>.
+Types in the `StefanWebb.Cadence.Events` assembly, which compiles only when Zero-Alloc Events (`com.stefanwebb.events` 1.0.0 or later) is installed. Everything here runs on the <Badge color="teal">Main thread</Badge>.
 
 ```csharp
 using StefanWebb.Events;        // IEvent, EventBus
-using StefanWebb.Sound.Events;  // this page
+using StefanWebb.Cadence.Events;  // this page
 ```
 
 | Type | Kind | Summary |
@@ -46,7 +46,7 @@ using StefanWebb.Sound.Events;  // this page
 | [`EventMembers`](#eventmembers) | static class | Builds cached member readers. |
 | [`EventPosition<TEvent>`](#eventposition) | static class | Cached position reader per event type. |
 
-Supporting types that live in the main `StefanWebb.Sound` assembly (so they serialize even without the event bus) are listed at the end: [`SerializableTypeReference`](#serializabletypereference), [`TypeReferenceFilterAttribute`](#typereferencefilterattribute), [`EventFieldFilter`](#eventfieldfilter) and [`FilterOperator`](#filteroperator).
+Supporting types that live in the main `StefanWebb.Cadence` assembly (so they serialize even without the event bus) are listed at the end: [`SerializableTypeReference`](#serializabletypereference), [`TypeReferenceFilterAttribute`](#typereferencefilterattribute), [`EventFieldFilter`](#eventfieldfilter) and [`FilterOperator`](#filteroperator).
 
 Guides: [Request events](/events/request-events), [SoundOnEvent&lt;TEvent&gt;](/events/sound-on-event), [Designer event sounds](/events/designer-event-sounds), [Music notifications](/events/music-events).
 
@@ -218,7 +218,7 @@ public enum SoundPositionMode
 ### SoundEventTrigger
 
 ```csharp
-[AddComponentMenu("Sonority/Sound Event Trigger")]
+[AddComponentMenu("Cadence/Sound Event Trigger")]
 public sealed class SoundEventTrigger : MonoBehaviour
 ```
 
@@ -253,7 +253,7 @@ public sealed class EventSoundBinding
 ### EventSoundMap
 
 ```csharp
-[CreateAssetMenu(menuName = "Sonority/Event Sound Map", fileName = "New Event Sound Map", order = 1120)]
+[CreateAssetMenu(menuName = "Cadence/Event Sound Map", fileName = "New Event Sound Map", order = 1120)]
 public sealed class EventSoundMap : ScriptableObject
 ```
 
@@ -296,7 +296,7 @@ Optional interface for event structs that happen at a place. Sounds bound to suc
 ### MidiPlayerEventBridge
 
 ```csharp
-[AddComponentMenu("Sonority/Events/MIDI Player Event Bridge")]
+[AddComponentMenu("Cadence/Events/MIDI Player Event Bridge")]
 [RequireComponent(typeof(MidiPlayer))]
 [DisallowMultipleComponent]
 public sealed class MidiPlayerEventBridge : MonoBehaviour
@@ -363,7 +363,7 @@ var sub = EventBus.SubscribeTo((ref MusicBar e) => Debug.Log($"Bar {e.Bar + 1}")
 ### MusicEventBridge
 
 ```csharp
-[AddComponentMenu("Sonority/Events/Music Event Bridge")]
+[AddComponentMenu("Cadence/Events/Music Event Bridge")]
 [RequireComponent(typeof(MusicDirector))]
 [DisallowMultipleComponent]
 public sealed class MusicEventBridge : MonoBehaviour
@@ -384,7 +384,7 @@ All three are also exposed as properties (`HandleRequests`, `RaiseNotifications`
 ### MusicEventMap
 
 ```csharp
-[AddComponentMenu("Sonority/Events/Music Event Map")]
+[AddComponentMenu("Cadence/Events/Music Event Map")]
 public sealed class MusicEventMap : MonoBehaviour
 ```
 
@@ -577,9 +577,9 @@ Per-event-type cache of the position reader.
 
 ---
 
-## Supporting types in StefanWebb.Sound
+## Supporting types in StefanWebb.Cadence
 
-These live in the main `StefanWebb.Sound` assembly (namespace `StefanWebb.Sound`), so components and the Sound Manager can serialize them whether or not the event bus is installed.
+These live in the main `StefanWebb.Cadence` assembly (namespace `StefanWebb.Cadence`), so components and the Sound Manager can serialize them whether or not the event bus is installed.
 
 ### SerializableTypeReference
 

@@ -13,7 +13,7 @@ Physics objects should sound as heavy as they look. This recipe plays an impact 
 
 ## The no-code version
 
-For a single sound, a [Sound Emitter](/sound-effects/emitters) already does impact scaling. On the physics object, add **Component > Sonority > Sound Emitter**, assign an impact sound event and set:
+For a single sound, a [Sound Emitter](/sound-effects/emitters) already does impact scaling. On the physics object, add **Component > Cadence > Sound Emitter**, assign an impact sound event and set:
 
 | Field | Value |
 | --- | --- |
@@ -37,13 +37,13 @@ The sound plays at the contact point. Read on for impulse-based scaling, pitch a
     - **Cooldown** 0.03 s
   </Step>
   <Step title="Map surfaces to impacts">
-    Create a **Surface Sound Map** (**Create > Sonority > Surface Sound Map**). Add a surface per physics material (or tag, or terrain layer) and fill in its **Impact** sound. If you already use the map for [footsteps](/sound-effects/footsteps), reuse it: impacts fall back to the footstep sound when a surface has no impact sound.
+    Create a **Surface Sound Map** (**Create > Cadence > Surface Sound Map**). Add a surface per physics material (or tag, or terrain layer) and fill in its **Impact** sound. If you already use the map for [footsteps](/sound-effects/footsteps), reuse it: impacts fall back to the footstep sound when a surface has no impact sound.
   </Step>
   <Step title="Add the ImpactSound script">
     Add this component to every dynamic object that should make a sound when it hits something:
 
     ```csharp ImpactSound.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
 
     /// <summary>Plays an impact sound scaled by collision impulse, chosen by the surface that was hit.</summary>

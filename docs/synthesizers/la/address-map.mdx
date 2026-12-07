@@ -33,7 +33,7 @@ This is the reference for the LA synth's parameter memory: the addresses it impl
 
 ## Addresses
 
-A Roland address is three 7-bit bytes, written `aa bb cc`. Sonority's API packs them into one integer:
+A Roland address is three 7-bit bytes, written `aa bb cc`. Cadence's API packs them into one integer:
 
 ```text
 packed = (aa << 14) | (bb << 7) | cc        e.g. 10 00 16  →  0x40016

@@ -1,10 +1,10 @@
 using System;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.LA;
 using Xunit;
-using static StefanWebb.Sound.Tests.LA.LATestUtil;
+using static StefanWebb.Cadence.Tests.LA.LATestUtil;
 
-namespace StefanWebb.Sound.Tests.LA
+namespace StefanWebb.Cadence.Tests.LA
 {
     public class LASynthesisTests
     {

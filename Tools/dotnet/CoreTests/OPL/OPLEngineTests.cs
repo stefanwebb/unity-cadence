@@ -1,8 +1,8 @@
 using System;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Synths.OPL;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.OPL
+namespace StefanWebb.Cadence.Tests.OPL
 {
     public class OPLEngineTests
     {

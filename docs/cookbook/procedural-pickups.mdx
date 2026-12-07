@@ -14,7 +14,7 @@ This recipe designs pickup sounds in the SFX Generator, then mutates them slight
 
 <Steps>
   <Step title="Generate">
-    Open **Window > Sonority > SFX Generator** and click **Pickup / Coin** until you hear something close. Use **Again: Pickup / Coin** to stay in the family.
+    Open **Window > Cadence > SFX Generator** and click **Pickup / Coin** until you hear something close. Use **Again: Pickup / Coin** to stay in the family.
   </Step>
   <Step title="Refine">
     A good coin is short and bright: **Sustain** around 0.05 to 0.1 s, **Decay** 0.2 to 0.3 s, a **Change Amount** (arpeggio) jump up of a fourth or fifth, and a little **Punch**. Keep **Volume** around 0.5; leave headroom for combos and other sounds.
@@ -42,8 +42,8 @@ At this point `coinEvent.Play()` already works. The rest of the recipe adds vari
     Generate the variations at runtime from one designed sound. Change `variations` or `mutation` in the Inspector and you get a new family, with no extra assets:
 
     ```csharp PickupSounds.cs
-    using StefanWebb.Sound;
-    using StefanWebb.Sound.Sfxr;
+    using StefanWebb.Cadence;
+    using StefanWebb.Cadence.Sfxr;
     using UnityEngine;
 
     /// <summary>
@@ -131,8 +131,8 @@ Chained pickups that climb a scale are one of the most satisfying sounds in game
 With a sound event instead of generated clips, pass the pitch as the per-play multiplier; the event's own randomization still applies on top:
 
 ```csharp CoinCombo.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Sfxr;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Sfxr;
 using UnityEngine;
 
 public class CoinCombo : MonoBehaviour

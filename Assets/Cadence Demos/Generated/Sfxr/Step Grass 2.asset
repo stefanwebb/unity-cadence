@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9aba7e7ee3ebd4e5788a449a92a9836c, type: 3}
+  m_Name: Step Grass 2
+  m_EditorClassIdentifier: StefanWebb.Cadence::StefanWebb.Cadence.SfxrClipAsset
+  parameters:
+    waveType: 3
+    attackTime: 0.0030829632
+    sustainTime: 0.05283113
+    sustainPunch: 0.1
+    decayTime: 0.2
+    startFrequency: 0.16852187
+    minFrequency: 0
+    slide: -0.09330969
+    deltaSlide: 0
+    vibratoDepth: 0
+    vibratoSpeed: 0
+    arpeggioMod: 0
+    arpeggioSpeed: 0
+    squareDuty: 0
+    dutySweep: 0
+    repeatSpeed: 0
+    phaserOffset: 0
+    phaserSweep: 0
+    lowPassCutoff: 0.65
+    lowPassSweep: -0.23729283
+    lowPassResonance: 0.20691054
+    highPassCutoff: 0.25
+    highPassSweep: 0
+    volume: 0.42
+    seed: 1960002043
+  sampleRate: 44100
+  generateOnLoad: 1

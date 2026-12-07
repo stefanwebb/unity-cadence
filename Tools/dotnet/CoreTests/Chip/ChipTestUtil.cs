@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.Chip;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.Chip;
+using StefanWebb.Cadence.Synthesis;
 
-namespace StefanWebb.Sound.Tests.Chip
+namespace StefanWebb.Cadence.Tests.Chip
 {
     /// <summary>Helpers for chip synth tests: spectra, single-instrument synths and scheduled MIDI rendering.</summary>
     public static class ChipTestUtil

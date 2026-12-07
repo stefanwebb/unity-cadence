@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 using Xunit;
-using static StefanWebb.Sound.Tests.Midi.MidiTestUtil;
+using static StefanWebb.Cadence.Tests.Midi.MidiTestUtil;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     public class SequencerTests
     {

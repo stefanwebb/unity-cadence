@@ -5,11 +5,11 @@ description: "Reference for the Music Director, the interactive, layered and ste
 icon: "git-branch"
 ---
 
-The Unity components and assets of the adaptive music system. They live in the `StefanWebb.Sound` namespace of the `StefanWebb.Sound` assembly and wrap the engine-free logic in [`StefanWebb.Sound.Music`](/api-reference/core/music). The event-bus types (`SetMusicStateRequest`, `MusicBeat`, `MusicEventBridge`, `MusicEventMap`...) are in [Events](/api-reference/unity/events). Guides: [Adaptive music overview](/adaptive-music/overview).
+The Unity components and assets of the adaptive music system. They live in the `StefanWebb.Cadence` namespace of the `StefanWebb.Cadence` assembly and wrap the engine-free logic in [`StefanWebb.Cadence.Music`](/api-reference/core/music). The event-bus types (`SetMusicStateRequest`, `MusicBeat`, `MusicEventBridge`, `MusicEventMap`...) are in [Events](/api-reference/unity/events). Guides: [Adaptive music overview](/adaptive-music/overview).
 
 ```csharp
-using StefanWebb.Sound;        // components and assets on this page
-using StefanWebb.Sound.Music;  // MusicTiming, MusicPosition, PositionMapping, MusicCommand...
+using StefanWebb.Cadence;        // components and assets on this page
+using StefanWebb.Cadence.Music;  // MusicTiming, MusicPosition, PositionMapping, MusicCommand...
 ```
 
 All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
@@ -43,7 +43,7 @@ All members are <Badge color="teal">Main thread</Badge> unless stated otherwise.
 
 ### MusicDirector
 
-`public sealed class MusicDirector : MonoBehaviour, IMusicClockSource` · **Add Component > Sonority > Music > Music Director** · `[DefaultExecutionOrder(-50)]`
+`public sealed class MusicDirector : MonoBehaviour, IMusicClockSource` · **Add Component > Cadence > Music > Music Director** · `[DefaultExecutionOrder(-50)]`
 
 The music front door: routes every call to the active [`IMusicPlayer`](#imusicplayer), sends all music through the music bus, owns a [`StingerPlayer`](#stingerplayer) and exposes the active player's clock. Guide: [The Music Director](/adaptive-music/overview#the-music-director).
 
@@ -113,7 +113,7 @@ The common game-facing API of `InteractiveMusicPlayer`, `LayeredMusicPlayer` and
 
 ### MusicClock
 
-`public sealed class MusicClock : MonoBehaviour` · **Add Component > Sonority > Music > Music Clock** · `[DefaultExecutionOrder(100)]`
+`public sealed class MusicClock : MonoBehaviour` · **Add Component > Cadence > Music > Music Clock** · `[DefaultExecutionOrder(100)]`
 
 Musical time of any `IMusicClockSource`, with beat, bar and marker events raised in `Update` (frame-accurate) and DSP times for sample-accurate scheduling. Guide: [Beat clock](/adaptive-music/beat-clock).
 
@@ -157,7 +157,7 @@ Musical time of any `IMusicClockSource`, with beat, bar and marker events raised
 
 ### InteractiveMusicPlayer
 
-`public sealed class InteractiveMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Sonority > Music > Interactive Music Player** · `[RequireComponent(typeof(MidiPlayer))]` · `[DisallowMultipleComponent]`
+`public sealed class InteractiveMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Cadence > Music > Interactive Music Player** · `[RequireComponent(typeof(MidiPlayer))]` · `[DisallowMultipleComponent]`
 
 Plays an [`InteractiveSong`](#interactivesong) on the `MidiPlayer` next to it, through an [`InteractiveMusicEngine`](/api-reference/core/music#interactivemusicengine). Turns the `MidiPlayer`'s Play On Awake off; leave its Song empty. Guide: [Interactive MIDI](/adaptive-music/interactive-midi).
 
@@ -189,7 +189,7 @@ As an `IMusicPlayer`: `SetState(name)` and `SetStateActive(name, true)` request 
 
 ### InteractiveSong
 
-`public sealed class InteractiveSong : ScriptableObject` · **Create > Sonority > Music > Interactive Song**
+`public sealed class InteractiveSong : ScriptableObject` · **Create > Cadence > Music > Interactive Song**
 
 An interactive piece: MIDI cues, named parts, documented hooks, a transitions table and named commands. Markers can live in the MIDI files or in the cue definitions.
 
@@ -241,7 +241,7 @@ An interactive piece: MIDI cues, named parts, documented hooks, a transitions ta
 
 ### LayeredMusicPlayer
 
-`public sealed class LayeredMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Sonority > Music > Layered Music Player** · `[RequireComponent(typeof(MidiPlayer))]` · `[DisallowMultipleComponent]`
+`public sealed class LayeredMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Cadence > Music > Layered Music Player** · `[RequireComponent(typeof(MidiPlayer))]` · `[DisallowMultipleComponent]`
 
 Zelda-64-style vertical layering of a MIDI song: a [`MusicStateProfile`](#musicstateprofile)'s states and parameters fade groups of channels, scale the tempo, transpose, and switch songs on musical boundaries. Guide: [Layered MIDI](/adaptive-music/layered-midi).
 
@@ -275,7 +275,7 @@ Zelda-64-style vertical layering of a MIDI song: a [`MusicStateProfile`](#musics
 
 ### MusicStateProfile
 
-`public sealed class MusicStateProfile : ScriptableObject` · **Create > Sonority > Music > Music State Profile**
+`public sealed class MusicStateProfile : ScriptableObject` · **Create > Cadence > Music > Music State Profile**
 
 The adaptive mix definition shared by `LayeredMusicPlayer` and `StemMusicPlayer`. Guide: [States](/adaptive-music/layered-midi#states).
 
@@ -323,7 +323,7 @@ Methods: `LayerVolumeDefinition Find(string layer)`, `MusicState ToState()`.
 
 ### StemMusicPlayer
 
-`public sealed class StemMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Sonority > Music > Stem Music Player** · `[DisallowMultipleComponent]`
+`public sealed class StemMusicPlayer : MonoBehaviour, IMusicPlayer` · **Add Component > Cadence > Music > Stem Music Player** · `[DisallowMultipleComponent]`
 
 Plays a [`StemMusicSet`](#stemmusicset) in sync on the DSP clock (`PlayScheduled`/`SetScheduledEndTime`), with layer fades from an optional `MusicStateProfile` and horizontal re-sequencing through a [`SegmentScheduler`](/api-reference/core/music#segmentscheduler). Guide: [Stem music](/adaptive-music/stem-music).
 
@@ -354,7 +354,7 @@ Plays a [`StemMusicSet`](#stemmusicset) in sync on the DSP clock (`PlayScheduled
 
 ### StemMusicSet
 
-`public sealed class StemMusicSet : ScriptableObject` · **Create > Sonority > Music > Stem Music Set**
+`public sealed class StemMusicSet : ScriptableObject` · **Create > Cadence > Music > Stem Music Set**
 
 | Member | Description |
 | --- | --- |
@@ -375,7 +375,7 @@ Plays a [`StemMusicSet`](#stemmusicset) in sync on the DSP clock (`PlayScheduled
 
 ### MusicStinger
 
-`public sealed class MusicStinger : ScriptableObject` · **Create > Sonority > Music > Stinger**
+`public sealed class MusicStinger : ScriptableObject` · **Create > Cadence > Music > Stinger**
 
 A short musical one-shot played over the music. Guide: [Stingers](/adaptive-music/stingers).
 
@@ -398,7 +398,7 @@ A short musical one-shot played over the music. Guide: [Stingers](/adaptive-musi
 
 ### StingerPlayer
 
-`public sealed class StingerPlayer : MonoBehaviour` · **Add Component > Sonority > Music > Stinger Player** · `[DisallowMultipleComponent]`
+`public sealed class StingerPlayer : MonoBehaviour` · **Add Component > Cadence > Music > Stinger Player** · `[DisallowMultipleComponent]`
 
 Schedules stingers with `PlayScheduled` at the music's next boundary (from any `IMusicClockSource`) and ducks a bus while they play.
 

@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c0a86fae46824f9bae9d913426f3ef7, type: 3}
+  m_Name: Clanks
+  m_EditorClassIdentifier: StefanWebb.Cadence::StefanWebb.Cadence.SoundEvent
+  entries:
+  - clip: {fileID: 8300000, guid: 08e97e7834d5c43ccb62f964412559c5, type: 3}
+    sfxr: {fileID: 0}
+    weight: 1
+    volume: 1
+    semitones: 0
+  - clip: {fileID: 8300000, guid: 843fa4cee8cb84472988f98f4718a492, type: 3}
+    sfxr: {fileID: 0}
+    weight: 1
+    volume: 1
+    semitones: 0
+  - clip: {fileID: 8300000, guid: 098b11145cd514e4db7e7aba6f4b8578, type: 3}
+    sfxr: {fileID: 0}
+    weight: 1
+    volume: 1
+    semitones: 0
+  playbackMode: 1
+  volume: {x: 0.4, y: 0.7}
+  pitch: {x: 0.8, y: 1.2}
+  semitones: {x: 0, y: 0}
+  delay: {x: 0, y: 0}
+  loop: 0
+  fadeIn: 0
+  fadeOut: 0.05
+  priority: 30
+  maxInstances: 0
+  stealPolicy: 0
+  cooldown: 0
+  spatialMode: 1
+  spatialBlend: 1
+  minDistance: 3
+  maxDistance: 40
+  rolloff: 0
+  customRolloff:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  dopplerLevel: 1
+  spread: 0
+  stereoPan: 0
+  reverbZoneMix: 1
+  bus: {fileID: 11400000, guid: 931403f0d1bca430bbd75bde2b5805dd, type: 2}
+  mixerGroup: {fileID: 0}
+  ignoreListenerPause: 0

@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using StefanWebb.Sound.Dsp;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Music;
-using StefanWebb.Sound.Synthesis;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Dsp;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Music;
+using StefanWebb.Cadence.Synthesis;
+using StefanWebb.Cadence.Synths.SoundFont;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Music.Compositions
+namespace StefanWebb.Cadence.Tests.Music.Compositions
 {
     /// <summary>The heavy offline renders run alone, so they do not skew timing-sensitive benchmarks of other areas.</summary>
     [CollectionDefinition(Name, DisableParallelization = true)]
@@ -20,15 +20,15 @@ namespace StefanWebb.Sound.Tests.Music.Compositions
 
     /// <summary>
     /// Builds the original demo compositions, checks them, writes the .mid files into
-    /// <c>Assets/Sonority Demos/Music</c> (only when their bytes change) and renders listening demos to
-    /// Tools/out. Audio stems for the stem player are rendered into <c>Assets/Sonority Demos/Music/Stems</c>
-    /// when they are missing or when the environment variable SONORITY_RENDER_STEMS=1 is set.
+    /// <c>Assets/Cadence Demos/Music</c> (only when their bytes change) and renders listening demos to
+    /// Tools/out. Audio stems for the stem player are rendered into <c>Assets/Cadence Demos/Music/Stems</c>
+    /// when they are missing or when the environment variable CADENCE_RENDER_STEMS=1 is set.
     /// </summary>
     [Collection(MusicRenderCollection.Name)]
     public class DemoMusicTests
     {
         internal static string RepoRoot => Path.GetFullPath(Path.Combine(TestUtil.OutDir, "..", ".."));
-        internal static string MusicDir => Path.Combine(RepoRoot, "Assets", "Sonority Demos", "Music");
+        internal static string MusicDir => Path.Combine(RepoRoot, "Assets", "Cadence Demos", "Music");
 
         /// <summary>Every demo MIDI file: relative path → builder.</summary>
         internal static List<(string Path, Func<MidiBuilder> Build)> AllSongs()
@@ -295,7 +295,7 @@ namespace StefanWebb.Sound.Tests.Music.Compositions
         public void Stems_AreRenderedTimeAligned()
         {
             var dir = Path.Combine(MusicDir, "Stems");
-            var force = Environment.GetEnvironmentVariable("SONORITY_RENDER_STEMS") == "1";
+            var force = Environment.GetEnvironmentVariable("CADENCE_RENDER_STEMS") == "1";
             long total = 0;
             foreach (var (fileName, song, channels) in StemPlan)
             {

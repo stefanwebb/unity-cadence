@@ -36,7 +36,7 @@ Menus feel unfinished without sound. This recipe wires UI sounds to the UI bus s
     For all of them: **Mode** 2D, **Priority** 90 to 100 (UI must never be stolen), and **Bus** UI or empty.
   </Step>
   <Step title="Set up the UI bus">
-    If you used **Create > Sonority > Bus Hierarchy**, you already have a UI bus. Assign it as the Sound Manager's **UI Bus**. Leaving the events' Bus empty means they follow the Sound Manager's choice.
+    If you used **Create > Cadence > Bus Hierarchy**, you already have a UI bus. Assign it as the Sound Manager's **UI Bus**. Leaving the events' Bus empty means they follow the Sound Manager's choice.
   </Step>
   <Step title="Trigger them">
     Pick one of the approaches below.
@@ -47,7 +47,7 @@ Menus feel unfinished without sound. This recipe wires UI sounds to the UI bus s
 
 <Tabs>
   <Tab title="No code (uGUI)">
-    1. Add **Component > Sonority > Sound Emitter** to the button. Assign `UI Click` and tick **Play As UI**. Leave **Triggers** empty.
+    1. Add **Component > Cadence > Sound Emitter** to the button. Assign `UI Click` and tick **Play As UI**. Leave **Triggers** empty.
     2. In the Button's **On Click ()** list, add the button itself and choose **SoundEmitter > Play ()**.
 
     For other sounds from the same emitter, choose **SoundEmitter > PlayEvent (SoundEvent)** and pick the sound in the event slot, for example `UI Back` on a Back button. This gives you click sounds; for hover and gamepad navigation, use the script.
@@ -56,7 +56,7 @@ Menus feel unfinished without sound. This recipe wires UI sounds to the UI bus s
     One component handles hover, gamepad and keyboard navigation, clicks, submit, and clicks on disabled buttons, for any `Selectable` (Button, Toggle, Slider, Dropdown):
 
     ```csharp UISounds.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
     using UnityEngine.EventSystems;
     using UnityEngine.UI;
@@ -107,7 +107,7 @@ Menus feel unfinished without sound. This recipe wires UI sounds to the UI bus s
     Register callbacks on every button in a UI Document:
 
     ```csharp MenuSounds.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -139,7 +139,7 @@ Menus feel unfinished without sound. This recipe wires UI sounds to the UI bus s
 Pause the game with `AudioListener.pause`, and every game sound freezes while UI sounds carry on:
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class PauseMenu : MonoBehaviour
@@ -166,7 +166,7 @@ public class PauseMenu : MonoBehaviour
 }
 ```
 
-`AudioListener.pause` pauses *every* AudioSource that doesn't ignore listener pause, including MIDI players and third-party audio. To pause only Sonority's sound effects, use `SoundManager.Instance.PauseAll()` and `ResumeAll()` instead; UI sounds are skipped by default there too.
+`AudioListener.pause` pauses *every* AudioSource that doesn't ignore listener pause, including MIDI players and third-party audio. To pause only Cadence's sound effects, use `SoundManager.Instance.PauseAll()` and `ResumeAll()` instead; UI sounds are skipped by default there too.
 
 <Note>
   Sound events played with plain `Play` while the listener is paused aren't heard until the pause ends (delayed ones wait too). For a non-UI sound that must play during the pause menu (a music sting, a voice line), tick **Ignore Listener Pause** on its event.

@@ -4,7 +4,7 @@ description: "Short musical phrases played over the score, scheduled on the DSP 
 icon: "zap"
 ---
 
-A stinger is musical punctuation: a fanfare when you find a key, a shimmer when you discover a secret, a brass stab when an enemy spots you. It plays *on top of* whatever music is running, and the trick that makes it sound composed rather than pasted on is timing. Sonority schedules every stinger on Unity's DSP clock so it starts exactly on the music's next beat or bar, and can dip the score underneath while it plays.
+A stinger is musical punctuation: a fanfare when you find a key, a shimmer when you discover a secret, a brass stab when an enemy spots you. It plays *on top of* whatever music is running, and the trick that makes it sound composed rather than pasted on is timing. Cadence schedules every stinger on Unity's DSP clock so it starts exactly on the music's next beat or bar, and can dip the score underneath while it plays.
 
 <Columns cols={3}>
   <Card title="Any music" icon="music">
@@ -20,7 +20,7 @@ A stinger is musical punctuation: a fanfare when you find a key, a shimmer when 
 
 ## Stinger assets
 
-**Create > Sonority > Music > Stinger** makes a `MusicStinger`:
+**Create > Cadence > Music > Stinger** makes a `MusicStinger`:
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ MIDI stingers are rendered offline at the output sample rate into a stereo clip 
 
 ### The demo stingers
 
-The demo project ships four, written in the overworld's D major key family at 120 BPM and rendered through the same *GM Synth* asset as the music (`Assets/Sonority Demos/Music/Stingers`):
+The demo project ships four, written in the overworld's D major key family at 120 BPM and rendered through the same *GM Synth* asset as the music (`Assets/Cadence Demos/Music/Stingers`):
 
 | Stinger | Length | Quantize | Duck | Sound |
 | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ The demo project ships four, written in the overworld's D major key family at 12
 The easiest way is through the [Music Director](/adaptive-music/overview#the-music-director), which creates a Stinger Player for you, aligns it to the active music player and ducks the music bus:
 
 ```csharp TreasureChest.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class TreasureChest : MonoBehaviour
@@ -115,7 +115,7 @@ See [Beat clock](/adaptive-music/beat-clock#accuracy) for details. **Next Decisi
 
 ## The Stinger Player
 
-**Add Component > Sonority > Music > Stinger Player**. The Music Director adds one to its own GameObject if you don't assign one.
+**Add Component > Cadence > Music > Stinger Player**. The Music Director adds one to its own GameObject if you don't assign one.
 
 | Field | Default | Description |
 | --- | --- | --- |

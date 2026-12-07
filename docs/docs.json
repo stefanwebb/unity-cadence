@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "maple",
   "themeVersion": 2,
-  "name": "Sonority Sound System",
+  "name": "Cadence Sound System",
   "description": "A complete game sound subsystem for Unity 6: pooled sound effects, an event-bus integration, a sample-accurate MIDI sequencer, SoundFont, DX7-style FM, LA-like, OPL and chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers.",
   "colors": {
     "primary": "#6D3AE8",
@@ -142,7 +142,7 @@
             "pages": [
               "synthesizers/soundfont/wavetable-synthesis",
               "synthesizers/soundfont/guide",
-              "synthesizers/soundfont/sonority-gm",
+              "synthesizers/soundfont/cadence-gm",
               "synthesizers/soundfont/wave-soundbanks"
             ]
           },
@@ -326,7 +326,7 @@
     },
     "links": [
       {
-        "header": "Sonority",
+        "header": "Cadence",
         "items": [
           { "label": "Introduction", "href": "/" },
           { "label": "Installation", "href": "/get-started/installation" },
@@ -351,14 +351,15 @@
   },
   "seo": {
     "metatags": {
-      "og:site_name": "Sonority Sound System"
+      "og:site_name": "Cadence Sound System"
     }
   },
   "contextual": {
     "options": ["copy", "view", "chatgpt", "claude"]
   },
   "redirects": [
-    { "source": "/cookbook/adventure-game-mt32", "destination": "/cookbook/adventure-game-la" }
+    { "source": "/cookbook/adventure-game-mt32", "destination": "/cookbook/adventure-game-la" },
+    { "source": "/synthesizers/soundfont/sonority-gm", "destination": "/synthesizers/soundfont/cadence-gm" }
   ],
   "errors": {
     "404": {

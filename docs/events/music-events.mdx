@@ -5,7 +5,7 @@ description: "Subscribe to markers, lyrics, beats, bars, song changes, music sta
 icon: "bell-ring"
 ---
 
-Sonority's music systems narrate what they're doing on the event bus. Gameplay can sync to beats and bars, react to markers placed in a MIDI file, show karaoke lyrics, or queue the next song when one finishes, all through ordinary event subscriptions delivered on the main thread.
+Cadence's music systems narrate what they're doing on the event bus. Gameplay can sync to beats and bars, react to markers placed in a MIDI file, show karaoke lyrics, or queue the next song when one finishes, all through ordinary event subscriptions delivered on the main thread.
 
 There are two bridges, one per layer of the music system:
 
@@ -16,7 +16,7 @@ There are two bridges, one per layer of the music system:
 
 <Steps>
   <Step title="Add the bridge">
-    Select the GameObject with your `MidiPlayer` and choose **Add Component > Sonority > Events > MIDI Player Event Bridge**. (Adding the bridge to an empty GameObject adds a `MidiPlayer` too; one bridge per player.)
+    Select the GameObject with your `MidiPlayer` and choose **Add Component > Cadence > Events > MIDI Player Event Bridge**. (Adding the bridge to an empty GameObject adds a `MidiPlayer` too; one bridge per player.)
   </Step>
   <Step title="Give it an id">
     Set **Player Id** to something meaningful, like `Music` or `Jukebox`. Leave it empty to use the GameObject's name. Every notification carries this id, and requests use it to address the player.
@@ -57,7 +57,7 @@ Markers are the most useful hook for gameplay: a composer drops a marker named `
 ```csharp MarkerDoors.cs
 using System;
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class MarkerDoors : MonoBehaviour
@@ -89,7 +89,7 @@ public sealed class MarkerDoors : MonoBehaviour
 
 ```csharp WaveSpawner.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class WaveSpawner : MonoBehaviour
@@ -124,8 +124,8 @@ A simple jukebox that plays a playlist, one song after another:
 
 ```csharp Jukebox.cs
 using StefanWebb.Events;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class Jukebox : MonoBehaviour
@@ -155,7 +155,7 @@ Lambdas work too. `SubscribeTo` returns an `IDisposable`; keep it and dispose it
 using System;
 using System.Text;
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class Karaoke : MonoBehaviour
@@ -190,8 +190,8 @@ public sealed class Karaoke : MonoBehaviour
 The sequencer reports a few more things that the bridge doesn't put on the bus: tempo and time-signature changes, Text meta events, jumps and stops. Subscribe to `MidiPlayer.SequencerEventRaised` for those; it delivers every `SequencerEvent`, on the main thread:
 
 ```csharp TempoWatcher.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 public sealed class TempoWatcher : MonoBehaviour
@@ -271,7 +271,7 @@ flowchart LR
 
 <Steps>
   <Step title="Add it to the director">
-    Select the GameObject with your `MusicDirector` and choose **Add Component > Sonority > Events > Music Event Bridge**. One bridge per director.
+    Select the GameObject with your `MusicDirector` and choose **Add Component > Cadence > Events > Music Event Bridge**. One bridge per director.
   </Step>
   <Step title="Choose what it does">
     All three options are on by default. Turn off what you don't use; they're read when the component is enabled, so disable and re-enable it to apply a change at runtime.
@@ -286,7 +286,7 @@ flowchart LR
 
 All three can be toggled at runtime, in the Inspector or from code through the `HandleRequests`, `RaiseNotifications` and `RaiseBeats` properties.
 
-Unlike the MIDI requests, music requests have no player id: they go to the director, which applies them to its active player. Request types and notifications live in `StefanWebb.Sound.Events`.
+Unlike the MIDI requests, music requests have no player id: they go to the director, which applies them to its active player. Request types and notifications live in `StefanWebb.Cadence.Events`.
 
 ### Music requests
 
@@ -304,7 +304,7 @@ What a request means to each kind of player (a state name is a cue name for inte
 
 ```csharp CombatMusic.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class CombatMusic : MonoBehaviour
@@ -341,7 +341,7 @@ Notifications follow the director's **active** player, so switching players does
 
 ```csharp RoomLights.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class RoomLights : MonoBehaviour
@@ -386,7 +386,7 @@ public sealed class RoomLights : MonoBehaviour
 
 ### The Music Event Map
 
-Designers can wire game events to music without writing code, the same way the [Sound Event Map](/events/designer-event-sounds#mapping-many-events-in-one-table) wires them to sounds. **Add Component > Sonority > Events > Music Event Map** anywhere in the scene, and add rules:
+Designers can wire game events to music without writing code, the same way the [Sound Event Map](/events/designer-event-sounds#mapping-many-events-in-one-table) wires them to sounds. **Add Component > Cadence > Events > Music Event Map** anywhere in the scene, and add rules:
 
 | Rule field | Description |
 | --- | --- |
@@ -424,7 +424,7 @@ A typical map for an action game:
 The map acts on its **Director** field, or on `MusicDirector.Instance` if that's empty, and doesn't need a Music Event Bridge. Rules subscribe when the component is enabled, through typed, allocation-free subscriptions; after editing them at runtime, disable and re-enable the component. An event type that can't be found is skipped with a warning.
 
 <Warning>
-  A filter that can't be compiled (an unknown member, an unsupported type or an unparsable value) **disables that rule**: Sonority logs one error naming the event type, member and reason (`... is DISABLED ...`), and the rule never runs, rather than running without its condition. Check the Console after setting up a map.
+  A filter that can't be compiled (an unknown member, an unsupported type or an unparsable value) **disables that rule**: Cadence logs one error naming the event type, member and reason (`... is DISABLED ...`), and the rule never runs, rather than running without its condition. Check the Console after setting up a map.
 </Warning>
 
 ## Next steps

@@ -1,0 +1,20 @@
+{
+    "name": "StefanWebb.Cadence.Munt.Editor",
+    "rootNamespace": "StefanWebb.Cadence.Munt.Editor",
+    "references": [
+        "StefanWebb.Cadence.Core",
+        "StefanWebb.Cadence",
+        "StefanWebb.Cadence.Munt"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

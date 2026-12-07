@@ -1,7 +1,7 @@
 using System;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Synths.SoundFont;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
     /// <summary>Tiny hand-built banks for exercising the parser, writer and synthesizer.</summary>
     public static class TestBanks

@@ -30,7 +30,7 @@ Roam a sunny field with a single piece of music under you. In this scene, one MI
 
 ## Open and play
 
-Open `Assets/Sonority Demos/Scenes/Adaptive Overworld.unity` and press **Play**, or click **Adaptive Overworld** in the [demo hub](/demos/overview). The music starts in the **Explore** state with only the base and melody layers.
+Open `Assets/Cadence Demos/Scenes/Adaptive Overworld.unity` and press **Play**, or click **Adaptive Overworld** in the [demo hub](/demos/overview). The music starts in the **Explore** state with only the base and melody layers.
 
 ## Controls
 
@@ -95,7 +95,7 @@ The states live in a `MusicStateProfile` asset, `Music/Overworld/Overworld State
 
 ## How it's built
 
-`Editor/DemoSceneMusic.cs` builds the scene around the ready-made assets in `Assets/Sonority Demos/Music`. It creates a **Music System** GameObject with:
+`Editor/DemoSceneMusic.cs` builds the scene around the ready-made assets in `Assets/Cadence Demos/Music`. It creates a **Music System** GameObject with:
 
 - a `MusicDirector` with one player: the `Overworld Layered Music` prefab, a `LayeredMusicPlayer` on a `MidiPlayer`;
 - a `StingerPlayer` that ducks the Music bus under the four stingers;

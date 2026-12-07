@@ -33,7 +33,7 @@ export const Lcd = ({ text = "", theme = "amber", active = [], caption }) => {
   );
 };
 
-MT-32-era games configured the synth by writing bytes into its memory with Roland SysEx, and famously printed messages on its front-panel LCD. Sonority's LA-like synth accepts MT-32-format SysEx: it implements the same address map (Roland model ID `16h`) and message formats. This page shows how to send SysEx from game code, which builders write which areas, how to read data back, how setup files load, and how to put the LCD on screen.
+MT-32-era games configured the synth by writing bytes into its memory with Roland SysEx, and famously printed messages on its front-panel LCD. Cadence's LA-like synth accepts MT-32-format SysEx: it implements the same address map (Roland model ID `16h`) and message formats. This page shows how to send SysEx from game code, which builders write which areas, how to read data back, how setup files load, and how to put the LCD on screen.
 
 ## How a SysEx message travels
 
@@ -72,8 +72,8 @@ Don't modify a byte array after sending it: the queue keeps a reference until th
 To get at the running synth itself, ask the asset (it tracks the instances it creates), or cast a source's instance:
 
 ```csharp FindTheSynth.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.LA;
 using UnityEngine;
 
 public class FindTheSynth : MonoBehaviour
@@ -96,7 +96,7 @@ public class FindTheSynth : MonoBehaviour
 
 ## The address map
 
-Roland addresses are three 7-bit bytes, written `aa bb cc`. Sonority's API packs them into one integer, `(aa << 14) | (bb << 7) | cc`, so consecutive bytes have consecutive packed addresses and you can add offsets. `LAAddress.Pack(0x10, 0x00, 0x01)` packs one, `LAAddress.ToHex(address)` formats one as `"10 00 01"`.
+Roland addresses are three 7-bit bytes, written `aa bb cc`. Cadence's API packs them into one integer, `(aa << 14) | (bb << 7) | cc`, so consecutive bytes have consecutive packed addresses and you can add offsets. `LAAddress.Pack(0x10, 0x00, 0x01)` packs one, `LAAddress.ToHex(address)` formats one as `"10 00 01"`.
 
 | Area | Start | Size | What it holds |
 |---|---|---|---|
@@ -138,7 +138,7 @@ A message with a bad checksum is counted in `ChecksumErrorCount` and shows `SysE
 
 ## The LASysEx builders
 
-`LASysEx` (namespace `StefanWebb.Sound.Synths.LA`) builds complete messages, checksum included. Every method takes an optional `deviceId` as its last parameter (default `0x10`).
+`LASysEx` (namespace `StefanWebb.Cadence.Synths.LA`) builds complete messages, checksum included. Every method takes an optional `deviceId` as its last parameter (default `0x10`).
 
 | Method | Writes | Typical use |
 |---|---|---|
@@ -166,8 +166,8 @@ The builders allocate a new array per call. Build the messages you send repeated
 ### Reverb, reserve, channels and volume
 
 ```csharp SceneMix.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.LA;
 using UnityEngine;
 
 public class SceneMix : MonoBehaviour
@@ -201,8 +201,8 @@ The panpot runs from **0 = right** through 7 (centre) to **14 = left**, as on th
 Build a timbre with `LATimbre` and `LAPartialParams`, then choose where it goes:
 
 ```csharp GlassBell.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.LA;
 using UnityEngine;
 
 public class GlassBell : MonoBehaviour
@@ -270,8 +270,8 @@ player.SendSysEx(LASysEx.PatchTemp(1, flute));
 Any byte can be written on its own. This sweeps the filter cutoff of partial 1 on part 1, the kind of edit a game used for a door slowly opening on a muffled room:
 
 ```csharp CutoffSweep.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.LA;
 using UnityEngine;
 
 public class CutoffSweep : MonoBehaviour
@@ -306,8 +306,8 @@ The new value applies to notes that start after the write. The [address map](/sy
 The synth answers RQ1 requests the way the hardware does: with DT1 messages carrying the requested bytes, at most 256 data bytes each. Replies go into a queue of 64 messages that you read from any thread with `TryDequeueReply`, and to the optional `ReplyHandler` callback on the audio thread.
 
 ```csharp ReadSystemArea.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.LA;
 using UnityEngine;
 
 public class ReadSystemArea : MonoBehaviour
@@ -345,7 +345,7 @@ The LCD shows 20 characters and is always in one of four modes (`LALcdMode`):
 
 <Tabs>
   <Tab title="PowerUp" icon="power">
-    <Lcd text="Sonority LA Synth" />
+    <Lcd text="Cadence LA Synth" />
     After a reset the LCD shows the **Power Up Message** from the asset for 1.5 seconds (`Lcd.PowerUpSeconds`), then the status line, or a message if one arrived meanwhile.
   </Tab>
   <Tab title="Status" icon="activity">
@@ -372,7 +372,7 @@ How writes to the display area behave:
 
 <Tabs>
   <Tab title="No code: LA Display Readout" icon="mouse-pointer-click">
-    Add **Add Component → Sonority → LA Display Readout** to any GameObject and assign your synth asset. Wire **On Text Changed** to a text component, for example a TextMeshPro text's `text` property under *Dynamic string*. The event fires on the main thread only when the text changes.
+    Add **Add Component → Cadence → LA Display Readout** to any GameObject and assign your synth asset. Wire **On Text Changed** to a text component, for example a TextMeshPro text's `text` property under *Dynamic string*. The event fires on the main thread only when the text changes.
 
     | Field | Type | Default | Description |
     |---|---|---|---|
@@ -387,7 +387,7 @@ How writes to the display area behave:
     `LADisplay` is a small main-thread helper around a running synth. `Poll()` returns true only when the text or the part activity changed, so you rebuild the string only when needed.
 
     ```csharp LcdLabel.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using TMPro;
     using UnityEngine;
 
@@ -438,7 +438,7 @@ You can also send a file yourself, for example when a level loads:
 
 ```csharp SendSetup.cs
 using System.Collections.Generic;
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class SendSetup : MonoBehaviour
@@ -458,11 +458,11 @@ public class SendSetup : MonoBehaviour
 
 ### The shipped examples
 
-`Packages/com.stefanwebb.sound/SoundBanks/LA/` contains three example files built with `LASysEx`:
+`Packages/com.stefanwebb.cadence/SoundBanks/LA/` contains three example files built with `LASysEx`:
 
 | File | Size | Contents |
 |---|---|---|
-| `LA Display Hello.syx` | 30 bytes | One message: `Hello from Sonority!` on the LCD |
+| `LA Display Hello.syx` | 30 bytes | One message: `Hello from Cadence!` on the LCD |
 | `LA All Parameters Reset.syx` | 11 bytes | `F0 41 10 16 12 7F 00 00 01 00 F7`, the reset message |
 | `LA Example Setup.syx` | 1205 bytes | A complete game-style setup, decoded below |
 
@@ -479,7 +479,7 @@ public class SendSetup : MonoBehaviour
 | 10–11 | `08 06 00`, `05 07 78` | 246 + 8 bytes | Timbre I-4 "Thunder" (pitched-down noise and cymbal), program 127 |
 | 12 | `03 03 08` | `02 5A 07 01` | Rhythm key 86 → I-3 Laser, level 90, centre, reverb on |
 | 13 | `03 03 0C` | `03 64 07 01` | Rhythm key 87 → I-4 Thunder, level 100, centre, reverb on |
-| 14 | `20 00 00` | 20 ASCII bytes | Display: `Sonority example` |
+| 14 | `20 00 00` | 20 ASCII bytes | Display: `Cadence example` |
 
 (Program numbers here are 0-based; in a sequencer that shows programs 1–128 they're 125–128. Each of the four patches sets a bend range of 2.) Add the file to an LA synth asset's **Startup Sys Ex**, then play program 124 on channel index 1, or keys 86 and 87 on channel index 9.
 
@@ -493,7 +493,7 @@ public class SendSetup : MonoBehaviour
 
 ## Pacing
 
-The original units had a small receive buffer, so games paused between large messages and early units could show an overflow error when data arrived too fast. Sonority has no such limit. Queued messages are applied in order at the start of the next audio block: a full 17 KB setup dump of all 64 timbres, 128 patches, the rhythm setup and the system area takes well under a millisecond to apply on a desktop machine. Send a whole setup at once, then start the music.
+The original units had a small receive buffer, so games paused between large messages and early units could show an overflow error when data arrived too fast. Cadence has no such limit. Queued messages are applied in order at the start of the next audio block: a full 17 KB setup dump of all 64 timbres, 128 patches, the rhythm setup and the system area takes well under a millisecond to apply on a desktop machine. Send a whole setup at once, then start the music.
 
 Order still matters within a setup: the synth applies messages exactly in the order you send them, so send timbres before the patches that point at them, and a reset message (if you use one) first.
 

@@ -29,7 +29,7 @@ flowchart LR
     - **One-shots:** short **3D** sound events with some pitch and volume randomization, also on the Ambience bus.
   </Step>
   <Step title="Add the component">
-    Create an empty GameObject where the area is and add **Component > Sonority > Ambient Zone**.
+    Create an empty GameObject where the area is and add **Component > Cadence > Ambient Zone**.
   </Step>
   <Step title="Give it a shape">
     Pick a **Shape**: add convex trigger colliders for an irregular area, or use **Sphere**, **Box** or **Global**. Set the **Blend Distance**, the width of the fade at the border.
@@ -116,7 +116,7 @@ While the listener is inside the cave, every lower-priority zone's weight is mul
 | `RefreshColliders()` | Re-reads the colliders after you add or remove them. |
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class CaveReverb : MonoBehaviour

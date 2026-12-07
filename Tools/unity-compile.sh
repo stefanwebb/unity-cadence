@@ -8,7 +8,7 @@ PROJECT="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 shift || true
 [ "${1:-}" = "--" ] && shift
 UNITY="/Applications/Unity/Hub/Editor/6000.6.8f1/Unity.app/Contents/MacOS/Unity"
-LOCK="/tmp/sonority-unity.lock"
+LOCK="/tmp/cadence-unity.lock"
 LOG="$PROJECT/Logs/batch-compile.log"
 mkdir -p "$PROJECT/Logs"
 
@@ -30,11 +30,11 @@ fi
 code=$?
 
 errors=$(grep -E "error CS[0-9]+" "$LOG" | sort -u)
-warnings=$(grep -E "warning CS[0-9]+" "$LOG" | grep -E "com.stefanwebb.sound|Assets/" | sort -u)
+warnings=$(grep -E "warning CS[0-9]+" "$LOG" | grep -E "com.stefanwebb.cadence|Assets/" | sort -u)
 [ -n "$warnings" ] && { echo "== Warnings =="; echo "$warnings"; }
 if [ -n "$errors" ]; then echo "== Errors =="; echo "$errors"; exit 1; fi
 if [ $code -ne 0 ]; then
   echo "Unity exited with code $code. Last log lines:"; grep -E "Exception|Error|error" "$LOG" | tail -30; exit 2
 fi
-grep -E "^\[Sonority\]" "$LOG" | tail -50
+grep -E "^\[Cadence\]" "$LOG" | tail -50
 echo "Compiled OK ($LOG)"

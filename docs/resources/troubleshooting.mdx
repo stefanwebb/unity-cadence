@@ -8,7 +8,7 @@ Most audio problems come down to a handful of causes. Find your symptom below an
 
 ## No sound at all
 
-If nothing in the game makes a sound, the problem is almost always upstream of Sonority.
+If nothing in the game makes a sound, the problem is almost always upstream of Cadence.
 
 <Steps>
   <Step title="Check the Game view mute toggle">
@@ -23,8 +23,8 @@ If nothing in the game makes a sound, the problem is almost always upstream of S
   <Step title="Check the mixer">
     If you route to an `AudioMixer`, select the mixer and check that no group on the path is muted, soloed elsewhere or attenuated to -80 dB. A snapshot transition or an exposed parameter set from a script can leave a group silent.
   </Step>
-  <Step title="Check Sonority's buses">
-    A bus at zero volume or muted silences everything under it, including Master. A bus with **Persist Volume** on saves its live volume and mute to `PlayerPrefs` (under its **Persistence Key**, or `Sonority.Bus.` plus the asset name), so a slider you dragged to zero last week may still be at zero. Check the bus levels in the [voice monitor](/sound-effects/voice-monitor), and delete the saved key (or all `PlayerPrefs`) to reset it.
+  <Step title="Check Cadence's buses">
+    A bus at zero volume or muted silences everything under it, including Master. A bus with **Persist Volume** on saves its live volume and mute to `PlayerPrefs` (under its **Persistence Key**, or `Cadence.Bus.` plus the asset name), so a slider you dragged to zero last week may still be at zero. Check the bus levels in the [voice monitor](/sound-effects/voice-monitor), and delete the saved key (or all `PlayerPrefs`) to reset it.
   </Step>
   <Step title="Check the output device">
     Plugging in or switching headphones while the Editor runs can leave Unity outputting to a device you're not listening to. Restart Play mode, or the Editor if needed.
@@ -43,12 +43,12 @@ Sound effects play but a `MidiPlayer` or `SynthesizerSource` makes no sound. Syn
     - There's an **`AudioSource` on the same GameObject**, and it's **enabled** and **playing**. A disabled or stopped source doesn't pull audio through its filters.
     - Audio isn't paused (`AudioListener.pause`) and the source isn't paused.
 
-    `MidiPlayer` and `SynthesizerSource` manage their `AudioSource` for you: when they're enabled they assign it a looping "carrier" clip (named **Sonority Synth Carrier**) and start it. If you stop that source from a script, replace its clip, or disable it, rendering stops. Disable and re-enable the component, or call its `Rebuild()` method, to restart it.
+    `MidiPlayer` and `SynthesizerSource` manage their `AudioSource` for you: when they're enabled they assign it a looping "carrier" clip (named **Cadence Synth Carrier**) and start it. If you stop that source from a script, replace its clip, or disable it, rendering stops. Disable and re-enable the component, or call its `Rebuild()` method, to restart it.
   </Accordion>
   <Accordion title="No song, muted channels, or the wrong instrument" icon="file-x">
     - A `MidiPlayer` with no **Song** (or a song with only meta events) plays nothing. If **Play On Awake** is off, call `Play()`.
     - Check the channel strips in the `MidiPlayer` Inspector in Play mode: a channel that's muted, or another channel that's soloed, plays silence. So does a channel faded to 0 with `FadeChannel` or `SetChannelVolume`.
-    - With **no synthesizer asset**, the component quietly uses the built-in General MIDI SoundFont synth (the [Sonority GM](/synthesizers/soundfont/sonority-gm) bank). An asset that fails to create its synth also falls back to that GM synth, and logs an error naming the asset. If you hear General MIDI instruments where you expected your FM, LA, OPL or chip sound, check the **Synthesizer** field and the console. Only if the GM bank itself can't be built does the component fall back to a plain sine synth (with an error in the console).
+    - With **no synthesizer asset**, the component quietly uses the built-in General MIDI SoundFont synth (the [Cadence GM](/synthesizers/soundfont/cadence-gm) bank). An asset that fails to create its synth also falls back to that GM synth, and logs an error naming the asset. If you hear General MIDI instruments where you expected your FM, LA, OPL or chip sound, check the **Synthesizer** field and the console. Only if the GM bank itself can't be built does the component fall back to a plain sine synth (with an error in the console).
     - `SynthesizerSource` drops MIDI sent before the component is enabled (for example from another script's `Awake`). Check `IsReady`, or send your setup from `Start` or the `SynthesizerCreated` event.
     - A `.mid` file that fails to parse logs a warning that it "is not a valid MIDI file", and its asset Inspector shows the error.
   </Accordion>
@@ -92,7 +92,7 @@ Crackling means the audio thread missed a deadline, or the signal itself is clip
     Each synthesizer voice costs CPU on the audio thread. Dense MIDI files, long release tails and the six-operator FM or multi-partial LA synths add up. Lower the synth's polyphony, shorten release times, or split heavy parts across synths with [channel routing](/midi/channel-routing).
   </Accordion>
   <Accordion title="Garbage collection or allocations on the audio thread" icon="recycle">
-    Sonority's own audio code doesn't allocate, but a custom synthesizer, a custom `OnAudioFilterRead` or a handler you added might. Use the Profiler with **Deep Profile** off and look for GC allocations on the audio thread. See the [real-time rules](/get-started/architecture#real-time-rules).
+    Cadence's own audio code doesn't allocate, but a custom synthesizer, a custom `OnAudioFilterRead` or a handler you added might. Use the Profiler with **Deep Profile** off and look for GC allocations on the audio thread. See the [real-time rules](/get-started/architecture#real-time-rules).
   </Accordion>
   <Accordion title="Denormals in a custom DSP path" icon="infinity">
     Filters and reverbs decaying towards zero can produce denormal floats, which are dramatically slower on some CPUs. Symptoms: CPU use climbs during *quiet* passages or tails. Flush tiny values to zero in feedback paths.
@@ -129,7 +129,7 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
   <Accordion title="Everything is slightly sharp, flat, fast or slow" icon="gauge-circle">
     The output sample rate changed under a synth that was initialized at a different rate. Unity's rate is `AudioSettings.outputSampleRate`, and it can change when the output device changes (for example plugging in headphones or switching to a USB interface). Unity raises `AudioSettings.OnAudioConfigurationChanged` when that happens, and any synthesizer must then be re-initialized at the new rate.
 
-    Sonority's components handle this for you. Both subscribe to `OnAudioConfigurationChanged` while enabled and call `Rebuild()`, which creates fresh synthesizers at the new rate:
+    Cadence's components handle this for you. Both subscribe to `OnAudioConfigurationChanged` while enabled and call `Rebuild()`, which creates fresh synthesizers at the new rate:
 
     | Component | What survives a rebuild |
     | --- | --- |
@@ -152,7 +152,7 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
 
 <AccordionGroup>
   <Accordion title="Notes hang and never stop" icon="pause">
-    A Note On without a matching Note Off keeps sounding. Causes: the song was stopped or a channel muted without releasing notes, a custom script sent Note On but not Note Off, or the sustain pedal (CC 64) was left down. Stopping through Sonority's players releases everything; when sending MIDI yourself, send CC 123 (All Notes Off) or CC 120 (All Sound Off) when you stop.
+    A Note On without a matching Note Off keeps sounding. Causes: the song was stopped or a channel muted without releasing notes, a custom script sent Note On but not Note Off, or the sustain pedal (CC 64) was left down. Stopping through Cadence's players releases everything; when sending MIDI yourself, send CC 123 (All Notes Off) or CC 120 (All Sound Off) when you stop.
   </Accordion>
   <Accordion title="Drums play as pitched instruments, or a melody plays as drums" icon="drum">
     In General MIDI, percussion lives on **channel 10**, which is **index 9** in code because channels are numbered 0 to 15 internally. Off-by-one channel numbers are the most common cause of this.
@@ -197,7 +197,7 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
 
 <AccordionGroup>
   <Accordion title="The integration doesn't compile, or its types are missing" icon="package-x">
-    The `StefanWebb.Sound.Events` assembly compiles only when `SONORITY_EVENTS` is defined, which happens automatically when `com.stefanwebb.events` **1.0.0 or later** is installed. Check `Packages/manifest.json` for the `com.stefanwebb.events` entry and its version, and look at the Package Manager for resolution errors. If your own scripts use `#if SONORITY_EVENTS`, they need the version define too; see [Installation](/get-started/installation#add-the-event-bus-optional).
+    The `StefanWebb.Cadence.Events` assembly compiles only when `CADENCE_EVENTS` is defined, which happens automatically when `com.stefanwebb.events` **1.0.0 or later** is installed. Check `Packages/manifest.json` for the `com.stefanwebb.events` entry and its version, and look at the Package Manager for resolution errors. If your own scripts use `#if CADENCE_EVENTS`, they need the version define too; see [Installation](/get-started/installation#add-the-event-bus-optional).
   </Accordion>
   <Accordion title="Raising an event doesn't play a sound" icon="send">
     - **Is anyone listening?** Open **Window > Analysis > Event Bus Debugger**: it shows each event type, its subscribers and how many times it's been raised. If the count goes up but there are no subscribers, nothing is listening; if the count doesn't move, the event isn't being raised.
@@ -207,10 +207,10 @@ For rhythm and beat-synced gameplay, schedule against the DSP clock and compensa
     - **MIDI requests** need a **MIDI Player Event Bridge** whose **Player Id** matches the request's `PlayerId`. A request with an empty `PlayerId` goes to every bridge; a bridge with an empty **Player Id** uses its GameObject's name.
     - **Beat and bar events** need both the bridge's **Raise Beats** option and the `MidiPlayer`'s **Beat Events** option.
     - **Music requests** (`SetMusicStateRequest`, `PlayStingerRequest`…) need a **Music Event Bridge** on the `MusicDirector`'s GameObject with **Handle Requests** on.
-    - If a request reaches Sonority but nothing plays, the cause is on the sound-effects side; see below.
+    - If a request reaches Cadence but nothing plays, the cause is on the sound-effects side; see below.
   </Accordion>
   <Accordion title="A designer binding says (missing), or a filter stopped working" icon="unlink">
-    A **Sound Event Trigger** or **Event Sound Map** stores the event type as text, `Namespace.Type, Assembly`. Renaming the struct, changing its namespace or moving it to another assembly breaks that link: the Inspector shows the type name with **(missing)**, and at runtime the console logs `[Sonority] Event type '…' was not found or is not an IEvent struct; binding ignored.` Pick the type again in the dropdown (or search and replace the stored `typeName` in your scene and asset files). Unity's `[MovedFrom]` attribute doesn't apply to these strings.
+    A **Sound Event Trigger** or **Event Sound Map** stores the event type as text, `Namespace.Type, Assembly`. Renaming the struct, changing its namespace or moving it to another assembly breaks that link: the Inspector shows the type name with **(missing)**, and at runtime the console logs `[Cadence] Event type '…' was not found or is not an IEvent struct; binding ignored.` Pick the type again in the dropdown (or search and replace the stored `typeName` in your scene and asset files). Unity's `[MovedFrom]` attribute doesn't apply to these strings.
 
     Filters name event fields the same way. If a filter's field no longer exists (or its value no longer parses), the **whole binding is disabled**: the console logs one error, `… is DISABLED because its filter on member '…' is invalid …`, and the sound stops playing altogether rather than playing unfiltered. Re-pick the field after renaming it. See [Filters](/events/designer-event-sounds#filters) and [How the type is stored](/events/designer-event-sounds#how-the-type-is-stored).
   </Accordion>
@@ -226,7 +226,7 @@ When one particular sound doesn't play, open the [voice monitor](/sound-effects/
 | **Instance limit** | **Max Instances** of this event are already playing. The event's **When Limit Reached** policy picks one of its own instances to stop (**Oldest**, **Quietest** or **Furthest**: it fades out, or is cut and its voice reused if the pool is full); with **None**, the new request is dropped instead. | Raise the limit, or pick a steal policy that suits the sound. |
 | **Pool full** | Every voice in the Sound Manager's pool is busy. A new sound steals the lowest-priority voice whose **Priority** is at most its own; if every voice has a higher priority, the new sound is dropped. | Raise the sound's priority, or enlarge **Max Voices** on the Sound Manager. |
 | **Voice stolen** | Your sound was playing, but a newer sound of equal or higher priority took its voice. Stolen voices are cut immediately and their handle becomes invalid. | Raise its priority, or enlarge the pool. |
-| **Missing clip** | The event has no entries, or every entry's clip is empty. The console logs `[Sonority] Sound event '…' has no playable clips.` once. | Check the **Entries** list. |
+| **Missing clip** | The event has no entries, or every entry's clip is empty. The console logs `[Cadence] Sound event '…' has no playable clips.` once. | Check the **Entries** list. |
 | **Edit mode or disabled manager** | Outside Play mode, or with the Sound Manager component disabled, every play call returns `SoundHandle.None`. | Use the sound event Inspector's **Play** button to audition in Edit mode. |
 | **Too far away** | A 3D sound is beyond its maximum distance or its rolloff makes it inaudible. | Check spatial blend, min/max distance and rolloff. |
 | **Bus muted or ducked** | The sound's bus is at zero, muted, or ducked under another bus. | Check bus levels and ducking rules. |
@@ -235,7 +235,7 @@ Every one of these rejections is silent: the play call just returns `SoundHandle
 
 <AccordionGroup>
   <Accordion title="Music ignores the Music bus" icon="sliders-horizontal">
-    Buses scale the `AudioSource`s that Sonority plays, sources you tag with **Sound Bus Routing**, and `MidiPlayer`s and `SynthesizerSource`s whose **Bus** field is set. A synth component with neither a **Bus** nor a Sound Bus Routing isn't on any bus. Assign one of the two (not both: the bus volume would apply twice, and Sound Bus Routing warns about it). Both work whatever **Spatialize** is set to. If you use an adaptive-music `MusicDirector`, its **Music Bus** is applied to every player it manages. See the [ducking recipe](/cookbook/duck-music-for-dialogue).
+    Buses scale the `AudioSource`s that Cadence plays, sources you tag with **Sound Bus Routing**, and `MidiPlayer`s and `SynthesizerSource`s whose **Bus** field is set. A synth component with neither a **Bus** nor a Sound Bus Routing isn't on any bus. Assign one of the two (not both: the bus volume would apply twice, and Sound Bus Routing warns about it). Both work whatever **Spatialize** is set to. If you use an adaptive-music `MusicDirector`, its **Music Bus** is applied to every player it manages. See the [ducking recipe](/cookbook/duck-music-for-dialogue).
   </Accordion>
   <Accordion title="A volume slider doesn't stick between sessions" icon="save">
     Only buses with **Persist Volume** on save their level. Setting a volume writes to `PlayerPrefs` but doesn't flush to disk; call `SoundBus.SaveAll()` when the options menu closes. Renaming a bus asset changes its default persistence key, so its old saved value is no longer found.
@@ -249,7 +249,7 @@ Every one of these rejections is silent: the play call just returns `SoundHandle
 
 <AccordionGroup>
   <Accordion title="The music doesn't change when I request a cue or state" icon="git-branch">
-    - **It's waiting for the right moment.** Interactive cues change at the transition table's timing, by default the **next decision point**, which can be several bars away. Open **Window > Sonority > Music Debugger** in Play mode: it shows the pending cue and when it will happen. Use a faster timing (next bar or beat) for urgent changes, or a [stinger](/adaptive-music/stingers) for instant punctuation.
+    - **It's waiting for the right moment.** Interactive cues change at the transition table's timing, by default the **next decision point**, which can be several bars away. Open **Window > Cadence > Music Debugger** in Play mode: it shows the pending cue and when it will happen. Use a faster timing (next bar or beat) for urgent changes, or a [stinger](/adaptive-music/stingers) for instant punctuation.
     - **The name doesn't match.** Cue, state, layer and segment names must match the asset (case doesn't matter). `RequestCue` returns false and `SetState` returns false for unknown names.
     - **The calls go to a different player.** `MusicDirector` forwards everything to its **active** player only. Check `MusicDirector.Instance.ActivePlayer`, or call `SwitchTo` first.
     - **Marker-script typos.** An `InteractiveMusicPlayer` logs a warning for every marker script it can't parse when the song is compiled (with **Log Warnings** on); a misspelt keyword makes that token do nothing.
@@ -261,13 +261,13 @@ Every one of these rejections is silent: the play call just returns `SoundHandle
     Check that the layer's channels are listed in the `LayeredMusicPlayer`'s **Layer Channels** (channels that aren't listed always play at full volume), that the active state gives the layer a volume above 0, and that a parameter curve combined with **Multiply** isn't holding it at 0. The Music Debugger shows each layer's current and target volume.
   </Accordion>
   <Accordion title="The first MIDI music or stinger hitches" icon="timer">
-    With no synthesizer asset, MIDI music uses the built-in Sonority GM bank, which is generated the first time it's needed (about a second). Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during loading. MIDI stingers are rendered to audio on first use; list them in the `StingerPlayer`'s **Prewarm** list, or call `MusicStinger.Prewarm()` while loading.
+    With no synthesizer asset, MIDI music uses the built-in Cadence GM bank, which is generated the first time it's needed (about a second). Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during loading. MIDI stingers are rendered to audio on first use; list them in the `StingerPlayer`'s **Prewarm** list, or call `MusicStinger.Prewarm()` while loading.
   </Accordion>
 </AccordionGroup>
 
 ## WebGL
 
-Unity's WebGL platform **doesn't support `OnAudioFilterRead`**. Because Sonority's synthesizers render through it, **synthesizers and MIDI playback through them don't run on WebGL**. Everything built on ordinary `AudioSource` playback works: sound events, the voice manager, buses, emitters, ambient zones, footsteps and stem music.
+Unity's WebGL platform **doesn't support `OnAudioFilterRead`**. Because Cadence's synthesizers render through it, **synthesizers and MIDI playback through them don't run on WebGL**. Everything built on ordinary `AudioSource` playback works: sound events, the voice manager, buses, emitters, ambient zones, footsteps and stem music.
 
 Workarounds:
 
@@ -281,7 +281,7 @@ Workarounds:
 ## IL2CPP and AOT
 
 - **Generics are fine.** Subclasses of `SoundOnEvent<TEvent>` are concrete, closed types that IL2CPP compiles ahead of time.
-- **Designer event sounds store type names**, and look the type up with reflection when they're enabled. An event type that your code raises is referenced, so it survives managed code stripping; you don't need a `link.xml` entry for Sonority. Sonority's own relay and filter types, which are created with `MakeGenericType`, are marked `[Preserve]`.
+- **Designer event sounds store type names**, and look the type up with reflection when they're enabled. An event type that your code raises is referenced, so it survives managed code stripping; you don't need a `link.xml` entry for Cadence. Cadence's own relay and filter types, which are created with `MakeGenericType`, are marked `[Preserve]`.
 - **Filters on properties.** A filter can read an event's fields or properties. A property getter that *only* a designer filter reads might be stripped at **High** stripping; mark it `[Preserve]` (from `UnityEngine.Scripting`) if a filter on it stops matching in builds.
 - **Audio-thread code** uses no reflection, so stripping doesn't affect rendering.
 
@@ -295,7 +295,7 @@ Workarounds:
 
 ## Domain reload disabled
 
-With **Enter Play Mode Options** set to skip domain reload, static fields keep their values between Play sessions. Zero-Alloc Events resets its bus when Play mode starts, so stale subscriptions from the last session are cleared. If you hold Sonority objects, synthesizers or voice handles in your own static fields, reset them yourself, for example in a method marked `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
+With **Enter Play Mode Options** set to skip domain reload, static fields keep their values between Play sessions. Zero-Alloc Events resets its bus when Play mode starts, so stale subscriptions from the last session are cleared. If you hold Cadence objects, synthesizers or voice handles in your own static fields, reset them yourself, for example in a method marked `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
 
 ## Still stuck?
 

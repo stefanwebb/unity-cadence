@@ -1,0 +1,27 @@
+{
+  "name": "com.stefanwebb.cadence",
+  "version": "0.1.0",
+  "displayName": "Cadence Sound System",
+  "description": "A complete game sound subsystem: pooled sound effects triggered by events, a General MIDI player with SoundFont 2 wavetable synthesis, DX7-style FM, LA-like and OPL/chiptune synthesizers, and adaptive music in the style of iMUSE and classic console sequencers. Integrates with Zero-Alloc Events (com.stefanwebb.events) when installed.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "author": {
+    "name": "Stefan Webb"
+  },
+  "keywords": [
+    "audio",
+    "sound",
+    "midi",
+    "synthesizer",
+    "soundfont",
+    "fm synthesis",
+    "adaptive music",
+    "imuse"
+  ],
+  "dependencies": {
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0",
+    "com.unity.modules.terrain": "1.0.0"
+  }
+}

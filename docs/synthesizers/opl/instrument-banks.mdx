@@ -5,10 +5,10 @@ description: "Import classic OPL instrument formats as bank assets, inspect and 
 icon: "folder-open"
 ---
 
-The OPL world has its own instrument formats. Sonority reads all four common ones: single instruments (**SBI**), 128-instrument banks (**IBK**), the DMX **OP2** format used by a classic shooter engine, and **WOPL**, the modern OPL3 bank format with four-operator and pseudo four-operator patches. Every format loads into the same model, an `OPLBank` of 128 melodic programs and 128 percussion slots, so the synth doesn't care where a patch came from.
+The OPL world has its own instrument formats. Cadence reads all four common ones: single instruments (**SBI**), 128-instrument banks (**IBK**), the DMX **OP2** format used by a classic shooter engine, and **WOPL**, the modern OPL3 bank format with four-operator and pseudo four-operator patches. Every format loads into the same model, an `OPLBank` of 128 melodic programs and 128 percussion slots, so the synth doesn't care where a patch came from.
 
 <Warning>
-  Sonority ships no commercial banks. Only load bank files you have the right to use, such as banks you made yourself or banks released under a permissive license.
+  Cadence ships no commercial banks. Only load bank files you have the right to use, such as banks you made yourself or banks released under a permissive license.
 </Warning>
 
 ## Supported formats
@@ -51,7 +51,7 @@ The format is detected from the file's **magic bytes** (`SBI\x1A`, `IBK\x1A`, `#
 
 <Steps>
   <Step title="Drop the file into your project">
-    Copy a `.op2`, `.wopl`, `.ibk` or `.sbi` file anywhere under `Assets/`. Sonority's `OPLBankImporter` (a ScriptedImporter for those four extensions) turns it into an **OPL Bank** asset named after the file.
+    Copy a `.op2`, `.wopl`, `.ibk` or `.sbi` file anywhere under `Assets/`. Cadence's `OPLBankImporter` (a ScriptedImporter for those four extensions) turns it into an **OPL Bank** asset named after the file.
   </Step>
   <Step title="Inspect it">
     Select the asset. The header shows the bank name, the **Source** (for example `Op2 file (read-only)`), how many melodic and percussion instruments it holds, and its LFO depth.
@@ -86,14 +86,14 @@ Imported banks are **read-only**: the fields are shown but disabled, because rei
 
 ## Editing banks
 
-To edit instruments, create an editable bank: **Assets > Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**. You get a copy of the whole built-in bank stored in the asset itself; expand any instrument in the Inspector and change its operators, feedback, connection, kind, offsets or fixed note. Changes apply to synthesizers created afterwards.
+To edit instruments, create an editable bank: **Assets > Create > Cadence > Synthesizers > OPL Bank (editable copy of built-in)**. You get a copy of the whole built-in bank stored in the asset itself; expand any instrument in the Inspector and change its operators, feedback, connection, kind, offsets or fixed note. Changes apply to synthesizers created afterwards.
 
-To start from an imported bank instead, select it and click **Make Editable Copy** in its Inspector header (or choose it from the Inspector's context menu). Sonority creates `<name> (Editable).asset` in the same folder, holding a deep copy of the instruments, and selects it. Assign the copy to your synth asset's **Bank**.
+To start from an imported bank instead, select it and click **Make Editable Copy** in its Inspector header (or choose it from the Inspector's context menu). Cadence creates `<name> (Editable).asset` in the same folder, holding a deep copy of the instruments, and selects it. Assign the copy to your synth asset's **Bank**.
 
 The same thing from your own editor script, for example to batch-convert banks:
 
 ```csharp Editor/MakeEditableOplBank.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEditor;
 using UnityEngine;
 
@@ -120,7 +120,7 @@ public static class MakeEditableOplBank
 Instruments can also be written in code. `OPLOperatorParams.Make` takes the register fields by name, and `OPLInstrument` has factories for each voice structure:
 
 ```csharp Writing patches in code
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Synths.OPL;
 
 public static class CustomPatch
 {
@@ -152,8 +152,8 @@ A bank is just two arrays of instruments, so combining banks is a matter of copy
 
 ```csharp Loading and combining banks
 using System.IO;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.OPL;
 using UnityEngine;
 
 public static class BankLoading
@@ -208,13 +208,13 @@ public static class BankLoading
 File.WriteAllBytes("MyBank.wopl", OPLBankFile.Save(bank, OPLBankFormat.Wopl));
 ```
 
-## Banks that ship with Sonority
+## Banks that ship with Cadence
 
-The package contains the built-in bank in two file formats, in `Packages/com.stefanwebb.sound/SoundBanks/OPL`:
+The package contains the built-in bank in two file formats, in `Packages/com.stefanwebb.cadence/SoundBanks/OPL`:
 
 | File | Notes |
 | --- | --- |
-| `SonorityFM-AdLib-GM.wopl` | The built-in **Sonority FM-AdLib GM** bank, bit-exact. Open it in an OPL3 bank editor, or use it as a starting point. |
-| `SonorityFM-AdLib-GM.op2` | The same bank as a DMX GENMIDI file. Its three four-op patches (Electric Piano 1, Pad 1 and Pad 7) are stored as double voices, as the format requires. |
+| `CadenceFM-AdLib-GM.wopl` | The built-in **Cadence FM-AdLib GM** bank, bit-exact. Open it in an OPL3 bank editor, or use it as a starting point. |
+| `CadenceFM-AdLib-GM.op2` | The same bank as a DMX GENMIDI file. Its three four-op patches (Electric Piano 1, Pad 1 and Pad 7) are stored as double voices, as the format requires. |
 
 Both import as read-only OPL Bank assets. The package's unit tests check that they always match the built-in bank. Assigning either to a synth sounds the same as leaving **Bank** empty (apart from the four-op approximation in the `.op2`).

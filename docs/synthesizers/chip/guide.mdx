@@ -15,7 +15,7 @@ The chiptune synthesizer models a programmable sound generator: pulse waves with
 
 <Steps>
   <Step title="Create the synthesizer asset">
-    Choose **Assets > Create > Sonority > Synthesizers > Chiptune PSG**. The new **Chiptune Synth** asset already contains the built-in **Sonority Chip** set: 33 instruments, the GM program map and the drum kit.
+    Choose **Assets > Create > Cadence > Synthesizers > Chiptune PSG**. The new **Chiptune Synth** asset already contains the built-in **Cadence Chip** set: 33 instruments, the GM program map and the drum kit.
   </Step>
   <Step title="Audition">
     Select the asset. In the **Instruments** tab pick an instrument and press **▶ Audition** (choose the **Octave** next to it) to hear a run and a chord. The **Drum Kit** tab has **▶ Play Groove** and a **▶** button per key. Everything renders offline and plays in Edit Mode; **■ Stop Audio** cuts it.
@@ -106,7 +106,7 @@ The **Tone & Release** and **Vibrato** sections fold away; the macro editors sho
 
 ### The built-in instruments
 
-The **Sonority Chip** set was designed for this synth; none of it comes from existing games. `ChipBuiltInBank.Index` has a constant for each instrument.
+The **Cadence Chip** set was designed for this synth; none of it comes from existing games. `ChipBuiltInBank.Index` has a constant for each instrument.
 
 | # | Instrument | Channel | Character |
 | --- | --- | --- | --- |
@@ -165,7 +165,7 @@ An index that doesn't exist falls back to instrument N if that exists, otherwise
 <Note>
   The program map stores instrument **indices**, and the Inspector keeps it in sync when you restructure the list: **Duplicate**, **Delete** and **▲ ▼** remap every entry so each GM program keeps playing the same instrument. Programs that pointed at a deleted instrument move to the instrument that took its place. The drum key map's **Sound** and **Layer** indices are kept in sync the same way when you edit the drum sound list (a deleted layer becomes "none").
 
-  If you empty the instrument list entirely, the synth plays the built-in Sonority Chip instruments but still uses **this asset's** program map and drum kit, so the **Program Map** tab stays editable (its entries then index the built-in instruments). Use **Reset to Built-in Set** to restore everything at once.
+  If you empty the instrument list entirely, the synth plays the built-in Cadence Chip instruments but still uses **this asset's** program map and drum kit, so the **Program Map** tab stays editable (its entries then index the built-in instruments). Use **Reset to Built-in Set** to restore everything at once.
 </Note>
 
 <Accordion title="The built-in GM program map" icon="map">
@@ -505,12 +505,12 @@ You can switch at any time; even a running synth's `OutputMode` changes immediat
 
 ## Using it from code
 
-The engine is in the engine-free core (`StefanWebb.Sound.Synths.Chip`). `new ChipSynthesizer()` plays the built-in set; pass a `ChipInstrumentSet` to play your own.
+The engine is in the engine-free core (`StefanWebb.Cadence.Synths.Chip`). `new ChipSynthesizer()` plays the built-in set; pass a `ChipInstrumentSet` to play your own.
 
 <CodeGroup>
 ```csharp Render a song to WAV
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.Chip;
 
 public static class RenderChipDemo
 {
@@ -527,7 +527,7 @@ public static class RenderChipDemo
                 .Drums("..x...x.", GeneralMidiDrum.ClosedHiHat)
             .Build();
 
-        var synth = new ChipSynthesizer()           // the built-in "Sonority Chip" set
+        var synth = new ChipSynthesizer()           // the built-in "Cadence Chip" set
         {
             OutputMode = ChipOutputMode.Authentic,
             OutputFilter = ChipOutputFilter.Nes,
@@ -542,9 +542,9 @@ public static class RenderChipDemo
 ```
 
 ```csharp Pick instruments directly
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.Chip;
 using UnityEngine;
 
 [RequireComponent(typeof(SynthesizerSource))]
@@ -572,8 +572,8 @@ public sealed class ChipBlips : MonoBehaviour
 ```
 
 ```csharp From the asset
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.Chip;
 
 public static class FromAsset
 {
@@ -603,9 +603,9 @@ synth.RefreshDrumMap();
 
 ## Authentic limits versus modern conveniences
 
-Sonority doesn't emulate one particular console. It takes the ingredients of several and lets you choose how strict to be.
+Cadence doesn't emulate one particular console. It takes the ingredients of several and lets you choose how strict to be.
 
-| Real hardware | Sonority |
+| Real hardware | Cadence |
 | --- | --- |
 | A fixed set of channels (for example 2 pulse, 1 triangle, 1 noise) | Any number of voices of any type, up to **Max Voices**. **Limit Voices** brings back fixed per-type limits. |
 | Mono output | Stereo with MIDI pan and per-instrument and per-drum pan offsets. |
@@ -630,6 +630,6 @@ Sonority doesn't emulate one particular console. It takes the ingredients of sev
     Pulse waves, LFSR noise, trackers and frame ticks.
   </Card>
   <Card title="Engine reference" icon="code" href="/api-reference/core/synths#chiptune-engine">
-    Every public type in `StefanWebb.Sound.Synths.Chip`.
+    Every public type in `StefanWebb.Cadence.Synths.Chip`.
   </Card>
 </Columns>

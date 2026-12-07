@@ -1,11 +1,11 @@
 ---
 title: "Sound effects overview"
 sidebarTitle: "Overview"
-description: "A tour of Sonority's sound effects system: SoundEvent assets, a pooled voice manager with priority stealing, buses with ducking, emitters, ambience, footsteps, occlusion and Editor tools."
+description: "A tour of Cadence's sound effects system: SoundEvent assets, a pooled voice manager with priority stealing, buses with ducking, emitters, ambience, footsteps, occlusion and Editor tools."
 icon: "volume-2"
 ---
 
-Sonority's sound effects system replaces "add an AudioSource and call `Play`" with a small set of building blocks that scale from a game jam to a full production. Sound designers describe *how* a sound should behave in assets; gameplay code (or the event bus, or a component) only says *what* to play and *where*.
+Cadence's sound effects system replaces "add an AudioSource and call `Play`" with a small set of building blocks that scale from a game jam to a full production. Sound designers describe *how* a sound should behave in assets; gameplay code (or the event bus, or a component) only says *what* to play and *where*.
 
 ## What's in the box
 
@@ -102,16 +102,16 @@ Create a sound event from a few AudioClips, then play it from a script, an emitt
 
 <Steps>
   <Step title="Create a sound event">
-    Select a few variations of a sound in the Project window (say `jump_01` to `jump_04`), right-click and choose **Create > Sonority > Sound Event From Selected Clips**. You get one `SoundEvent` asset with every clip as an entry and a small pitch range already set. Press **Play** at the top of its Inspector a few times to hear the variation.
+    Select a few variations of a sound in the Project window (say `jump_01` to `jump_04`), right-click and choose **Create > Cadence > Sound Event From Selected Clips**. You get one `SoundEvent` asset with every clip as an entry and a small pitch range already set. Press **Play** at the top of its Inspector a few times to hear the variation.
   </Step>
   <Step title="(Optional) Create buses">
-    Right-click a folder and choose **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)**, then add **Component > Sonority > Sound Manager** to a GameObject in your first scene and assign **Master**, **SFX** (as Default Bus) and **UI**. You can skip this step at first: Sonority creates a Sound Manager automatically the first time a sound plays.
+    Right-click a folder and choose **Create > Cadence > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)**, then add **Component > Cadence > Sound Manager** to a GameObject in your first scene and assign **Master**, **SFX** (as Default Bus) and **UI**. You can skip this step at first: Cadence creates a Sound Manager automatically the first time a sound plays.
   </Step>
   <Step title="Play it">
     <Tabs>
       <Tab title="From a script">
         ```csharp
-        using StefanWebb.Sound;
+        using StefanWebb.Cadence;
         using UnityEngine;
 
         public class Player : MonoBehaviour
@@ -127,15 +127,15 @@ Create a sound event from a few AudioClips, then play it from a script, an emitt
         Assign the sound event to **Jump Sound** in the Inspector. `Play()` without arguments plays in 2D, and `Play(transform)` attaches the sound to a moving object. See [Playing sounds from code](/sound-effects/playing-sounds).
       </Tab>
       <Tab title="With an emitter">
-        Add **Component > Sonority > Sound Emitter** to a GameObject, assign the sound event and tick a trigger such as **Start**, **Collision Enter** or **Trigger Enter**. To play it from a UI Button, add the emitter to the button's **On Click ()** list and choose **SoundEmitter > Play ()**. See [Sound emitters](/sound-effects/emitters).
+        Add **Component > Cadence > Sound Emitter** to a GameObject, assign the sound event and tick a trigger such as **Start**, **Collision Enter** or **Trigger Enter**. To play it from a UI Button, add the emitter to the button's **On Click ()** list and choose **SoundEmitter > Play ()**. See [Sound emitters](/sound-effects/emitters).
       </Tab>
       <Tab title="From the event bus">
         With [Zero-Alloc Events](/events/overview) installed, any script can raise a request without a reference to the Sound Manager:
 
         ```csharp
         using StefanWebb.Events;
-        using StefanWebb.Sound;
-        using StefanWebb.Sound.Events;
+        using StefanWebb.Cadence;
+        using StefanWebb.Cadence.Events;
         using UnityEngine;
 
         public class Explosive : MonoBehaviour

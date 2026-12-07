@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.LA;
 using Xunit;
-using static StefanWebb.Sound.Tests.LA.LATestUtil;
+using static StefanWebb.Cadence.Tests.LA.LATestUtil;
 
-namespace StefanWebb.Sound.Tests.LA
+namespace StefanWebb.Cadence.Tests.LA
 {
     public class LASysExTests
     {
@@ -289,11 +289,11 @@ namespace StefanWebb.Sound.Tests.LA
             var s = Create();
             Send(s, LASysEx.TimbreMemory(0, SineTimbre("Kept")));
             Send(s, gmOn);
-            ((StefanWebb.Sound.Synthesis.ISynthesizer)s).ProcessSysEx(gmOn); // also through the interface
+            ((StefanWebb.Cadence.Synthesis.ISynthesizer)s).ProcessSysEx(gmOn); // also through the interface
             Assert.Equal("Kept", LATimbre.ReadName(s.Memory.GetMemoryTimbre(0)));
 
             s.IgnoreUniversalSysEx = false;
-            ((StefanWebb.Sound.Synthesis.ISynthesizer)s).ProcessSysEx(gmOn);
+            ((StefanWebb.Cadence.Synthesis.ISynthesizer)s).ProcessSysEx(gmOn);
             Assert.Equal(LAPresets.Names[0], LATimbre.ReadName(s.Memory.GetMemoryTimbre(0)));
         }
 

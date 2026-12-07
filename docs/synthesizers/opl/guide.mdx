@@ -1,27 +1,27 @@
 ---
 title: "Using the OPL synth"
 sidebarTitle: "OPL synth guide"
-description: "Play MIDI through the OPL2/OPL3-style two- and four-operator FM synthesizer: create the asset, choose chip and render modes, manage the channel budget, and get to know the built-in Sonority FM-AdLib GM bank."
+description: "Play MIDI through the OPL2/OPL3-style two- and four-operator FM synthesizer: create the asset, choose chip and render modes, manage the channel budget, and get to know the built-in Cadence FM-AdLib GM bank."
 icon: "cpu"
 ---
 
 The OPL synthesizer brings back the sound of AdLib and Sound Blaster FM: two-operator (and OPL3 four-operator) voices with the chip's characteristic waveforms, envelopes and limited polyphony. It is a complete General MIDI synth in the spirit of the DOS-era MIDI drivers, so any `.mid` file plays immediately, and it is cheap enough to run several at once.
 
 <Info>
-New to OPL? [How OPL FM works](/synthesizers/opl/adlib-and-opl) explains operators, waveforms, envelopes and why the chip sounds the way it does. This page is about using Sonority's synth.
+New to OPL? [How OPL FM works](/synthesizers/opl/adlib-and-opl) explains operators, waveforms, envelopes and why the chip sounds the way it does. This page is about using Cadence's synth.
 </Info>
 
 ## Quick start
 
 <Steps>
   <Step title="Create the synthesizer asset">
-    In the Project window choose **Assets > Create > Sonority > Synthesizers > OPL FM (AdLib)**. You get an asset called **OPL FM Synth**. Its defaults (OPL3, authentic rendering, 18 channels, the built-in bank) are a good starting point.
+    In the Project window choose **Assets > Create > Cadence > Synthesizers > OPL FM (AdLib)**. You get an asset called **OPL FM Synth**. Its defaults (OPL3, authentic rendering, 18 channels, the built-in bank) are a good starting point.
   </Step>
   <Step title="Audition it">
     Select the asset. Below the settings, the Inspector's **Audition** section has **Play demo phrase** (a short original groove on bass, lead, strings and drums) and a program list with **Play program** (an arpeggio on any of the 128 programs). Both render offline and play in Edit Mode, so you can tweak settings and listen without entering Play Mode. **Stop** cuts the preview.
   </Step>
   <Step title="Play a song">
-    Add a **MIDI Player** component (**Add Component > Sonority > MIDI Player**), assign a MIDI file asset to **Song** and your OPL asset to **Synthesizer**, and press Play. For live notes from scripts, use a [Synthesizer Source](/midi/synthesizer-source) instead.
+    Add a **MIDI Player** component (**Add Component > Cadence > MIDI Player**), assign a MIDI file asset to **Song** and your OPL asset to **Synthesizer**, and press Play. For live notes from scripts, use a [Synthesizer Source](/midi/synthesizer-source) instead.
   </Step>
 </Steps>
 
@@ -38,7 +38,7 @@ Each `MidiPlayer` or `SynthesizerSource` calls `CreateSynthesizer()` when it is 
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| **Bank** | `OPLBankAsset` | none | Instrument bank. Empty uses the built-in **Sonority FM-AdLib GM** bank. See [Instrument banks](/synthesizers/opl/instrument-banks). |
+| **Bank** | `OPLBankAsset` | none | Instrument bank. Empty uses the built-in **Cadence FM-AdLib GM** bank. See [Instrument banks](/synthesizers/opl/instrument-banks). |
 | **Chip Mode** | `OPLChipMode` | `OPL3` | `OPL2`: YM3812-style, 9 channels, waveforms 0–3, mono. `OPL3`: YMF262-style, 18 channels, all 8 waveforms, four-operator voices, stereo. |
 | **Render Mode** | `OPLRenderMode` | `Authentic` | `Authentic` runs the engine at the chip's native ≈49716 Hz with 10-bit F-number pitch and 16-bit output clipping, then resamples. `Clean` renders directly at the output rate with exact pitch and no clipping. |
 | **Voice Budget** | `OPLChannelBudget` | `Authentic` | How many chip channels MIDI notes may use: the real chip's 9 or 18, a **Custom** count, or **Unlimited**. See [Channel budget](#channel-budget-and-voice-stealing). |
@@ -89,7 +89,7 @@ Both modes use the same logarithmic sine and exponent tables, envelope generator
 
 ## The built-in bank
 
-**Sonority FM-AdLib GM** is an original General MIDI bank designed from scratch for this synth: all 128 melodic programs, mostly classic two-operator patches in the AdLib tradition, plus layered **double-voice** patches and a few OPL3 **four-operator** patches, and a drum kit covering GM keys 35–81. It contains no data from commercial banks.
+**Cadence FM-AdLib GM** is an original General MIDI bank designed from scratch for this synth: all 128 melodic programs, mostly classic two-operator patches in the AdLib tradition, plus layered **double-voice** patches and a few OPL3 **four-operator** patches, and a drum kit covering GM keys 35–81. It contains no data from commercial banks.
 
 <Note>
   Program names follow General MIDI. Double-voice patches play two 2-op voices per note (slightly detuned for width) and cost two channels; four-op patches cost two channels on OPL3 and are folded to 2-op voices on OPL2.
@@ -382,7 +382,7 @@ On the percussion channel each MIDI key picks its own **fixed-pitch** two-operat
 
 ## MIDI implementation
 
-The synth derives from `SynthesizerBase`, so the common MIDI behaviour (sustain pedal, RPN pitch-bend range and tuning, reset messages, GM/GS/XG resets, master volume SysEx) works as on every Sonority synth. On top of that:
+The synth derives from `SynthesizerBase`, so the common MIDI behaviour (sustain pedal, RPN pitch-bend range and tuning, reset messages, GM/GS/XG resets, master volume SysEx) works as on every Cadence synth. On top of that:
 
 | Message | What the OPL synth does |
 | --- | --- |
@@ -426,12 +426,12 @@ A stolen note never clicks: it keeps sounding for three 64-sample control blocks
 
 ## Using it from code
 
-The engine lives in the engine-free core (`StefanWebb.Sound.Synths.OPL`), so you can create and render it anywhere: tests, editor tools, command-line renderers.
+The engine lives in the engine-free core (`StefanWebb.Cadence.Synths.OPL`), so you can create and render it anywhere: tests, editor tools, command-line renderers.
 
 <CodeGroup>
 ```csharp Render a song to WAV
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.OPL;
 
 public static class RenderAdLibDemo
 {
@@ -462,8 +462,8 @@ public static class RenderAdLibDemo
 ```
 
 ```csharp Live notes in a scene
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 [RequireComponent(typeof(SynthesizerSource))]
@@ -494,7 +494,7 @@ public sealed class AdLibJingle : MonoBehaviour
 ```
 
 ```csharp Custom settings
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Synths.OPL;
 
 public static class Tweaks
 {
@@ -520,7 +520,7 @@ public static class Tweaks
 
 ## Differences from the hardware
 
-Sonority's OPL is an original implementation written from public descriptions of the YM3812 and YMF262. It follows the chip closely where it matters for the sound, and deliberately departs from it where a MIDI synth in a modern game needs to.
+Cadence's OPL is an original implementation written from public descriptions of the YM3812 and YMF262. It follows the chip closely where it matters for the sound, and deliberately departs from it where a MIDI synth in a modern game needs to.
 
 <AccordionGroup>
   <Accordion title="What is modelled" icon="check-check" defaultOpen>
@@ -558,6 +558,6 @@ Sonority's OPL is an original implementation written from public descriptions of
     Operators, waveforms, envelopes and the register map.
   </Card>
   <Card title="Engine reference" icon="code" href="/api-reference/core/synths#opl-engine">
-    Every public type in `StefanWebb.Sound.Synths.OPL`.
+    Every public type in `StefanWebb.Cadence.Synths.OPL`.
   </Card>
 </Columns>

@@ -1,11 +1,11 @@
 ---
 title: "Play a DX7 bank you own"
 sidebarTitle: "Load a DX7 bank"
-description: "Import a 32-voice .syx cartridge, choose voices, assign them to MIDI channels, and play a song or live notes through Sonority's FM synth."
+description: "Import a 32-voice .syx cartridge, choose voices, assign them to MIDI channels, and play a song or live notes through Cadence's FM synth."
 icon: "atom"
 ---
 
-If you own DX7 patch banks (from a cartridge you bought, a librarian you programmed, or a designer who licensed them to you), this recipe imports one and plays it through Sonority's [FM synthesizer](/synthesizers/fm/guide): first a song whose channels use your voices, then live notes from a script.
+If you own DX7 patch banks (from a cartridge you bought, a librarian you programmed, or a designer who licensed them to you), this recipe imports one and plays it through Cadence's [FM synthesizer](/synthesizers/fm/guide): first a song whose channels use your voices, then live notes from a script.
 
 <Info>
   **You'll need:** a `.syx` file containing a DX7 32-voice bulk dump (usually 4104 bytes) or single-voice dumps, a `.mid` file, and a GameObject with a `MidiPlayer`. Time: about ten minutes.
@@ -22,7 +22,7 @@ If you own DX7 patch banks (from a cartridge you bought, a librarian you program
     Put it in, say, `Assets/Audio/DX7/MyCartridge.syx`. Unity imports it as a `SysExAsset`.
   </Step>
   <Step title="Create a DX7 FM asset" icon="file-plus">
-    Choose **Create > Sonority > Synthesizers > DX7 FM** and name it *My DX7*.
+    Choose **Create > Cadence > Synthesizers > DX7 FM** and name it *My DX7*.
   </Step>
   <Step title="Add the bank" icon="hard-drive-download">
     Drag *MyCartridge* into the asset's **Voice Banks (.syx)** list. Add more cartridges if you have them: the second answers programs 32–63, the third 64–95.
@@ -83,12 +83,12 @@ There are two ways to tell each channel which voice to play. Use whichever match
 </Tabs>
 
 <Callout icon="lightbulb">
-  Each MIDI channel is an independent DX7 with its own patch: unlike the original instrument, Sonority's FM synth is 16-part multitimbral. Use **Polyphony / Channel** to stop a sustained pad from starving the lead, and **Total Voices** to cap CPU.
+  Each MIDI channel is an independent DX7 with its own patch: unlike the original instrument, Cadence's FM synth is 16-part multitimbral. Use **Polyphony / Channel** to stop a sustained pad from starving the lead, and **Total Voices** to cap CPU.
 </Callout>
 
 ## 4. Play a song
 
-Set the `MidiPlayer`'s **Song** to your `.mid` file and its **Synthesizer** to *My DX7*, then press Play. If the song uses channel 10 for drums, leave **General MIDI Mapping** on and channel 10 plays the built-in FM drum kit under your voices. With the mapping off, channel 10 is an ordinary channel: either assign a percussive voice from your bank, or route channel 10 to another synth with [channel routing](/midi/channel-routing): a SoundFont Sampler with Sonority GM gives you a General MIDI kit under your FM voices.
+Set the `MidiPlayer`'s **Song** to your `.mid` file and its **Synthesizer** to *My DX7*, then press Play. If the song uses channel 10 for drums, leave **General MIDI Mapping** on and channel 10 plays the built-in FM drum kit under your voices. With the mapping off, channel 10 is an ordinary channel: either assign a percussive voice from your bank, or route channel 10 to another synth with [channel routing](/midi/channel-routing): a SoundFont Sampler with Cadence GM gives you a General MIDI kit under your FM voices.
 
 ## 5. Play live notes
 
@@ -96,7 +96,7 @@ For stingers, menus or musical sound effects, host the same asset on a `Synthesi
 
 ```csharp CartridgeKeys.cs
 using System.Collections;
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class CartridgeKeys : MonoBehaviour
@@ -127,13 +127,13 @@ public sealed class CartridgeKeys : MonoBehaviour
     Banks only take effect when a synth is created: call `Rebuild()` on a player that's already running, or re-enter Play Mode. Also check that the bank actually loaded: a `.syx` without DX7 voice data contributes nothing (the Inspector shows *contains no DX7 voice data*), and with no usable banks the synth uses the built-in ones. If you build the synth in code, `DX7Synthesizer.UserBanksLoaded` should be true once it's playing.
   </Accordion>
   <Accordion title="'contains no DX7 voice data'" icon="file-x">
-    The file isn't a DX7 voice dump. It might be a performance dump, a dump for a different Yamaha model (the DX7II and TX802 use extended formats), or a different manufacturer's data. Sonority reads DX7 32-voice bulk dumps, single-voice dumps and headerless 4096-byte voice memory.
+    The file isn't a DX7 voice dump. It might be a performance dump, a dump for a different Yamaha model (the DX7II and TX802 use extended formats), or a different manufacturer's data. Cadence reads DX7 32-voice bulk dumps, single-voice dumps and headerless 4096-byte voice memory.
   </Accordion>
   <Accordion title="Program numbers above 31 play the wrong bank" icon="hash">
     Programs wrap around the loaded banks: with one bank, programs 32–63 play the same 32 voices again. Add the other cartridges to **Voice Banks** in the order your songs expect.
   </Accordion>
   <Accordion title="A voice sounds different from my hardware" icon="git-compare">
-    Sonority's FM engine is a re-creation, not a chip emulation, and it's clean by default. Turn on **Vintage Mode** for the original's lo-fi converter character. Pitch-bend step and portamento glissando are not implemented. See [Differences from the original hardware](/synthesizers/fm/guide#differences-from-the-original-hardware).
+    Cadence's FM engine is a re-creation, not a chip emulation, and it's clean by default. Turn on **Vintage Mode** for the original's lo-fi converter character. Pitch-bend step and portamento glissando are not implemented. See [Differences from the original hardware](/synthesizers/fm/guide#differences-from-the-original-hardware).
   </Accordion>
 </AccordionGroup>
 

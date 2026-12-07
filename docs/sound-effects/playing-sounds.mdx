@@ -7,7 +7,7 @@ icon: "play"
 
 Most of the time you play a sound event with one call. This page covers that call and its variants: playing at a position, attached to a moving transform, looping until stopped, and adjusting a sound while it plays through the handle you get back.
 
-Everything goes through the **Sound Manager** (`SoundManager`), the pooled voice service. You never have to create it: the first time anything plays a sound in Play mode, Sonority finds the `SoundManager` in your scene or creates a `Sonority Sound Manager` GameObject with default settings and keeps it alive across scene loads. Add one to your first scene yourself when you want to [configure it](/sound-effects/voices-and-priorities#the-sound-manager).
+Everything goes through the **Sound Manager** (`SoundManager`), the pooled voice service. You never have to create it: the first time anything plays a sound in Play mode, Cadence finds the `SoundManager` in your scene or creates a `Cadence Sound Manager` GameObject with default settings and keeps it alive across scene loads. Add one to your first scene yourself when you want to [configure it](/sound-effects/voices-and-priorities#the-sound-manager).
 
 <Warning>
   Call the playback API from the **main thread** only (MonoBehaviour callbacks, coroutines, event-bus handlers). In Edit mode `SoundManager.Instance` is `null` and every play call returns an invalid handle; use the sound event Inspector's preview instead.
@@ -18,7 +18,7 @@ Everything goes through the **Sound Manager** (`SoundManager`), the pooled voice
 `SoundEvent` has shortcut methods, so a serialized reference is all you need:
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class Pickup : MonoBehaviour
@@ -83,7 +83,7 @@ Every method returns a `SoundHandle`.
 A `SoundHandle` is a small struct that refers to **one play** of a sound. Keep it to control the sound while it plays:
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class CarEngine : MonoBehaviour
@@ -184,8 +184,8 @@ sm.ResumeAll();
 
 ### Interaction with AudioListener.pause and Time.timeScale
 
-- Sonority runs fades, delays, cooldowns and ducking on **unscaled time**, so setting `Time.timeScale = 0` for a pause menu doesn't freeze them.
-- Setting `AudioListener.pause = true` pauses every AudioSource except those that ignore listener pause. Sonority notices: paused voices aren't released as "finished", and delayed sounds wait. UI sounds keep playing.
+- Cadence runs fades, delays, cooldowns and ducking on **unscaled time**, so setting `Time.timeScale = 0` for a pause menu doesn't freeze them.
+- Setting `AudioListener.pause = true` pauses every AudioSource except those that ignore listener pause. Cadence notices: paused voices aren't released as "finished", and delayed sounds wait. UI sounds keep playing.
 
 ## Notifications
 

@@ -22,7 +22,7 @@ flowchart LR
 
 ## Adding a clock
 
-**Add Component > Sonority > Music > Music Clock**, and either leave **Source** empty to follow the [Music Director](/adaptive-music/overview#the-music-director) (and therefore whichever player is active), or drag in a specific music player or `MidiPlayer`.
+**Add Component > Cadence > Music > Music Clock**, and either leave **Source** empty to follow the [Music Director](/adaptive-music/overview#the-music-director) (and therefore whichever player is active), or drag in a specific music player or `MidiPlayer`.
 
 | Field | Description |
 | --- | --- |
@@ -36,7 +36,7 @@ The same events are available to scripts as `BeatReached`, `BarReached` (both `A
 ## Reading musical time
 
 ```csharp BeatLight.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class BeatLight : MonoBehaviour
@@ -52,7 +52,7 @@ public sealed class BeatLight : MonoBehaviour
     private void Update() => lamp.intensity = baseIntensity * (1f + clock.BeatPulse);
 
     // Discrete: a stronger flash on every downbeat.
-    private void OnBeat(StefanWebb.Sound.Music.MusicPosition p)
+    private void OnBeat(StefanWebb.Cadence.Music.MusicPosition p)
     {
         if (p.Beat == 0) lamp.intensity = baseIntensity * 3f;
     }
@@ -75,7 +75,7 @@ public sealed class BeatLight : MonoBehaviour
 
 ### MusicPosition
 
-`MusicPosition` is a small immutable struct (in `StefanWebb.Sound.Music`) that every music player reports:
+`MusicPosition` is a small immutable struct (in `StefanWebb.Cadence.Music`) that every music player reports:
 
 | Field / property | Description |
 | --- | --- |
@@ -173,8 +173,8 @@ The clock follows anything that implements `IMusicClockSource`, so a metronome f
 
 ```csharp Metronome.cs
 using System;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Music;
 using UnityEngine;
 
 public sealed class Metronome : MonoBehaviour, IMusicClockSource

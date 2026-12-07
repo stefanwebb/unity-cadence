@@ -14,7 +14,7 @@ Every game needs Master, Music and SFX sliders. This recipe binds sliders to bus
 
 <Steps>
   <Step title="A bus hierarchy with persistence">
-    **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** gives you six buses with **Persist Volume** already on. For your own buses, tick **Persist Volume** on each one the player can adjust.
+    **Create > Cadence > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** gives you six buses with **Persist Volume** already on. For your own buses, tick **Persist Volume** on each one the player can adjust.
   </Step>
   <Step title="Buses loaded at startup">
     On the [Sound Manager](/sound-effects/voices-and-priorities#the-sound-manager), assign **Master Bus**, **Default Bus** (SFX) and **UI Bus**, and add Music, Voice and Ambience to **Buses**. Buses restore their saved values when they first load, so this makes the player's settings apply from the first frame, before the menu is ever opened.
@@ -37,7 +37,7 @@ Hearing is logarithmic. If a slider sets linear volume directly, the top half of
 | 0 | silent | 0 |
 
 ```csharp VolumeCurve.cs
-using StefanWebb.Sound.Sfxr;
+using StefanWebb.Cadence.Sfxr;
 using UnityEngine;
 
 /// <summary>Maps a 0..1 slider to bus volume on a decibel scale, so equal slider steps sound like equal changes.</summary>
@@ -54,14 +54,14 @@ public static class VolumeCurve
 }
 ```
 
-`SoundMath` lives in `StefanWebb.Sound.Sfxr` and converts between linear gain and decibels (−80 dB counts as silence). A 40 to 60 dB range feels natural; widen it for very dynamic games.
+`SoundMath` lives in `StefanWebb.Cadence.Sfxr` and converts between linear gain and decibels (−80 dB counts as silence). A 40 to 60 dB range feels natural; widen it for very dynamic games.
 
 ## The slider component
 
 <Tabs>
   <Tab title="uGUI">
     ```csharp BusVolumeSlider.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
     using UnityEngine.UI;
 
@@ -122,7 +122,7 @@ public static class VolumeCurve
     Name your sliders in UXML (`master-volume`, `music-volume`, …) and bind them:
 
     ```csharp AudioOptionsDocument.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -158,12 +158,12 @@ public static class VolumeCurve
 
 With **Persist Volume** on, the bus does most of the work:
 
-- Setting `bus.Volume` or `bus.Mute` writes the value to PlayerPrefs under `Sonority.Bus.<asset name>` (and `.mute`), or the bus's custom **Key**.
+- Setting `bus.Volume` or `bus.Mute` writes the value to PlayerPrefs under `Cadence.Bus.<asset name>` (and `.mute`), or the bus's custom **Key**.
 - When the bus loads in Play mode, it restores the saved values. The asset's own Volume is only the default for players who never touched the slider.
 - PlayerPrefs is written to disk when Unity quits normally, but a crash or a force-quit on mobile loses unsaved changes. Flush explicitly when the menu closes:
 
 ```csharp AudioOptionsPanel.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 /// <summary>The options panel: flushes settings to disk when it closes, and resets them on request.</summary>

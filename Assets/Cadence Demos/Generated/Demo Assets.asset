@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f26f3a099372465c9deb19349f4928b, type: 3}
+  m_Name: Demo Assets
+  m_EditorClassIdentifier: Cadence.Demos::Cadence.Demos.DemoAssets
+  panelSettings: {fileID: 11400000, guid: 273ae45a953dd429ebf5bca708618a02, type: 2}
+  litTemplate: {fileID: 2100000, guid: 520f18b0d426a432ebbc8a8e684e5a4e, type: 2}
+  soundManagerPrefab: {fileID: 2839220895165912246, guid: ffcc15eb61b2b49d5ab472ee570a1302, type: 3}
+  master: {fileID: 11400000, guid: 14e906ceb13ee43d8937eb1b9bafb38d, type: 2}
+  music: {fileID: 11400000, guid: aaab466c5308b48989f05f2a4ce5d3a1, type: 2}
+  sfx: {fileID: 11400000, guid: cfa22a7a866614979bfc18c9dcc7a31b, type: 2}
+  ui: {fileID: 11400000, guid: 6f93bcc8308174f4abb2eaee70d82eeb, type: 2}
+  ambience: {fileID: 11400000, guid: 931403f0d1bca430bbd75bde2b5805dd, type: 2}
+  voice: {fileID: 11400000, guid: 0e63b0c5a0063498ba31aa6ab0a25a69, type: 2}
+  uiHover: {fileID: 11400000, guid: db66a4596adef4f00a9f008f7f16e459, type: 2}
+  uiClick: {fileID: 11400000, guid: 41911b65ffea24cb29ba89e19911570e, type: 2}
+  uiConfirm: {fileID: 11400000, guid: 7c761217e63854d2f989fc9d82b31aa1, type: 2}
+  songs:
+  - title: Nebula Drift
+    style: Ambient pads and celesta, 76 bpm
+    midi: {fileID: 11400000, guid: e360ed27fcf6f42d29138661de8ea6ab, type: 2}
+    recommendedSynth: 0
+  - title: Pixel Parade
+    style: Chiptune march, 140 bpm
+    midi: {fileID: 11400000, guid: 7f292a3ddb5754aeb8024724753d0bc6, type: 2}
+    recommendedSynth: 5
+  - title: Velvet Circuit
+    style: 'FM funk: slap bass, e-piano, brass, 104 bpm'
+    midi: {fileID: 11400000, guid: fd45f9ceca9564e85999c0be62a740e4, type: 2}
+    recommendedSynth: 1
+  - title: The Lighthouse Keeper
+    style: Adventure-game theme in 3/4, 92 bpm
+    midi: {fileID: 11400000, guid: 345bd39b9031a42429913bad39bcccee, type: 2}
+    recommendedSynth: 2
+  - title: Overdrive Alley
+    style: AdLib-era rock, 150 bpm
+    midi: {fileID: 11400000, guid: c19ba5f2a822d41d88157be356263caa, type: 2}
+    recommendedSynth: 3
+  - title: Wide Fields
+    style: Adaptive overworld theme, D major, 120 bpm (layered)
+    midi: {fileID: -3790078401409264444, guid: 70e97e8a6f0de4e438c705d4f59f3a14, type: 3}
+    recommendedSynth: 0
+  - title: Wide Fields (Battle)
+    style: The battle variant in D minor, same layers
+    midi: {fileID: -3790078401409264444, guid: f97c6e45e3e6c4b5a95010c6c393fb22, type: 3}
+    recommendedSynth: 0
+  - title: Harbour
+    style: Interactive town cue with hooks, 100 bpm
+    midi: {fileID: -3790078401409264444, guid: fbb9c81b3bf474f8aa0114919e43e0d3, type: 3}
+    recommendedSynth: 0
+  - title: Tavern
+    style: 'Interactive town cue: the bard part is a hook'
+    midi: {fileID: -3790078401409264444, guid: 9e5a27968ed494cd4b203f351ed4e8cb, type: 3}
+    recommendedSynth: 0
+  - title: Dungeon
+    style: Layered dungeon piece with a tension layer
+    midi: {fileID: -3790078401409264444, guid: 60fa2a61aa73f4a0ab241f522895c6a8, type: 3}
+    recommendedSynth: 0
+  synths:
+  - label: SoundFont
+    description: SoundFont 2 sampler playing the procedural Cadence GM bank (128 programs + drum kits).
+    gmAsset: {fileID: 11400000, guid: 73bdf4da553f94e59964165d56148827, type: 2}
+    playAsset: {fileID: 11400000, guid: 73bdf4da553f94e59964165d56148827, type: 2}
+    accent: {r: 0.36862746, g: 0.9411765, b: 0.65882355, a: 1}
+  - label: DX7
+    description: DX7-compatible 6-operator FM with original Cadence FM banks.
+    gmAsset: {fileID: 11400000, guid: 6087e389d31294be8affd3d9b9e2a81a, type: 2}
+    playAsset: {fileID: 11400000, guid: d46442f85d14a4881b2ad98428503f20, type: 2}
+    accent: {r: 1, g: 0.70980394, b: 0.2784314, a: 1}
+  - label: LA-like
+    description: 'Original LA-style synthesis with MT-32-format SysEx: PCM attacks + synth partials, 32-partial limit, reverb.'
+    gmAsset: {fileID: 11400000, guid: ac6fa32446d0f44299570e1690ac542a, type: 2}
+    playAsset: {fileID: 11400000, guid: 080a63a41fb2d4ee99cd6910b4b34d82, type: 2}
+    accent: {r: 1, g: 0.5411765, b: 0.23921569, a: 1}
+  - label: OPL3
+    description: 'OPL3 FM (Sound Blaster 16): 18 channels, 8 waveforms, stereo.'
+    gmAsset: {fileID: 11400000, guid: 548b1031599404b9fb564fe2dd45cf4f, type: 2}
+    playAsset: {fileID: 11400000, guid: 548b1031599404b9fb564fe2dd45cf4f, type: 2}
+    accent: {r: 0.29803923, g: 0.84705883, b: 1, a: 1}
+  - label: OPL2
+    description: 'OPL2 FM (AdLib): 9 channels, 4 waveforms, mono.'
+    gmAsset: {fileID: 11400000, guid: f45b0dfadbfd247f89c6b9ffed14cc87, type: 2}
+    playAsset: {fileID: 11400000, guid: f45b0dfadbfd247f89c6b9ffed14cc87, type: 2}
+    accent: {r: 0.41960785, g: 0.65882355, b: 1, a: 1}
+  - label: Chip
+    description: 'Chiptune PSG: pulse, triangle, noise and wavetable voices with frame macros.'
+    gmAsset: {fileID: 11400000, guid: cb5b2ffedd9ff4848831b46232b9a4f5, type: 2}
+    playAsset: {fileID: 11400000, guid: 9fb8be61736274fd98f221273fafa954, type: 2}
+    accent: {r: 1, g: 0.43529412, b: 0.70980394, a: 1}
+  - label: Sine
+    description: 'The reference sine synthesizer: the simplest possible ISynthesizer.'
+    gmAsset: {fileID: 11400000, guid: a161f70f2e5d14022a121f62efc84347, type: 2}
+    playAsset: {fileID: 11400000, guid: a161f70f2e5d14022a121f62efc84347, type: 2}
+    accent: {r: 0.654902, g: 0.54509807, b: 0.98039216, a: 1}

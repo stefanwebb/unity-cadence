@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2839220895165912246
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7933814260481941536}
+  - component: {fileID: 8466917738516429936}
+  m_Layer: 0
+  m_Name: Cadence Sound Manager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7933814260481941536
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2839220895165912246}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8466917738516429936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2839220895165912246}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3592b9657076c48feaaa97d9b406e86f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StefanWebb.Cadence::StefanWebb.Cadence.SoundManager
+  maxVoices: 32
+  stealPolicy: 1
+  stealFadeTime: 0.04
+  masterBus: {fileID: 11400000, guid: 14e906ceb13ee43d8937eb1b9bafb38d, type: 2}
+  defaultBus: {fileID: 11400000, guid: cfa22a7a866614979bfc18c9dcc7a31b, type: 2}
+  uiBus: {fileID: 11400000, guid: 6f93bcc8308174f4abb2eaee70d82eeb, type: 2}
+  buses:
+  - {fileID: 11400000, guid: 14e906ceb13ee43d8937eb1b9bafb38d, type: 2}
+  - {fileID: 11400000, guid: aaab466c5308b48989f05f2a4ce5d3a1, type: 2}
+  - {fileID: 11400000, guid: cfa22a7a866614979bfc18c9dcc7a31b, type: 2}
+  - {fileID: 11400000, guid: 6f93bcc8308174f4abb2eaee70d82eeb, type: 2}
+  - {fileID: 11400000, guid: 931403f0d1bca430bbd75bde2b5805dd, type: 2}
+  - {fileID: 11400000, guid: 0e63b0c5a0063498ba31aa6ab0a25a69, type: 2}
+  preloadEvents: []
+  persistAcrossScenes: 1
+  raiseSoundNotifications: 1
+  globalEventSoundMaps: []

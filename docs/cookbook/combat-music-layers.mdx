@@ -45,7 +45,7 @@ The demo's **Overworld States** profile already has exactly these states, the `d
 
 <Steps>
   <Step title="Add the music system">
-    Drag `Assets/Sonority Demos/Music/Prefabs/Music System.prefab` into the scene. Its Music Director's active player (index 0) is the **Overworld Layered Music** player. Tick the director's **Play On Start**.
+    Drag `Assets/Cadence Demos/Music/Prefabs/Music System.prefab` into the scene. Its Music Director's active player (index 0) is the **Overworld Layered Music** player. Tick the director's **Play On Start**.
   </Step>
   <Step title="Route the music bus">
     The director's **Music Bus** is the demo *Music Bus* asset. In your game, assign the Music bus from your [bus hierarchy](/sound-effects/buses-and-ducking#the-default-hierarchy-in-one-click) instead, so the player's music volume setting and dialogue ducking apply.
@@ -60,7 +60,7 @@ The demo's **Overworld States** profile already has exactly these states, the `d
 Raw game state makes jittery music. The script computes a threat value from the nearest enemies, then **smooths** it (rising quickly, falling slowly) before handing it to the `danger` parameter, and uses **hysteresis** and a **minimum hold time** for the EnemyNear overlay, so an enemy hovering at the edge of the radius doesn't make the music flap.
 
 ```csharp CombatMusicController.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class CombatMusicController : MonoBehaviour
@@ -198,7 +198,7 @@ A [Music Event Bridge](/events/music-events#setting-up-the-music-bridge) on the 
 
 | Symptom | Fix |
 | --- | --- |
-| Nothing changes | Is the director's **Active Player** the layered player, and is it playing? Open **Window > Sonority > Music Debugger** and watch the states and layers while you play. |
+| Nothing changes | Is the director's **Active Player** the layered player, and is it playing? Open **Window > Cadence > Music Debugger** and watch the states and layers while you play. |
 | The music flaps between states | Widen the gap between **Enter Near** and **Exit Near**, raise **Min Near Seconds**, or lower **Fall Rate**. |
 | The battle theme starts late | It waits for the next bar: at 120 BPM in 4/4 that's up to 2 s. For an ambush, play the **Danger** stinger (Immediate) at the same moment to cover the wait. |
 | The fanfare is buried | Lower its **Duck Db** further, or raise its **Volume**. Check the stinger plays on a bus that isn't itself ducked. |

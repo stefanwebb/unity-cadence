@@ -1,7 +1,7 @@
 ---
 title: "Frequently asked questions"
 sidebarTitle: "FAQ"
-description: "Answers to common questions about Sonority: requirements, licensing, platforms, performance, synthesizers, adaptive music and the event bus."
+description: "Answers to common questions about Cadence: requirements, licensing, platforms, performance, synthesizers, adaptive music and the event bus."
 icon: "circle-help"
 ---
 
@@ -10,11 +10,11 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
 ## General
 
 <AccordionGroup>
-  <Accordion title="What is Sonority?" icon="info">
-    A complete sound subsystem for Unity 6, shipped as one UPM package (`com.stefanwebb.sound`). It covers pooled sound effects with buses and ducking, an event-bus integration, a MIDI file reader/writer and sample-accurate sequencer, five synthesizers (SoundFont, DX7-compatible FM, LA-like, OPL and chiptune PSG) and adaptive music systems. See the [Introduction](/).
+  <Accordion title="What is Cadence?" icon="info">
+    A complete sound subsystem for Unity 6, shipped as one UPM package (`com.stefanwebb.cadence`). It covers pooled sound effects with buses and ducking, an event-bus integration, a MIDI file reader/writer and sample-accurate sequencer, five synthesizers (SoundFont, DX7-compatible FM, LA-like, OPL and chiptune PSG) and adaptive music systems. See the [Introduction](/).
   </Accordion>
   <Accordion title="Do I need FMOD or Wwise?" icon="puzzle">
-    No. Sonority is built on Unity's own audio engine: sound effects play through pooled `AudioSource`s, synthesizers render through `OnAudioFilterRead`, and everything can be routed to your `AudioMixer` groups and their effects. It complements Unity audio rather than replacing it, so you keep the Unity Profiler, the AudioMixer and every platform Unity supports.
+    No. Cadence is built on Unity's own audio engine: sound effects play through pooled `AudioSource`s, synthesizers render through `OnAudioFilterRead`, and everything can be routed to your `AudioMixer` groups and their effects. It complements Unity audio rather than replacing it, so you keep the Unity Profiler, the AudioMixer and every platform Unity supports.
   </Accordion>
   <Accordion title="Which Unity versions are supported?" icon="calendar">
     Unity **6000.0 or later**. The package is developed and tested on Unity 6000.6. It targets .NET Standard 2.1 and C# 9, and works with both the Mono and IL2CPP scripting backends.
@@ -23,10 +23,10 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     None that are required. The package depends only on Unity's built-in Audio module. [Zero-Alloc Events](https://github.com/stefanwebb/unity-events) is optional and unlocks the event-bus integration. The package never depends on uGUI, TextMesh Pro, the Input System or URP; only the demo scenes use those.
   </Accordion>
   <Accordion title="Do I need any audio assets to get started?" icon="sparkles">
-    No. Every synthesizer ships with an original built-in bank, including **Sonority GM**, a procedurally generated General MIDI bank for the SoundFont sampler. Drop in a `.mid` file and it plays: a `MidiPlayer` with no synthesizer asset uses Sonority GM automatically. (The bank is generated once per session, about a second of CPU; call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during loading to hide it.) For sound effects you can use your own clips or bake retro effects with the [SFX generator](/sound-effects/sfx-generator).
+    No. Every synthesizer ships with an original built-in bank, including **Cadence GM**, a procedurally generated General MIDI bank for the SoundFont sampler. Drop in a `.mid` file and it plays: a `MidiPlayer` with no synthesizer asset uses Cadence GM automatically. (The bank is generated once per session, about a second of CPU; call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during loading to hide it.) For sound effects you can use your own clips or bake retro effects with the [SFX generator](/sound-effects/sfx-generator).
   </Accordion>
   <Accordion title="Can I use the core outside Unity?" icon="box">
-    Yes. DSP, MIDI, the sequencer, the synthesizers and the music logic live in `StefanWebb.Sound.Core`, which has no `UnityEngine` reference. You can use them in console apps, tools, servers and unit tests. See [Architecture](/get-started/architecture#the-engine-free-core).
+    Yes. DSP, MIDI, the sequencer, the synthesizers and the music logic live in `StefanWebb.Cadence.Core`, which has no `UnityEngine` reference. You can use them in console apps, tools, servers and unit tests. See [Architecture](/get-started/architecture#the-engine-free-core).
   </Accordion>
 </AccordionGroup>
 
@@ -34,7 +34,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
 
 <AccordionGroup>
   <Accordion title="How many sounds can play at once?" icon="layers">
-    As many as your voice pool allows. Sonority preallocates a pool of `AudioSource` voices; when it's full, the [voice manager](/sound-effects/voices-and-priorities) steals the least important voice instead of growing. Per-event instance limits and cooldowns keep any single sound from hogging the pool. Size the pool for your target platform and watch it in the [voice monitor](/sound-effects/voice-monitor).
+    As many as your voice pool allows. Cadence preallocates a pool of `AudioSource` voices; when it's full, the [voice manager](/sound-effects/voices-and-priorities) steals the least important voice instead of growing. Per-event instance limits and cooldowns keep any single sound from hogging the pool. Size the pool for your target platform and watch it in the [voice monitor](/sound-effects/voice-monitor).
   </Accordion>
   <Accordion title="Why didn't my sound play?" icon="volume-x">
     The usual suspects are a cooldown that hasn't expired, an instance limit that's been reached, a higher-priority sound that took the last voice, or a 3D sound that's beyond its maximum distance. These rejections are silent (the play call returns `SoundHandle.None`); the voice monitor shows what *is* playing, so trigger the sound and see whether a voice appears. See [Troubleshooting: Sound effects](/resources/troubleshooting#sound-effects).
@@ -43,7 +43,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     Yes. Bus volumes can be persisted between sessions, so Master, Music, SFX, UI, Voice and Ambience sliders survive a restart. See [Buses and ducking](/sound-effects/buses-and-ducking) and the [volume settings recipe](/cookbook/volume-settings-menu).
   </Accordion>
   <Accordion title="Do I have to use Unity's AudioMixer?" icon="sliders-horizontal">
-    No. Sonority's buses handle volume, mute and ducking on their own. Routing buses to AudioMixer groups is optional, and useful when you want mixer effects such as reverb, EQ or compression.
+    No. Cadence's buses handle volume, mute and ducking on their own. Routing buses to AudioMixer groups is optional, and useful when you want mixer effects such as reverb, EQ or compression.
   </Accordion>
 </AccordionGroup>
 
@@ -51,13 +51,13 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
 
 <AccordionGroup>
   <Accordion title="Is it a cycle-accurate emulator of the original hardware?" icon="cpu">
-    No. Each synthesizer is modelled on how the original architecture worked, from public specifications and first principles, so it sounds in the spirit of the original and responds to the same kinds of MIDI and SysEx. It is not bit-exact, and it contains no ROM data. If you need a perfect hardware replica for preservation, use a dedicated emulator; if you want that sound in a game, running in real time with zero assets, Sonority is built for it.
+    No. Each synthesizer is modelled on how the original architecture worked, from public specifications and first principles, so it sounds in the spirit of the original and responds to the same kinds of MIDI and SysEx. It is not bit-exact, and it contains no ROM data. If you need a perfect hardware replica for preservation, use a dedicated emulator; if you want that sound in a game, running in real time with zero assets, Cadence is built for it.
   </Accordion>
   <Accordion title="Can I load my own SoundFonts or DX7 banks?" icon="hard-drive-download">
     Yes: `.sf2` SoundFonts for the sampler, DX7 `.syx` voice banks for the FM synth, SBI, IBK and OP2 banks for the OPL synth, and Roland-style SysEx for the LA synth. You're responsible for having the right to use and ship any third-party bank. Many commercial and vintage banks don't allow redistribution.
   </Accordion>
   <Accordion title="Can a synthesizer be positioned in 3D?" icon="move-3d">
-    Yes. `SynthesizerSource` (and `MidiPlayer`) host the synth on an `AudioSource`. Tick **Spatialize** and the source's spatial blend, rolloff and spread apply; its volume applies either way, and its output can go to any AudioMixer group or a Sonority bus. A jukebox in a room, a music box on a table or an alien radio can all be real synths.
+    Yes. `SynthesizerSource` (and `MidiPlayer`) host the synth on an `AudioSource`. Tick **Spatialize** and the source's spatial blend, rolloff and spread apply; its volume applies either way, and its output can go to any AudioMixer group or a Cadence bus. A jukebox in a room, a music box on a table or an alien radio can all be real synths.
   </Accordion>
   <Accordion title="Can I use several synthesizers in one song?" icon="split">
     Yes. [Channel routing](/midi/channel-routing) maps each MIDI channel to one or more synths, which mix together for free because every synth renders additively.
@@ -83,7 +83,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
     MIDI gives you tiny memory use, note-level control, perfect sync between layers and instant transposition. Stems give you recorded, mixed and mastered sound quality. Many games combine both. The [adaptive music overview](/adaptive-music/overview) has a comparison and a decision guide.
   </Accordion>
   <Accordion title="Can I use it with Timeline?" icon="clapperboard">
-    There's no dedicated Timeline track. You can still drive Sonority from Timeline with Signals, or with any script that a Signal Receiver or animation event calls, for example to start a song, change a music state or play a stinger. When Zero-Alloc Events is installed, a signal can simply raise a request event.
+    There's no dedicated Timeline track. You can still drive Cadence from Timeline with Signals, or with any script that a Signal Receiver or animation event calls, for example to start a song, change a music state or play a stinger. When Zero-Alloc Events is installed, a signal can simply raise a request event.
   </Accordion>
   <Accordion title="Can gameplay react to the music?" icon="bell-ring">
     Yes. The [beat clock](/adaptive-music/beat-clock) (`MusicClock`) tracks beats, bars and tempo and raises C# events and UnityEvents, and with Zero-Alloc Events installed the music systems raise [notification events](/events/music-events#adaptive-music-events) for beats, bars, markers, cue and state changes and stingers on the main thread. See the [beat-synced gameplay recipe](/cookbook/beat-synced-gameplay).
@@ -93,7 +93,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
 ## Event bus
 
 <AccordionGroup>
-  <Accordion title="Does Sonority work without Zero-Alloc Events?" icon="unplug">
+  <Accordion title="Does Cadence work without Zero-Alloc Events?" icon="unplug">
     Yes. The integration lives in a separate assembly that compiles only when `com.stefanwebb.events` 1.0.0 or later is installed. Without it, everything else works exactly the same. See [Installation](/get-started/installation#add-the-event-bus-optional).
   </Accordion>
   <Accordion title="Can I use a different event system?" icon="radio-tower">
@@ -107,14 +107,14 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
 ## Licensing
 
 <AccordionGroup>
-  <Accordion title="What licence is Sonority under?" icon="scale">
+  <Accordion title="What licence is Cadence under?" icon="scale">
     The MIT License. You can use it in commercial and non-commercial games, modify it and redistribute it, as long as the copyright notice and licence text are kept with the source. See [Legal & credits](/resources/legal).
   </Accordion>
   <Accordion title="Can I ship the built-in banks in my game?" icon="ship">
-    Yes. Sonority GM, Sonority FM 1 and the other built-in banks, samples and patches are original work, generated or designed for Sonority, and covered by the same MIT licence.
+    Yes. Cadence GM, Cadence FM 1 and the other built-in banks, samples and patches are original work, generated or designed for Cadence, and covered by the same MIT licence.
   </Accordion>
   <Accordion title="Can I say my game uses a DX7 or an MT-32?" icon="badge-info">
-    Describe it accurately: Sonority provides a "DX7-compatible" FM synth and an "LA-like" synth that accepts MT-32-format SysEx. The LA-like synth doesn't reproduce the MT-32's sound, so don't claim it does. These names are trademarks of their owners and Sonority isn't affiliated with or endorsed by them. Don't use their logos.
+    Describe it accurately: Cadence provides a "DX7-compatible" FM synth and an "LA-like" synth that accepts MT-32-format SysEx. The LA-like synth doesn't reproduce the MT-32's sound, so don't claim it does. These names are trademarks of their owners and Cadence isn't affiliated with or endorsed by them. Don't use their logos.
   </Accordion>
 </AccordionGroup>
 
@@ -130,7 +130,7 @@ Can't find your question here? Try [Troubleshooting](/resources/troubleshooting)
   <Accordion title="How expensive are the synthesizers?" icon="gauge">
     It depends on the synth and how many voices are sounding. The chip and OPL synths are the cheapest per voice, the SoundFont sampler is also light, and the DX7 FM and LA synths do more work per note. Every synth caps its polyphony and steals voices instead of growing (unless you choose the OPL synth's **Unlimited** channel budget), so the worst case is bounded. Profile with the Unity Profiler's Audio module on your target device.
   </Accordion>
-  <Accordion title="Does Sonority allocate garbage?" icon="recycle">
+  <Accordion title="Does Cadence allocate garbage?" icon="recycle">
     Not on the audio thread: rendering, MIDI processing and the sequencer are allocation-free after initialization. On the main thread, playing sounds reuses pooled voices, and event-bus traffic goes through Zero-Alloc Events. Loading assets, banks and MIDI files does allocate, so do it at load time.
   </Accordion>
 </AccordionGroup>

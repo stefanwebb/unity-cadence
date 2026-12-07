@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 using Xunit;
-using static StefanWebb.Sound.Tests.Midi.MidiTestUtil;
+using static StefanWebb.Cadence.Tests.Midi.MidiTestUtil;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     /// <summary>Regression tests for issues found while documenting the sequencer / engine API.</summary>
     public class SequencerHardeningTests

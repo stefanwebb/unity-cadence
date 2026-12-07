@@ -1,11 +1,11 @@
 using System;
 using System.Text;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.OPL;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.OPL
+namespace StefanWebb.Cadence.Tests.OPL
 {
     public class OPLSynthesizerTests
     {

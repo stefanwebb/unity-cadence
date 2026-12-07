@@ -6,7 +6,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;CS0649;CS0169;CS0414</NoWarn>
-    <PackageRoot>$(MSBuildThisFileDirectory)../../Packages/com.stefanwebb.sound/</PackageRoot>
+    <PackageRoot>$(MSBuildThisFileDirectory)../../Packages/com.stefanwebb.cadence/</PackageRoot>
     <UnityManaged>/Applications/Unity/Hub/Editor/6000.6.8f1/Unity.app/Contents/Resources/Scripting/Managed/</UnityManaged>
     <RepoRoot>$(MSBuildThisFileDirectory)../../</RepoRoot>
   </PropertyGroup>

@@ -1,10 +1,10 @@
 using System;
 using System.IO;
-using StefanWebb.Sound.Dsp;
-using StefanWebb.Sound.Sfxr;
+using StefanWebb.Cadence.Dsp;
+using StefanWebb.Cadence.Sfxr;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Sfxr
+namespace StefanWebb.Cadence.Tests.Sfxr
 {
     public class SfxrGeneratorTests
     {

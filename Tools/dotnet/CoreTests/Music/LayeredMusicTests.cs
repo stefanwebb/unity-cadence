@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence.Music;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Music
+namespace StefanWebb.Cadence.Tests.Music
 {
     public class LayeredMusicTests
     {

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.Chip;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Chip
+namespace StefanWebb.Cadence.Tests.Chip
 {
     /// <summary>Renders an original 8-bar chiptune phrase (composed for this package) to Tools/out.</summary>
     public class ChipDemoTests

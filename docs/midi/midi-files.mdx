@@ -5,7 +5,7 @@ description: "Load Standard MIDI Files (format 0, 1 and 2, plus RIFF .rmi), insp
 icon: "file-music"
 ---
 
-Sonority includes a complete Standard MIDI File reader and writer in the engine-free core. You can load any format 0, 1 or 2 file, walk its tracks and events, query its tempo map, and save sequences you generate back to disk. Everything on this page lives in `StefanWebb.Sound.Midi` and works in plain .NET as well as in Unity.
+Cadence includes a complete Standard MIDI File reader and writer in the engine-free core. You can load any format 0, 1 or 2 file, walk its tracks and events, query its tempo map, and save sequences you generate back to disk. Everything on this page lives in `StefanWebb.Cadence.Midi` and works in plain .NET as well as in Unity.
 
 ```mermaid
 flowchart LR
@@ -93,7 +93,7 @@ flowchart LR
 ### Format, division and tracks
 
 <ResponseField name="Format" type="int">
-  `0`: one track holding all channels. `1`: several simultaneous tracks; track 0 is conventionally the "conductor" with tempo, time signature and markers. `2`: independent patterns, which Sonority plays one after another.
+  `0`: one track holding all channels. `1`: several simultaneous tracks; track 0 is conventionally the "conductor" with tempo, time signature and markers. `2`: independent patterns, which Cadence plays one after another.
 </ResponseField>
 
 <ResponseField name="TicksPerQuarterNote" type="int">
@@ -109,12 +109,12 @@ flowchart LR
 </ResponseField>
 
 <Info>
-  **SMPTE files.** A few files time events in SMPTE frames instead of beats. The reader converts them on load to an equivalent PPQN with a fixed tempo of one quarter note per second and drops their tempo events, so the rest of Sonority never has to care. `SmpteFramesPerSecond` (24, 25, 29.97 or 30) and `SmpteTicksPerFrame` remember the original timing; both are 0 for ordinary files.
+  **SMPTE files.** A few files time events in SMPTE frames instead of beats. The reader converts them on load to an equivalent PPQN with a fixed tempo of one quarter note per second and drops their tempo events, so the rest of Cadence never has to care. `SmpteFramesPerSecond` (24, 25, 29.97 or 30) and `SmpteTicksPerFrame` remember the original timing; both are 0 for ordinary files.
 </Info>
 
 ### Events use absolute ticks
 
-On disk every event is preceded by a *delta time*. In memory Sonority stores the **absolute** tick instead, which makes editing, merging and searching trivial. Events at the same tick keep their order, which matters (a Note Off before a Note On of the same key).
+On disk every event is preceded by a *delta time*. In memory Cadence stores the **absolute** tick instead, which makes editing, merging and searching trivial. Events at the same tick keep their order, which matters (a Note Off before a Note On of the same key).
 
 ```csharp WalkTracks.cs
 Debug.Log($"Format {file.Format}, {file.TicksPerQuarterNote} PPQ, {file.LengthTicks} ticks");

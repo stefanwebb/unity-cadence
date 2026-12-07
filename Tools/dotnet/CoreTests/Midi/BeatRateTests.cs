@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     /// <summary>
     /// Beat/Bar events over many seconds of rendering, drained the way <c>MidiPlayer.Update</c> drains them
@@ -88,8 +88,8 @@ namespace StefanWebb.Sound.Tests.Midi
         [Fact]
         public void SixSecondsAt140_IsBarFourBeatTwo()
         {
-            // The Event Bus demo screenshot: the scene had run ~6 s (the log clock is Time.time since the
-            // smoke-test session began, ~12 s earlier) and showed 14 MidiBeat raises at "bar 4 · beat 2".
+            // The Event Bus demo screenshot: the scene had run ~6 s and showed 14 MidiBeat raises at
+            // "bar 4 · beat 2".
             var seen = Play(MarchLike(140), 5.7, true);
             Assert.Equal(14, Count(seen, SequencerEventType.Beat));
             var last = seen[seen.Count - 1];

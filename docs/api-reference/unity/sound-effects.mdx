@@ -4,15 +4,15 @@ description: "Reference for SoundEvent, the Sound Manager and voice handles, Sou
 icon: "volume-2"
 ---
 
-Unity-facing types for sound effects live in the `StefanWebb.Sound` namespace in the `StefanWebb.Sound` assembly. The engine-free parts they're built on (the sfxr generator, clip selection, voice stealing and ducking math) live in `StefanWebb.Sound.Sfxr` in the `StefanWebb.Sound.Core` assembly, documented [at the end of this page](#procedural-sfx).
+Unity-facing types for sound effects live in the `StefanWebb.Cadence` namespace in the `StefanWebb.Cadence` assembly. The engine-free parts they're built on (the sfxr generator, clip selection, voice stealing and ducking math) live in `StefanWebb.Cadence.Sfxr` in the `StefanWebb.Cadence.Core` assembly, documented [at the end of this page](#procedural-sfx).
 
 ```csharp
-using StefanWebb.Sound;        // SoundEvent, SoundManager, SoundBus, components
-using StefanWebb.Sound.Sfxr;   // SoundPlaybackMode, VoiceStealPolicy, SfxrParams, SoundMath
+using StefanWebb.Cadence;        // SoundEvent, SoundManager, SoundBus, components
+using StefanWebb.Cadence.Sfxr;   // SoundPlaybackMode, VoiceStealPolicy, SfxrParams, SoundMath
 ```
 
 <Note>
-  The enums `SoundPlaybackMode` and `VoiceStealPolicy` are declared in `StefanWebb.Sound.Sfxr` (they're shared with the engine-free core). Add `using StefanWebb.Sound.Sfxr;` when you set `playbackMode` or `stealPolicy` from code.
+  The enums `SoundPlaybackMode` and `VoiceStealPolicy` are declared in `StefanWebb.Cadence.Sfxr` (they're shared with the engine-free core). Add `using StefanWebb.Cadence.Sfxr;` when you set `playbackMode` or `stealPolicy` from code.
 </Note>
 
 All members are main-thread only unless stated otherwise.
@@ -21,7 +21,7 @@ All members are main-thread only unless stated otherwise.
 
 ### SoundEvent
 
-`public sealed class SoundEvent : ScriptableObject` · **Create > Sonority > Sound Event**
+`public sealed class SoundEvent : ScriptableObject` · **Create > Cadence > Sound Event**
 
 A data-driven sound: candidate clips with selection rules, randomized volume and pitch, limits, 3D settings and routing. Guide: [Sound events](/sound-effects/sound-events).
 
@@ -99,14 +99,14 @@ A data-driven sound: candidate clips with selection rules, randomized volume and
 
 ### SoundBus
 
-`public sealed class SoundBus : ScriptableObject` · **Create > Sonority > Sound Bus**
+`public sealed class SoundBus : ScriptableObject` · **Create > Cadence > Sound Bus**
 
 A volume control in a hierarchy with mute, solo, ducking and PlayerPrefs persistence. Serialized values are defaults; runtime ("live") values are separate. Guide: [Buses and ducking](/sound-effects/buses-and-ducking).
 
 | Member | Description |
 | --- | --- |
 | `bool persistVolume` | Save live volume and mute in PlayerPrefs. |
-| `string persistenceKey` | PlayerPrefs key; empty = `"Sonority.Bus." + name`. |
+| `string persistenceKey` | PlayerPrefs key; empty = `"Cadence.Bus." + name`. |
 | `SoundBus Parent { get; set; }` | Parent bus (`null` for a root). |
 | `List<DuckingRule> DuckingRules` | Ducking rules triggered by this bus. |
 | `float DefaultVolume { get; set; }` | The serialized default volume. |
@@ -151,7 +151,7 @@ A volume control in a hierarchy with mute, solo, ducking and PlayerPrefs persist
 
 ### SurfaceSoundMap
 
-`public sealed class SurfaceSoundMap : ScriptableObject` · **Create > Sonority > Surface Sound Map**
+`public sealed class SurfaceSoundMap : ScriptableObject` · **Create > Cadence > Surface Sound Map**
 
 Maps surfaces (physics material, then tag, then dominant terrain layer) to sound events. Guide: [Footsteps](/sound-effects/footsteps).
 
@@ -170,7 +170,7 @@ Maps surfaces (physics material, then tag, then dominant terrain layer) to sound
 
 ### SfxrClipAsset
 
-`public sealed class SfxrClipAsset : ScriptableObject` · **Create > Sonority > Sfxr Clip**
+`public sealed class SfxrClipAsset : ScriptableObject` · **Create > Cadence > Sfxr Clip**
 
 A procedural sound effect stored as parameters, generated into an `AudioClip` on first use. Guide: [SFX generator](/sound-effects/sfx-generator).
 
@@ -190,7 +190,7 @@ A procedural sound effect stored as parameters, generated into an `AudioClip` on
 
 ### SoundManager
 
-`public sealed class SoundManager : MonoBehaviour` · **Component > Sonority > Sound Manager** · execution order −1000
+`public sealed class SoundManager : MonoBehaviour` · **Component > Cadence > Sound Manager** · execution order −1000
 
 The pooled voice service. Created automatically on first use in Play mode (`DontDestroyOnLoad`), or placed in your first scene to configure. Guide: [Voices and priorities](/sound-effects/voices-and-priorities).
 
@@ -287,7 +287,7 @@ A copyable reference to one play. Becomes harmlessly invalid when its sound ends
 
 ### SoundEmitter
 
-`public sealed class SoundEmitter : MonoBehaviour` · **Component > Sonority > Sound Emitter**
+`public sealed class SoundEmitter : MonoBehaviour` · **Component > Cadence > Sound Emitter**
 
 Plays a sound event from a GameObject automatically or on demand. Guide: [Sound emitters](/sound-effects/emitters).
 
@@ -309,7 +309,7 @@ Inspector-only: **Follow**, **Play As UI**, **Stop On Disable**, **Stop Fade Out
 
 ### SoundBusRouting
 
-`public sealed class SoundBusRouting : MonoBehaviour` · **Component > Sonority > Sound Bus Routing** · execution order 900
+`public sealed class SoundBusRouting : MonoBehaviour` · **Component > Cadence > Sound Bus Routing** · execution order 900
 
 Routes AudioSources that aren't played by the Sound Manager through a bus: every frame it sets their `volume` to `Volume` × the bus's effective volume (parents, mute, solo, ducking) × the occlusion gain of an `AudioOcclusion` on the same GameObject, and marks the bus active while they play so its ducking rules fire. It owns the sources' `volume`; set `Volume` instead.
 
@@ -326,7 +326,7 @@ Inspector-only: **Sources** (empty = all on this GameObject), **Count As Bus Act
 
 ### AmbientZone
 
-`public sealed class AmbientZone : MonoBehaviour` · **Component > Sonority > Ambient Zone**
+`public sealed class AmbientZone : MonoBehaviour` · **Component > Cadence > Ambient Zone**
 
 Looping beds and scattered one-shots weighted by the listener's position. Guide: [Ambient zones](/sound-effects/ambient-zones).
 
@@ -343,7 +343,7 @@ Nested types: `enum ZoneShape { Colliders, Sphere, Box, Global }`; `class Bed { 
 
 ### FootstepPlayer
 
-`public sealed class FootstepPlayer : MonoBehaviour` · **Component > Sonority > Footstep Player**
+`public sealed class FootstepPlayer : MonoBehaviour` · **Component > Cadence > Footstep Player**
 
 Surface-dependent footsteps and landings by stride distance and/or animation events. Guide: [Footsteps](/sound-effects/footsteps).
 
@@ -358,7 +358,7 @@ Surface-dependent footsteps and landings by stride distance and/or animation eve
 
 ### AudioOcclusion
 
-`public sealed class AudioOcclusion : MonoBehaviour` · **Component > Sonority > Audio Occlusion**
+`public sealed class AudioOcclusion : MonoBehaviour` · **Component > Cadence > Audio Occlusion**
 
 Raycast occlusion for a local AudioSource, the GameObject's emitters and tracked handles. Guide: [Occlusion](/sound-effects/occlusion).
 
@@ -372,7 +372,7 @@ Raycast occlusion for a local AudioSource, the GameObject's emitters and tracked
 
 ## Event integration helpers
 
-These serializable types live in the `StefanWebb.Sound` assembly and are used by the [designer event bindings](/events/designer-event-sounds) of the Zero-Alloc Events integration.
+These serializable types live in the `StefanWebb.Cadence` assembly and are used by the [designer event bindings](/events/designer-event-sounds) of the Zero-Alloc Events integration.
 
 | Type | Description |
 | --- | --- |
@@ -384,7 +384,7 @@ These serializable types live in the `StefanWebb.Sound` assembly and are used by
 
 ## Procedural SFX
 
-Namespace `StefanWebb.Sound.Sfxr`, assembly `StefanWebb.Sound.Core` (no `UnityEngine` dependency).
+Namespace `StefanWebb.Cadence.Sfxr`, assembly `StefanWebb.Cadence.Core` (no `UnityEngine` dependency).
 
 ### SfxrParams
 
@@ -465,4 +465,4 @@ Engine-free pieces the Sound Manager is built from, public so you can reuse and 
 
 ## Editor
 
-Menus and windows for this area (**Window > Sonority > SFX Generator**, **Window > Sonority > Voice Monitor**, the asset-creation menus and custom inspectors) are listed in the [Editor API](/api-reference/unity/editor).
+Menus and windows for this area (**Window > Cadence > SFX Generator**, **Window > Cadence > Voice Monitor**, the asset-creation menus and custom inspectors) are listed in the [Editor API](/api-reference/unity/editor).

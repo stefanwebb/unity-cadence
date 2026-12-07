@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.SoundFont;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
-    /// <summary>Renders demo WAVs to Tools/out and keeps the committed "Sonority GM.sf2" in sync with the generator.</summary>
+    /// <summary>Renders demo WAVs to Tools/out and keeps the committed "Cadence GM.sf2" in sync with the generator.</summary>
     public class SoundFontDemoTests
     {
         private const int Rate = 44100;
@@ -18,19 +18,19 @@ namespace StefanWebb.Sound.Tests.SoundFont
 
         /// <summary>Path of the bank committed to the package.</summary>
         internal static string CommittedBankPath =>
-            Path.GetFullPath(Path.Combine(TestUtil.OutDir, "../../Packages/com.stefanwebb.sound/SoundBanks/SoundFont/Sonority GM.sf2"));
+            Path.GetFullPath(Path.Combine(TestUtil.OutDir, "../../Packages/com.stefanwebb.cadence/SoundBanks/SoundFont/Cadence GM.sf2"));
 
         /// <summary>
         /// The committed .sf2 must match what the generator produces: identical structure and headers, and sample
         /// data equal to within one 16-bit step (math libraries may round differently on other CPUs). Set
-        /// SONORITY_WRITE_BANK=1 (or delete the file) to regenerate it after changing the sound design.
+        /// CADENCE_WRITE_BANK=1 (or delete the file) to regenerate it after changing the sound design.
         /// </summary>
         [Fact]
         public void CommittedBank_MatchesGenerator()
         {
             var generated = ProceduralGeneralMidiBank.Shared;
             var path = CommittedBankPath;
-            if (Environment.GetEnvironmentVariable("SONORITY_WRITE_BANK") == "1" || !File.Exists(path))
+            if (Environment.GetEnvironmentVariable("CADENCE_WRITE_BANK") == "1" || !File.Exists(path))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 var bytes = SoundFontWriter.Write(generated);
@@ -57,7 +57,7 @@ namespace StefanWebb.Sound.Tests.SoundFont
             Assert.Equal(generated.SampleData.Length, committed.SampleData.Length);
             var maxDiff = 0f;
             for (var i = 0; i < generated.SampleData.Length; i++) maxDiff = Math.Max(maxDiff, Math.Abs(generated.SampleData[i] - committed.SampleData[i]));
-            Assert.True(maxDiff <= 1.5f / 32768f, $"sample data differs by up to {maxDiff * 32768:F1} LSB; regenerate with SONORITY_WRITE_BANK=1");
+            Assert.True(maxDiff <= 1.5f / 32768f, $"sample data differs by up to {maxDiff * 32768:F1} LSB; regenerate with CADENCE_WRITE_BANK=1");
         }
 
         private sealed class Sequence

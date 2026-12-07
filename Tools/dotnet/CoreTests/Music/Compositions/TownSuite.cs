@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
-namespace StefanWebb.Sound.Tests.Music.Compositions
+namespace StefanWebb.Cadence.Tests.Music.Compositions
 {
     /// <summary>
     /// "Saltwind Town" — an interactive suite in the style of iMUSE adventure-game scores: four location themes
