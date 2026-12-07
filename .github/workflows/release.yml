@@ -1,0 +1,36 @@
+name: Create GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches both package versions
+        run: |
+          core=$(jq -r .version Packages/com.stefanwebb.cadence/package.json)
+          munt=$(jq -r .version Packages/com.stefanwebb.cadence.munt/package.json)
+          dep=$(jq -r '.dependencies["com.stefanwebb.cadence"]' Packages/com.stefanwebb.cadence.munt/package.json)
+          tag="${{ github.ref_name }}"
+          ok=1
+          [ "v$core" = "$tag" ] || { echo "Tag $tag does not match com.stefanwebb.cadence version $core" >&2; ok=0; }
+          [ "v$munt" = "$tag" ] || { echo "Tag $tag does not match com.stefanwebb.cadence.munt version $munt" >&2; ok=0; }
+          [ "v$dep" = "$tag" ] || { echo "The add-on depends on com.stefanwebb.cadence $dep, expected ${tag#v}" >&2; ok=0; }
+          [ -s RELEASE.md ] || { echo "RELEASE.md is missing or empty" >&2; ok=0; }
+          [ $ok = 1 ]
+
+      - name: Create release from RELEASE.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            -t "${{ github.ref_name }}" \
+            -F RELEASE.md

@@ -82,3 +82,10 @@ You cannot listen to audio. Verify synthesis numerically: render WAVs in tests, 
   `Runtime/Core/Synthesis/*`, `Runtime/Core/Dsp/*`, `Runtime/Core/Midi/MidiMessage.cs`, asmdefs) belong to
   the orchestrator: if you need a change there, describe it in your final report instead.
 - End commit messages with: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+
+## Releases
+
+Both packages share one version and one `vX.Y.Z` tag. Use the project skills `/patch` (bug fixes),
+`/release` (minor: new features) or `/major-release` (breaking changes) in `.claude/skills/`. Pushing the
+tag runs `.github/workflows/release.yml`, which checks the versions and publishes `RELEASE.md` as the
+GitHub release notes.

@@ -147,7 +147,8 @@ node_modules/
 .unity-lock/
 
 # Claude Code worktrees and local settings
-.claude/
+.claude/*
+!.claude/skills/
 
 # Keep the dotnet test and compile-check projects (Unity.gitignore ignores *.csproj)
 !Tools/dotnet/**/*.csproj
