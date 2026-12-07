@@ -23,8 +23,9 @@ namespace Cadence.Demos.Tests
         private static IEnumerable Scenes()
         {
             yield return DemoCatalog.HubScene;
-            foreach (var d in DemoCatalog.All)
-                if (Application.CanStreamedLevelBeLoaded(d.Scene)) yield return d.Scene;
+            // Every demo, unconditionally: a scene missing from the build settings must fail, not be skipped.
+            // (Application.CanStreamedLevelBeLoaded is false during test discovery in an open Editor.)
+            foreach (var d in DemoCatalog.All) yield return d.Scene;
         }
 
         /// <summary>Loads a scene, runs it for a few seconds and captures it.</summary>
