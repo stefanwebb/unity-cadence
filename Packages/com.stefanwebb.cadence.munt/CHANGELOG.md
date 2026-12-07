@@ -4,14 +4,6 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Changed
-- Renamed the product from Sonority to Cadence: the package ID is now `com.stefanwebb.cadence.munt`
-  (depending on `com.stefanwebb.cadence`), the namespaces and assemblies are now
-  `StefanWebb.Cadence.Munt` and `StefanWebb.Cadence.Munt.Editor`, and the menu is now
-  **Create > Cadence > Synthesizers > MT-32 (Munt)**. Asset GUIDs are kept; behaviour is unchanged.
-
 ## [0.1.0] - 2026-12-06
 
 ### Added

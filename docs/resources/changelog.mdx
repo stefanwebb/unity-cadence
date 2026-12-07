@@ -4,20 +4,10 @@ description: "Release notes for Cadence Sound System."
 icon: "history"
 ---
 
-<Update label="Unreleased" description="Next release" tags={["Synthesizers", "Tools"]}>
-## Unreleased
-
-**Changed**
-
-- Renamed the product from Sonority to Cadence: package IDs, namespaces, assemblies, menus, define and built-in bank names. The package is now `com.stefanwebb.cadence` (and the add-on `com.stefanwebb.cadence.munt`), the namespaces and assemblies are now `StefanWebb.Cadence.*`, the event-bus define is now `CADENCE_EVENTS`, the menus are now under **Cadence**, and the built-in banks are now Cadence GM, Cadence FM 1 and 2, Cadence FM-AdLib GM and Cadence Chip. Asset GUIDs are kept, and behaviour and sound are unchanged.
-- The built-in "MT-32" synthesizer is now called the **LA-like synth**. It was always an original Linear Arithmetic style synth with its own PCM waves and presets, MT-32-compatible at the MIDI and SysEx level but not sound-accurate, and the new name says so. The namespace `StefanWebb.Cadence.Synths.MT32` is now `StefanWebb.Cadence.Synths.LA`, and types lose the `MT32` prefix for `LA` (`LASynthesizer`, `LASynthesizerAsset`, `LATimbre`, `LASysEx`, `LADisplay` and so on). The Create menu item is **Cadence > Synthesizers > LA-like**, the window is **Window > Cadence > LA Timbre Editor** and the component is **Cadence > LA Display Readout**. The shipped files are now `SoundBanks/LA/LA-like Synth.asset` and `LA Example Setup.syx`, `LA Display Hello.syx` and `LA All Parameters Reset.syx`. Behaviour and sound are unchanged, and it still accepts MT-32-format SysEx (Roland model ID `16h`).
-- For hardware-accurate MT-32 sound from ROM images you own, see the [MT-32 (Munt) add-on](/synthesizers/munt).
-</Update>
-
 <Update label="v0.1.0" description="December 2026 · Initial release" tags={["Sound effects", "Event bus", "MIDI", "Synthesizers", "Adaptive music", "Tools"]}>
 ## Cadence 0.1.0
 
-The first public release of Cadence Sound System for Unity 6000.0 and later: one MIT-licensed package, `com.stefanwebb.cadence`, with an engine-free core that also runs outside Unity.
+The first public release of Cadence Sound System for Unity 6000.0 and later: one MIT-licensed package, `com.stefanwebb.cadence`, with an engine-free core that also runs outside Unity, plus the optional MT-32 (Munt) add-on.
 
 **Sound effects**
 
@@ -48,6 +38,7 @@ The first public release of Cadence Sound System for Unity 6000.0 and later: one
 - **LA-like synth** with partials and the thirteen structures, 128 original presets and PCM waves, MT-32-format SysEx (the same address map), LCD display messages (mirrored in your UI with `LADisplay` or the **LA Display Readout** component), reverb modes, partial reserves, optional GM program translation and the **LA Timbre Editor** window.
 - **OPL2/OPL3-style FM** with SBI, IBK, OP2 and WOPL banks, the original **Cadence FM-AdLib GM** bank, `.sbi` export and editable copies of imported banks.
 - **Chiptune PSG** with pulse, triangle, noise and wavetable channels, tracker-style macros, the **Cadence Chip** instrument set and a GM program map that stays in sync with Inspector edits.
+- The optional **MT-32 (Munt) add-on** (`com.stefanwebb.cadence.munt`) for hardware-accurate MT-32 sound through Munt's `libmt32emu`, which you build yourself, and ROM images you own. Desktop only. See [MT-32 (Munt) add-on](/synthesizers/munt).
 - `SynthesizerBase` for writing your own synth, with `OnModeChange` and `HandleUniversalSysEx` hooks.
 
 **Adaptive music**
