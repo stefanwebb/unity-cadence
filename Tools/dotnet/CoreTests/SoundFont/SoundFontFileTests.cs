@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Synths.SoundFont;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
     public class SoundFontFileTests
     {

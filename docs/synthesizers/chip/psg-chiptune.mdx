@@ -1,11 +1,11 @@
 ---
 title: "Chiptune and programmable sound generators"
 sidebarTitle: "How chiptune works"
-description: "Pulse waves, stepped triangles, LFSR noise and tiny wavetables: how 8-bit sound chips worked, how trackers and macros squeezed music out of them, and how Sonority's chiptune synth follows the same ideas."
+description: "Pulse waves, stepped triangles, LFSR noise and tiny wavetables: how 8-bit sound chips worked, how trackers and macros squeezed music out of them, and how Cadence's chiptune synth follows the same ideas."
 icon: "graduation-cap"
 ---
 
-A handful of square waves, a crunchy triangle and a hiss of noise. That was the entire orchestra of an 8-bit console, and composers made it sing. Chiptune is not just nostalgia: it is a style with its own instruments, techniques and vocabulary, and it still sounds fresh in modern games. This page explains where it comes from and how Sonority's chiptune synthesizer recreates it.
+A handful of square waves, a crunchy triangle and a hiss of noise. That was the entire orchestra of an 8-bit console, and composers made it sing. Chiptune is not just nostalgia: it is a style with its own instruments, techniques and vocabulary, and it still sounds fresh in modern games. This page explains where it comes from and how Cadence's chiptune synthesizer recreates it.
 
 ## What is a PSG?
 
@@ -62,7 +62,7 @@ Other chips let you load a tiny **wavetable**, often **32 samples of 4 bits**, a
 Another popular family, used in many home computers and some consoles, offered **three square channels**, one shared **noise generator** that could be mixed into any of them, and sometimes a **hardware envelope** that could run a decaying or repeating ramp on a channel's volume. Run that envelope at audio rate and it turns into a raw sawtooth or triangle "buzzer" tone, a trick behind many punchy basslines of the era.
 
 <Info>
-Different chips mixed these ingredients differently: two pulses, a triangle, noise and a sample channel on one console; two pulses, a wavetable channel and noise on a handheld; three squares and noise on several home computers. Sonority does not emulate any particular chip. It gives you the ingredients and lets you combine them.
+Different chips mixed these ingredients differently: two pulses, a triangle, noise and a sample channel on one console; two pulses, a wavetable channel and noise on a handheld; three squares and noise on several home computers. Cadence does not emulate any particular chip. It gives you the ingredients and lets you combine them.
 </Info>
 
 ## Pitch from a frequency divider
@@ -123,7 +123,7 @@ The secret weapon of chip composers is the **macro**: a short sequence of values
     0 0 0 0 | 2 4 2 0 -2 -4 -2 0
     ```
 
-    A delayed vibrato: straight for four ticks, then a looping wobble. (In Sonority the pitch macro counts in cents, so a real vibrato uses larger numbers, such as `10 20 10 0 -10 -20 -10 0`.)
+    A delayed vibrato: straight for four ticks, then a looping wobble. (In Cadence the pitch macro counts in cents, so a real vibrato uses larger numbers, such as `10 20 10 0 -10 -20 -10 0`.)
   </Tab>
   <Tab title="Duty">
     Changes the pulse duty (or noise mode) per tick.
@@ -158,9 +158,9 @@ The secret weapon of chip composers is the **macro**: a short sequence of values
   </Accordion>
 </AccordionGroup>
 
-## How Sonority does it
+## How Cadence does it
 
-Sonority's chiptune synthesizer is a programmable sound generator built for modern games: **pulse, triangle, noise and wavetable** channels shaped by **tracker-style macros**, played from ordinary MIDI. It implements `ISynthesizer` via `SynthesizerBase` in the engine-free core, so a `MidiPlayer`, the adaptive music systems or your own code can drive it exactly like any other Sonority synth.
+Cadence's chiptune synthesizer is a programmable sound generator built for modern games: **pulse, triangle, noise and wavetable** channels shaped by **tracker-style macros**, played from ordinary MIDI. It implements `ISynthesizer` via `SynthesizerBase` in the engine-free core, so a `MidiPlayer`, the adaptive music systems or your own code can drive it exactly like any other Cadence synth.
 
 ```mermaid
 flowchart LR
@@ -170,7 +170,7 @@ flowchart LR
   CH --> OUT["Stereo mix"]
 ```
 
-A MIDI note picks an instrument by program number (through a General MIDI program map, so any GM file plays), its macros run at a tick rate like the old drivers, and the channel renders the waveform with the same quantised character as the hardware. Sonority provides the pulse, triangle, noise and wavetable ingredients; sample (delta modulation) channels and hardware envelopes are not modelled, since macros cover envelopes and the rest of Sonority covers samples. You get the sound without having to write a tracker driver, and you can still compose in your DAW or with `MidiBuilder`.
+A MIDI note picks an instrument by program number (through a General MIDI program map, so any GM file plays), its macros run at a tick rate like the old drivers, and the channel renders the waveform with the same quantised character as the hardware. Cadence provides the pulse, triangle, noise and wavetable ingredients; sample (delta modulation) channels and hardware envelopes are not modelled, since macros cover envelopes and the rest of Cadence covers samples. You get the sound without having to write a tracker driver, and you can still compose in your DAW or with `MidiBuilder`.
 
 <Columns cols={2}>
   <Card title="Chiptune synth guide" icon="gamepad-2" href="/synthesizers/chip/guide">
@@ -188,5 +188,5 @@ A MIDI note picks an instrument by program number (through a General MIDI progra
 </Columns>
 
 <Note>
-Sonority's chiptune synth is an original design inspired by how classic PSGs work. It contains no ROM data or music from existing games, and its instruments are original.
+Cadence's chiptune synth is an original design inspired by how classic PSGs work. It contains no ROM data or music from existing games, and its instruments are original.
 </Note>

@@ -5,10 +5,10 @@ description: "Decouple audio from gameplay with Zero-Alloc Events: request sound
 icon: "radio-tower"
 ---
 
-Gameplay code shouldn't need to know how audio works. A door shouldn't hold a reference to a voice manager; a health system shouldn't care which bus the heartbeat plays on. Sonority's event-bus integration lets each side talk through **events** instead of references, using [Zero-Alloc Events](https://github.com/stefanwebb/unity-events), a global publish/subscribe bus that doesn't allocate when you raise or deliver an event.
+Gameplay code shouldn't need to know how audio works. A door shouldn't hold a reference to a voice manager; a health system shouldn't care which bus the heartbeat plays on. Cadence's event-bus integration lets each side talk through **events** instead of references, using [Zero-Alloc Events](https://github.com/stefanwebb/unity-events), a global publish/subscribe bus that doesn't allocate when you raise or deliver an event.
 
 <Info>
-  The integration lives in its own assembly, `StefanWebb.Sound.Events`, and compiles **only when `com.stefanwebb.events` 1.0.0 or later is installed** (a version define sets `SONORITY_EVENTS`, and the assembly has that symbol as a define constraint). Without the package, the rest of Sonority works exactly the same. See [Installation](/get-started/installation#add-the-event-bus-optional).
+  The integration lives in its own assembly, `StefanWebb.Cadence.Events`, and compiles **only when `com.stefanwebb.events` 1.0.0 or later is installed** (a version define sets `CADENCE_EVENTS`, and the assembly has that symbol as a define constraint). Without the package, the rest of Cadence works exactly the same. See [Installation](/get-started/installation#add-the-event-bus-optional).
 </Info>
 
 ## Zero-Alloc Events in 30 seconds
@@ -36,7 +36,7 @@ A few properties of the bus matter for audio:
 - Subscribers run **in subscription order**, synchronously, on the thread that raised the event (for gameplay, the main thread).
 - Events raised **inside a handler are queued** and delivered after the current event reaches every subscriber, so a sound triggered by a sound-related event never re-enters itself.
 - An exception in one handler is logged and **doesn't stop delivery** to the others.
-- The bus **resets when Play mode starts**, so it works with domain reload disabled. Sonority re-installs its own subscriptions at the same moment.
+- The bus **resets when Play mode starts**, so it works with domain reload disabled. Cadence re-installs its own subscriptions at the same moment.
 - **Window > Analysis > Event Bus Debugger** shows every event type, its subscribers and how often it was raised. It's the fastest way to see whether your sound requests are actually going out.
 
 ## Three ways to connect sound to events
@@ -50,7 +50,7 @@ flowchart LR
   subgraph Bus["Zero-Alloc Events"]
     B(("EventBus"))
   end
-  subgraph Sonority["Sonority"]
+  subgraph Cadence["Cadence"]
     L["SoundEventBusListener<br/><small>installed automatically</small>"]
     T["SoundOnEvent&lt;TEvent&gt;"]
     D["SoundEventTrigger · EventSoundMap<br/><small>type picked from a dropdown</small>"]
@@ -71,7 +71,7 @@ flowchart LR
 
 <Columns cols={2}>
   <Card title="1. Request events" icon="send" href="/events/request-events">
-    Gameplay raises a `PlaySoundRequest` (or a stop, bus volume, duck or MIDI request). Sonority's listener, installed automatically when Play mode starts, plays it. The caller needs no reference to anything audio-related.
+    Gameplay raises a `PlaySoundRequest` (or a stop, bus volume, duck or MIDI request). Cadence's listener, installed automatically when Play mode starts, plays it. The caller needs no reference to anything audio-related.
   </Card>
   <Card title="2. SoundOnEvent&lt;TEvent&gt;" icon="code-xml" href="/events/sound-on-event">
     A typed, generic component base: derive a one-line class and a sound plays whenever `TEvent` is raised, positioned from the event's data, with hooks to filter or pick the sound.
@@ -108,11 +108,11 @@ A door that, when it opens, creaks at its own position, switches the music to a 
 
 <Steps>
   <Step title="Declare the event">
-    Implementing `IPositionalEvent` tells Sonority where sounds bound to this event should play.
+    Implementing `IPositionalEvent` tells Cadence where sounds bound to this event should play.
 
     ```csharp DoorOpened.cs
     using StefanWebb.Events;
-    using StefanWebb.Sound.Events;
+    using StefanWebb.Cadence.Events;
     using UnityEngine;
 
     public struct DoorOpened : IEvent, IPositionalEvent
@@ -150,7 +150,7 @@ A door that, when it opens, creaks at its own position, switches the music to a 
     One line. Add `DoorOpenedSound` to any GameObject in the scene (a "Level Audio" object works well) and assign a creak `SoundEvent` in the Inspector. **Position** defaults to **Event Position**, so the creak plays at the door that opened.
 
     ```csharp DoorOpenedSound.cs
-    using StefanWebb.Sound.Events;
+    using StefanWebb.Cadence.Events;
 
     public sealed class DoorOpenedSound : SoundOnEvent<DoorOpened> { }
     ```
@@ -164,9 +164,9 @@ A door that, when it opens, creaks at its own position, switches the music to a 
 
     ```csharp BossArena.cs
     using StefanWebb.Events;
-    using StefanWebb.Sound;
-    using StefanWebb.Sound.Events;
-    using StefanWebb.Sound.Midi;
+    using StefanWebb.Cadence;
+    using StefanWebb.Cadence.Events;
+    using StefanWebb.Cadence.Midi;
     using UnityEngine;
 
     public sealed class BossArena : MonoBehaviour
@@ -236,7 +236,7 @@ sequenceDiagram
     Beats, bars, markers and lyrics from MIDI players.
   </Card>
   <Card title="API reference" icon="code" href="/api-reference/unity/events">
-    Every public type in `StefanWebb.Sound.Events`.
+    Every public type in `StefanWebb.Cadence.Events`.
   </Card>
   <Card title="Troubleshooting" icon="life-buoy" href="/resources/troubleshooting">
     When an event doesn't make a sound.

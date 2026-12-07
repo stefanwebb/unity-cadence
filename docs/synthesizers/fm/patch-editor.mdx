@@ -10,7 +10,7 @@ The **DX7 Patch Editor** window makes FM programming approachable. It draws the 
 <Frame caption="The window's layout: toolbar, voice list, voice panel with algorithm and pitch envelope, six operator columns and an on-screen keyboard.">
   <div style={{fontFamily: "Inter, sans-serif", fontSize: "11px", background: "#1e1b2e", color: "#d8d4f0", borderRadius: "10px", padding: "10px", lineHeight: 1.35}}>
     <div style={{display: "flex", gap: "6px", flexWrap: "wrap", background: "#2a2640", borderRadius: "6px", padding: "6px 8px", marginBottom: "4px"}}>
-      <span style={{background: "#3b3560", borderRadius: "4px", padding: "1px 8px"}}>Sonority FM 1 (built-in) ▾</span>
+      <span style={{background: "#3b3560", borderRadius: "4px", padding: "1px 8px"}}>Cadence FM 1 (built-in) ▾</span>
       <span style={{background: "#3b3560", borderRadius: "4px", padding: "1px 8px"}}>SysEx asset ◎</span>
       <span>Import…</span><span>New Bank</span><span>Save…</span><span>Save As…</span><span>Export Voice…</span><span>Revert</span>
       <span style={{marginLeft: "auto", color: "#ffb547"}}>● modified</span>
@@ -21,7 +21,7 @@ The **DX7 Patch Editor** window makes FM programming approachable. It draws the 
     </div>
     <div style={{display: "flex", gap: "8px"}}>
       <div style={{width: "18%", minWidth: "90px", background: "#24203a", borderRadius: "6px", padding: "6px"}}>
-        <div style={{fontWeight: 700, marginBottom: "4px"}}>Sonority FM 1</div>
+        <div style={{fontWeight: 700, marginBottom: "4px"}}>Cadence FM 1</div>
         <div style={{background: "#3d7be6", color: "#fff", borderRadius: "3px", padding: "1px 4px"}}>01 TINE EP</div>
         <div style={{padding: "1px 4px"}}>02 BELL EP</div>
         <div style={{padding: "1px 4px"}}>03 FM PIANO</div>
@@ -72,7 +72,7 @@ The **DX7 Patch Editor** window makes FM programming approachable. It draws the 
 
 <Columns cols={2}>
   <Card title="From the menu" icon="app-window">
-    **Window > Sonority > DX7 Patch Editor** opens the window on the built-in **Sonority FM 1** bank.
+    **Window > Cadence > DX7 Patch Editor** opens the window on the built-in **Cadence FM 1** bank.
   </Card>
   <Card title="From a DX7 FM asset" icon="mouse-pointer-click">
     In a `DX7SynthesizerAsset`'s Inspector, **double-click** any patch to open it in the editor, or press **Open Patch Editor**.
@@ -87,7 +87,7 @@ The window needs a fair amount of room (at least 1180 × 720 pixels); dock it on
   <Tab title="Bank row">
     | Control | What it does |
     | --- | --- |
-    | **Bank menu** | Switch between the built-in *Sonority FM 1* and *Sonority FM 2*, or show the asset or file you're editing. |
+    | **Bank menu** | Switch between the built-in *Cadence FM 1* and *Cadence FM 2*, or show the asset or file you're editing. |
     | **SysEx asset field** | Drop a `.syx` `SysExAsset` here to edit it. If the file holds several banks, the first is edited. |
     | **Import…** | Load a `.syx` file from anywhere on disk. |
     | **New Bank** | Start a fresh bank of 32 *INIT VOICE*s. |
@@ -201,7 +201,7 @@ A saved bank is an ordinary `.syx` `SysExAsset`. Add it to a DX7 FM asset's **Vo
   <Card title="How FM synthesis works" icon="graduation-cap" href="/synthesizers/fm/how-fm-works">
     Recipes for pianos, basses, bells, brass and organs.
   </Card>
-  <Card title="Sonority FM patch list" icon="list-music" href="/synthesizers/fm/patch-list">
+  <Card title="Cadence FM patch list" icon="list-music" href="/synthesizers/fm/patch-list">
     64 patches to open, study and remix.
   </Card>
 </Columns>

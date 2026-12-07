@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using StefanWebb.Sound.Dsp;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence.Dsp;
+using StefanWebb.Cadence.Synthesis;
 
-namespace StefanWebb.Sound.Tests
+namespace StefanWebb.Cadence.Tests
 {
     /// <summary>Shared helpers: offline rendering, WAV dumps and signal statistics.</summary>
     public static class TestUtil

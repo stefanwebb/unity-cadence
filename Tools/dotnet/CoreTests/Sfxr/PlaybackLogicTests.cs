@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Sfxr;
+using StefanWebb.Cadence.Sfxr;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Sfxr
+namespace StefanWebb.Cadence.Tests.Sfxr
 {
     public class ClipSelectorTests
     {

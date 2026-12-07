@@ -1,14 +1,7 @@
 {
   "dependencies": {
-    "com.stefanwebb.events": {
-      "version": "https://github.com/stefanwebb/unity-events.git#v1.0.2",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "f45af6d60b3f20afa09717837e51a22ed21005d8"
-    },
-    "com.stefanwebb.sound": {
-      "version": "file:com.stefanwebb.sound",
+    "com.stefanwebb.cadence": {
+      "version": "file:com.stefanwebb.cadence",
       "depth": 0,
       "source": "embedded",
       "dependencies": {
@@ -18,13 +11,20 @@
         "com.unity.modules.terrain": "1.0.0"
       }
     },
-    "com.stefanwebb.sound.munt": {
-      "version": "file:com.stefanwebb.sound.munt",
+    "com.stefanwebb.cadence.munt": {
+      "version": "file:com.stefanwebb.cadence.munt",
       "depth": 0,
       "source": "embedded",
       "dependencies": {
-        "com.stefanwebb.sound": "0.1.0"
+        "com.stefanwebb.cadence": "0.1.0"
       }
+    },
+    "com.stefanwebb.events": {
+      "version": "https://github.com/stefanwebb/unity-events.git#v1.0.2",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "f45af6d60b3f20afa09717837e51a22ed21005d8"
     },
     "com.unity.burst": {
       "version": "2.0.0",

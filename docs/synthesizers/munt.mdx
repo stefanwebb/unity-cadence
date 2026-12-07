@@ -5,14 +5,14 @@ description: "Play MIDI through Munt's libmt32emu, the ROM-based, hardware-accur
 icon: "cpu"
 ---
 
-The **Sonority MT-32 (Munt) Add-on** (`com.stefanwebb.sound.munt`) is an optional package that plays MIDI through **libmt32emu**, the emulation library from the [Munt project](https://github.com/munt/munt). libmt32emu runs the MT-32's real firmware and samples from ROM images, so with the right ROMs it sounds like the original module, quirks and all.
+The **Cadence MT-32 (Munt) Add-on** (`com.stefanwebb.cadence.munt`) is an optional package that plays MIDI through **libmt32emu**, the emulation library from the [Munt project](https://github.com/munt/munt). libmt32emu runs the MT-32's real firmware and samples from ROM images, so with the right ROMs it sounds like the original module, quirks and all.
 
 The add-on is a thin, MIT-licensed C# wrapper. It doesn't include libmt32emu or any ROM data:
 
 - **libmt32emu** is LGPL-2.1-or-later. You build it yourself with the script that ships with the add-on.
 - **MT-32 ROMs** are Roland's copyrighted data. You dump them from hardware you own.
 
-The core Sonority package doesn't depend on the add-on and contains no LGPL code.
+The core Cadence package doesn't depend on the add-on and contains no LGPL code.
 
 ## Munt add-on or built-in LA-like synth?
 
@@ -40,7 +40,7 @@ The runtime assembly only compiles for the Editor and the three desktop standalo
 
 ## Install the add-on
 
-The add-on is an embedded package next to the core package. If your project doesn't have it yet, copy the `com.stefanwebb.sound.munt` folder into your project's `Packages/` folder. Unity picks it up automatically. It needs `com.stefanwebb.sound` 0.1.0 or later.
+The add-on is an embedded package next to the core package. If your project doesn't have it yet, copy the `com.stefanwebb.cadence.munt` folder into your project's `Packages/` folder. Unity picks it up automatically. It needs `com.stefanwebb.cadence` 0.1.0 or later.
 
 ## Build libmt32emu
 
@@ -52,7 +52,7 @@ The add-on is an embedded package next to the core package. If your project does
     - **Windows:** Visual Studio 2017 or later with the *Desktop development with C++* workload.
   </Step>
   <Step title="Run the build script" icon="terminal">
-    From a terminal in `Packages/com.stefanwebb.sound.munt`:
+    From a terminal in `Packages/com.stefanwebb.cadence.munt`:
 
     <CodeGroup>
     ```bash macOS / Linux
@@ -93,7 +93,7 @@ Enter each path in the asset as either:
 
 <Steps>
   <Step title="Create the asset" icon="file-plus">
-    In the Project window choose **Create → Sonority → Synthesizers → MT-32 (Munt)**. Unity creates `MT-32 Munt Synth.asset`, a `MuntSynthesizerAsset`.
+    In the Project window choose **Create → Cadence → Synthesizers → MT-32 (Munt)**. Unity creates `MT-32 Munt Synth.asset`, a `MuntSynthesizerAsset`.
   </Step>
   <Step title="Check the Inspector" icon="search-check">
     The top of the Inspector shows whether **libmt32emu** loads and its version. Under each ROM field it shows whether the file exists and what libmt32emu identifies it as, such as *MT-32 Control v1.07 (ctrl_mt32_1_07)*. Use **Browse…** to pick a file; paths inside StreamingAssets are stored relative to it. Click **Test: open synth** to open the emulator once with the current ROMs and see the result code.
@@ -118,7 +118,7 @@ If the library or a ROM is missing, `CreateSynthesizer` logs one warning and the
 | **Reverb Enabled** | `bool` | on | The emulated reverb's wet output. |
 | **Output Gain** | `float` 0–4 | `1` | Gain of the dry output channels. 1 is the hardware level. |
 | **Reverb Gain** | `float` 0–4 | `1` | Gain of the wet reverb channels. 1 is the hardware level. |
-| **Volume** | `float` 0–2 | `1` | Linear gain Sonority applies after the emulator (`MasterVolume`). SysEx can't change it. |
+| **Volume** | `float` 0–2 | `1` | Linear gain Cadence applies after the emulator (`MasterVolume`). SysEx can't change it. |
 | **Startup Sys Ex** | `List<SysExAsset>` | empty | `.syx` files sent in order when the emulator opens and after every reset: a game's custom timbres, patches, rhythm setup, reverb and display messages. |
 | **Use Midi Queue** | `bool` | on | Deliver MIDI through libmt32emu's event queue. Events play at the same sample either way, but the queue waits while the emulator finishes cutting a stolen note, and lets zero-length notes sound, as the hardware does. Off uses the immediate functions, which drop events in those cases. |
 
@@ -129,11 +129,11 @@ Settings are read when a player creates the synthesizer. Call `Rebuild()` on the
 - **Raw MIDI in.** `MuntSynthesizer` implements `ISynthesizer` directly rather than deriving from `SynthesizerBase`. The emulated firmware handles sustain, RPNs, controller resets, program changes and Roland SysEx the way the hardware did, so every channel message and SysEx is forwarded unchanged. Like the original MT-32, it ignores General MIDI, GS and XG resets.
 - **Default channel map.** Parts 1–8 listen on MIDI channels 2–9 and the rhythm part on channel 10. Music made for General MIDI usually needs a SysEx that reassigns the channels, or a different synth.
 - **Reset.** `Reset()`, called by `SynthesizerSource.ResetSynthesizer()` or `MidiPlaybackEngine.ResetSynthesizers()`, sends the Roland "reset all parameters" message, which silences everything and restores the power-on state, uploaded timbres included. It then re-sends **Startup Sys Ex**.
-- **Real time.** MIDI, `Reset` and `Render` run on the audio thread without allocating, locking or throwing. The emulator renders into a preallocated interleaved buffer that is added into Sonority's stereo buffers. Reverb buffers and SysEx queue storage are preallocated when the synth opens.
+- **Real time.** MIDI, `Reset` and `Render` run on the audio thread without allocating, locking or throwing. The emulator renders into a preallocated interleaved buffer that is added into Cadence's stereo buffers. Reverb buffers and SysEx queue storage are preallocated when the synth opens.
 - **Live controls.** `OutputGain`, `ReverbOutputGain` and `ReverbEnabled` on a running `MuntSynthesizer` can be set from any thread and apply at the next audio block. `DisplayText`, `MidiMessageLed`, `ActivePartMask` and `ActiveVoiceCount` (active partials) can be read from any thread. The LCD needs libmt32emu 2.6 or later.
 
 ```csharp MuntStatus.cs
-using StefanWebb.Sound.Munt;
+using StefanWebb.Cadence.Munt;
 using UnityEngine;
 
 public class MuntStatus : MonoBehaviour
@@ -158,8 +158,8 @@ The ROM paths are public fields. A settings screen can ask the player for their 
 
 ```csharp Mt32Settings.cs
 using System.IO;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Munt;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Munt;
 using UnityEngine;
 
 public class Mt32Settings : MonoBehaviour
@@ -229,7 +229,7 @@ The add-on's code is MIT-licensed, but libmt32emu is **LGPL-2.1-or-later**. The 
     The Roland SysEx that MT-32 music uses, which works on both synths.
   </Card>
   <Card title="Choosing a synth" icon="signpost" href="/synthesizers/choosing-a-synth">
-    How the Sonority synthesizers compare.
+    How the Cadence synthesizers compare.
   </Card>
   <Card title="Custom synthesizers" icon="code" href="/synthesizers/custom-synthesizers">
     The `ISynthesizer` contract this add-on implements.

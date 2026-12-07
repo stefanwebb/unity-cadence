@@ -30,7 +30,7 @@ In this scene, gameplay and audio only talk through the event bus. A small arena
 
 ## Open and play
 
-Open `Assets/Sonority Demos/Scenes/Event Bus Integration.unity` and press **Play**, or click **Event Bus Integration** in the [demo hub](/demos/overview). The game starts on its own, so you can watch, or jump in with the keys below. The music is *Pixel Parade*, a chiptune march played on the Chip synth.
+Open `Assets/Cadence Demos/Scenes/Event Bus Integration.unity` and press **Play**, or click **Event Bus Integration** in the [demo hub](/demos/overview). The game starts on its own, so you can watch, or jump in with the keys below. The music is *Pixel Parade*, a chiptune march played on the Chip synth.
 
 ## Controls
 
@@ -151,7 +151,7 @@ public struct CoinCollected : IEvent, IPositionalEvent
     </Note>
   </Tab>
   <Tab title="3. Sound requests" icon="send">
-    The game asks for door and power-up sounds itself by raising request events. Sonority's `SoundEventBusListener` installs itself when Play mode starts and plays them through the `SoundManager`, so the game never needs a reference to either:
+    The game asks for door and power-up sounds itself by raising request events. Cadence's `SoundEventBusListener` installs itself when Play mode starts and plays them through the `SoundManager`, so the game never needs a reference to either:
 
     ```csharp Scripts/EventBus/ArenaGame.cs
     EventBus.Raise(new DoorOpened { Position = d.T.position, Door = d.Name, Open = d.Open });
@@ -214,7 +214,7 @@ The log uses two public hooks. `EventBusController` subscribes to every event ty
 
 <Columns cols={2}>
   <Card title="Event bus overview" icon="radio-tower" href="/events/overview">
-    How Sonority uses Zero-Alloc Events, and when to choose each binding style.
+    How Cadence uses Zero-Alloc Events, and when to choose each binding style.
   </Card>
   <Card title="Beat-synced gameplay" icon="timer" href="/cookbook/beat-synced-gameplay">
     Pulse lights, spawn hazards and judge rhythm input from the beat.

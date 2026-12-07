@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synthesis;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     /// <summary>A fake synthesizer that records every message with the sample frame at which it arrived.</summary>
     public sealed class RecordingSynth : ISynthesizer

@@ -1,10 +1,10 @@
 ---
 title: "Use your own SoundFont"
-description: "Replace the built-in Sonority GM bank with a .sf2 you have licensed: import it, check it, assign it, keep Sonority GM as a safety net, and load it without a hitch."
+description: "Replace the built-in Cadence GM bank with a .sf2 you have licensed: import it, check it, assign it, keep Cadence GM as a safety net, and load it without a hitch."
 icon: "library"
 ---
 
-The built-in [Sonority GM](/synthesizers/soundfont/sonority-gm) bank is small and original; a good sampled SoundFont can sound much richer. This recipe swaps in your own `.sf2` (or `.dls`) bank, keeps Sonority GM behind it for anything the bank lacks, and makes sure it loads without a stutter.
+The built-in [Cadence GM](/synthesizers/soundfont/cadence-gm) bank is small and original; a good sampled SoundFont can sound much richer. This recipe swaps in your own `.sf2` (or `.dls`) bank, keeps Cadence GM behind it for anything the bank lacks, and makes sure it loads without a stutter.
 
 <Info>
   **You'll need:** a SoundFont 2 (`.sf2`) or DLS (`.dls`) bank you're licensed to ship, a `.mid` file in your project, and a GameObject with a `MidiPlayer`. Time: about ten minutes.
@@ -26,14 +26,14 @@ A SoundFont is a collection of recordings, and recordings have owners. Shipping 
 </AccordionGroup>
 
 <Warning>
-  Sonority can play any SoundFont, but it can't make one legal to distribute. If in doubt, ask the author, buy a commercial licence, or build your own instruments as a [wave soundbank](/synthesizers/soundfont/wave-soundbanks). See [Legal & credits](/resources/legal).
+  Cadence can play any SoundFont, but it can't make one legal to distribute. If in doubt, ask the author, buy a commercial licence, or build your own instruments as a [wave soundbank](/synthesizers/soundfont/wave-soundbanks). See [Legal & credits](/resources/legal).
 </Warning>
 
 ## The recipe
 
 <Steps>
   <Step title="Import the bank" icon="download">
-    Copy the `.sf2` (or `.dls`) file into your project, for example `Assets/Audio/SoundFonts/`. Sonority's importer turns it into a `SoundFontAsset`.
+    Copy the `.sf2` (or `.dls`) file into your project, for example `Assets/Audio/SoundFonts/`. Cadence's importer turns it into a `SoundFontAsset`.
 
     Watch the Console. Structural problems are reported as **import errors**; recoverable ones (such as sample bounds outside the data, which are clamped) as **warnings**. A DLS bank is converted to the SoundFont model on import and behaves exactly like an `.sf2` from here on.
 
@@ -51,10 +51,10 @@ A SoundFont is a collection of recordings, and recordings have owners. Shipping 
     For General MIDI files you want the 128 GM programs on bank `000` and at least one drum kit on bank `128` (program `000` is the standard kit).
   </Step>
   <Step title="Create a sampler asset" icon="file-plus">
-    Choose **Create > Sonority > Synthesizers > SoundFont Sampler** and drag your bank into its **Sound Font** field.
+    Choose **Create > Cadence > Synthesizers > SoundFont Sampler** and drag your bank into its **Sound Font** field.
   </Step>
-  <Step title="Keep Sonority GM as a safety net" icon="shield">
-    Many banks are incomplete: a beautiful piano bank, say, with no drums. Tick **Procedural Gm Fallback** and any program or kit your bank doesn't contain plays from Sonority GM instead of from the wrong preset. (Or set **Fallback Sound Font** to another bank.)
+  <Step title="Keep Cadence GM as a safety net" icon="shield">
+    Many banks are incomplete: a beautiful piano bank, say, with no drums. Tick **Procedural Gm Fallback** and any program or kit your bank doesn't contain plays from Cadence GM instead of from the wrong preset. (Or set **Fallback Sound Font** to another bank.)
   </Step>
   <Step title="Assign it to the player" icon="play">
     Set the `MidiPlayer`'s **Synthesizer** field to the sampler asset and press Play. Your song now plays through the new bank.
@@ -70,7 +70,7 @@ Keep the music GameObject inactive, parse the bank on a worker thread, then acti
 
 ```csharp MusicBootstrap.cs
 using System.Threading.Tasks;
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class MusicBootstrap : MonoBehaviour
@@ -80,7 +80,7 @@ public sealed class MusicBootstrap : MonoBehaviour
 
     private async void Start()
     {
-        // The built-in Sonority GM bank (used as the fallback): generated once, on a worker thread.
+        // The built-in Cadence GM bank (used as the fallback): generated once, on a worker thread.
         await SoundFontSynthesizerAsset.PreloadProceduralBankAsync();
 
         // Your .sf2: parse it and build its playback data off the main thread.
@@ -100,7 +100,7 @@ If you didn't tick **Procedural Gm Fallback**, you can drop the first `await`.
 | If... | Try... |
 | --- | --- |
 | The bank sounds too loud or too quiet overall | Adjust **Master Volume** on the sampler asset. |
-| Some instruments are much quieter than others | The bank may have been voiced for the literal SF2 attenuation. Sonority applies the EMU convention (40% of each zone's attenuation) by default; set `SoundFontSynthesizer.AttenuationScale = 1` from a [custom asset](/synthesizers/soundfont/guide#tuning-the-core-synth-from-your-own-asset). |
+| Some instruments are much quieter than others | The bank may have been voiced for the literal SF2 attenuation. Cadence applies the EMU convention (40% of each zone's attenuation) by default; set `SoundFontSynthesizer.AttenuationScale = 1` from a [custom asset](/synthesizers/soundfont/guide#tuning-the-core-synth-from-your-own-asset). |
 | Everything sounds washed out | Lower **Reverb Level** and **Chorus Level**, or set them to 0 if your AudioMixer group already has a reverb. |
 | Dense passages drop notes | Raise **Polyphony**. Layered banks use several voices per key. |
 | The bank is too big for your platform | Delete unused presets and samples in a SoundFont editor; playback memory is about twice the 16-bit sample data. |
@@ -109,13 +109,13 @@ If you didn't tick **Procedural Gm Fallback**, you can drop the first `await`.
 
 <AccordionGroup>
   <Accordion title="Some channels play the wrong instruments" icon="shuffle">
-    The bank probably isn't laid out as General MIDI (programs on bank 0 in GM order). Check the preset list in the Inspector. If a song asks for a preset the bank lacks, the sampler tries bank 0, then the same program in any bank, then falls back further; with **Procedural Gm Fallback** ticked, Sonority GM fills the gap first.
+    The bank probably isn't laid out as General MIDI (programs on bank 0 in GM order). Check the preset list in the Inspector. If a song asks for a preset the bank lacks, the sampler tries bank 0, then the same program in any bank, then falls back further; with **Procedural Gm Fallback** ticked, Cadence GM fills the gap first.
   </Accordion>
   <Accordion title="The drums play the wrong kit, or no drums at all" icon="drum">
     Drums come from bank 128 on MIDI channel 10, and the song's Program Change on that channel picks the kit. If the bank has no kit with that number, the sampler uses kit 0, then the first kit it can find. If the bank has no kits at all, tick **Procedural Gm Fallback**. With a fallback set, drums are also filled in **per key**: a key the chosen kit has no sample for plays from the fallback bank's kit, so a partial kit still gives you every GM drum sound.
   </Accordion>
   <Accordion title="An error says the bank couldn't be parsed" icon="circle-x">
-    The sampler logs the parse error and plays Sonority GM instead, so the game still has music. Fix or re-save the bank in a SoundFont editor; the asset keeps its references, so nothing needs reassigning.
+    The sampler logs the parse error and plays Cadence GM instead, so the game still has music. Fix or re-save the bank in a SoundFont editor; the asset keeps its references, so nothing needs reassigning.
   </Accordion>
   <Accordion title="Music stutters when a scene starts" icon="timer">
     That's the first-use parse. Preload the bank as shown above, or keep one sampler alive across scenes: the parsed bank is shared by every synthesizer that uses the same asset.

@@ -4,7 +4,7 @@ description: "Build your own instrument bank from AudioClips in the Inspector, w
 icon: "waves"
 ---
 
-A **wave soundbank** builds instruments from your own AudioClips without leaving Unity. Map clips to key and velocity ranges, set root keys and loops, add a drum kit, and the SoundFont sampler plays it just like an `.sf2`. Anything you don't define can fall back to the built-in [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, so you can replace just the three instruments that matter to your game.
+A **wave soundbank** builds instruments from your own AudioClips without leaving Unity. Map clips to key and velocity ranges, set root keys and loops, add a drum kit, and the SoundFont sampler plays it just like an `.sf2`. Anything you don't define can fall back to the built-in [Cadence GM](/synthesizers/soundfont/cadence-gm) bank, so you can replace just the three instruments that matter to your game.
 
 <Columns cols={3}>
   <Card title="Designer friendly" icon="mouse-pointer-click">
@@ -14,7 +14,7 @@ A **wave soundbank** builds instruments from your own AudioClips without leaving
     `WaveSoundBankAsset` is itself a `SynthesizerAsset`: drop it straight into a `MidiPlayer` or `SynthesizerSource`.
   </Card>
   <Card title="Fills the gaps" icon="puzzle">
-    Programs you haven't built come from a fallback SoundFont or from Sonority GM (on by default).
+    Programs you haven't built come from a fallback SoundFont or from Cadence GM (on by default).
   </Card>
 </Columns>
 
@@ -25,7 +25,7 @@ flowchart TB
   W["WaveSoundBankAsset"] --> I1["Instrument<br/><small>name, bank 0, program 33</small>"]
   W --> I2["Instrument<br/><small>name, bank 0, program 73</small>"]
   W --> K["Drum Kit<br/><small>bank 128, Kit Program 0</small>"]
-  W -.-> F["Fallback<br/><small>a SoundFont or Sonority GM</small>"]
+  W -.-> F["Fallback<br/><small>a SoundFont or Cadence GM</small>"]
   I1 --> Z1["Zone<br/><small>clip, root key,<br/>key + velocity range,<br/>loop, tune, level,<br/>pan, envelope</small>"]
   I1 --> Z2["Zone"]
   I1 --> Z3["Zone"]
@@ -39,16 +39,16 @@ When a synthesizer is created, the asset reads the clips' sample data and conver
 
 <Steps>
   <Step title="Prepare your clips">
-    Select your AudioClips and, in their import settings, set **Load Type** to **Decompress On Load**. Sonority has to read the raw samples, which Unity only allows for decompressed clips: *Streaming* and *Compressed In Memory* clips are skipped with a warning.
+    Select your AudioClips and, in their import settings, set **Load Type** to **Decompress On Load**. Cadence has to read the raw samples, which Unity only allows for decompressed clips: *Streaming* and *Compressed In Memory* clips are skipped with a warning.
   </Step>
   <Step title="Create the asset">
-    Choose **Create > Sonority > Synthesizers > Wave Soundbank (AudioClips)**. You get an asset named *Wave Soundbank*.
+    Choose **Create > Cadence > Synthesizers > Wave Soundbank (AudioClips)**. You get an asset named *Wave Soundbank*.
   </Step>
   <Step title="Add an instrument">
     Click **+ Add Instrument**, give it a name, and set **Bank** and **Program**. On bank 0, the Inspector shows the General MIDI name next to the program number, so program 33 reads *Electric Bass (finger)*.
   </Step>
   <Step title="Add zones from your clips">
-    Select the instrument's clips in the Project window and click **+ Zones from N selected clip(s)**. Sonority adds one zone per clip, guesses each **root key** from the file name (see below) and then **auto-assigns key ranges**.
+    Select the instrument's clips in the Project window and click **+ Zones from N selected clip(s)**. Cadence adds one zone per clip, guesses each **root key** from the file name (see below) and then **auto-assigns key ranges**.
   </Step>
   <Step title="Check the keyboard map and audition">
     Every instrument shows a 128-key strip with one coloured bar per zone (the white tick is the root key), so gaps and overlaps are obvious at a glance. Press **▶** next to the instrument to hear a short phrase without entering Play Mode.
@@ -198,7 +198,7 @@ Under **Fallback & Playback**:
 | **Drum Kit** | list | empty | Drum sounds. |
 | **Kit Program** | `int` (0–127) | `0` | The kit's program number on bank 128 (shown in the Drum Kit section). |
 | **Fallback Sound Font** | `SoundFontAsset` | none | Bank used for programs this soundbank doesn't define, and for drum keys its kit leaves empty. |
-| **Procedural Gm Fallback** | `bool` | `true` | With no fallback SoundFont set, use Sonority GM for missing programs and drum keys. |
+| **Procedural Gm Fallback** | `bool` | `true` | With no fallback SoundFont set, use Cadence GM for missing programs and drum keys. |
 | **Polyphony** | `int` (8–256) | `128` | Maximum simultaneous voices. |
 | **Interpolation** | `SampleInterpolation` | `Hermite` | Resampling quality. |
 | **Reverb Level** | `float` (0–2) | `0.6` | Reverb bus level. |
@@ -210,9 +210,9 @@ Under **Fallback & Playback**:
 <Warning>
   For **melodic** instruments, fallback works per **program**, not per key: if your instrument's zones leave a gap, keys in the gap are silent; they aren't filled from the fallback bank.
 
-  The **drum kit** is different: it falls back **per key**. A percussion key your kit has no sound for plays the fallback bank's kit instead (its kit with the same program, else its standard kit). So a kit with just a kick, a snare and a hat over Sonority GM replaces those three sounds and keeps every other GM drum.
+  The **drum kit** is different: it falls back **per key**. A percussion key your kit has no sound for plays the fallback bank's kit instead (its kit with the same program, else its standard kit). So a kit with just a kick, a snare and a hat over Cadence GM replaces those three sounds and keeps every other GM drum.
 
-  If a song selects a kit number your bank doesn't have (say the Analog kit, program 25) and Sonority GM is the fallback, the sampler plays Sonority GM's kit 25 rather than your kit. Match **Kit Program** to what your songs use.
+  If a song selects a kit number your bank doesn't have (say the Analog kit, program 25) and Cadence GM is the fallback, the sampler plays Cadence GM's kit 25 rather than your kit. Match **Kit Program** to what your songs use.
 </Warning>
 
 ## Building and memory
@@ -228,7 +228,7 @@ The SoundFont is built **on the main thread** the first time a synthesizer is cr
 `WaveSoundBankAsset` is an ordinary ScriptableObject, so you can build one at runtime:
 
 ```csharp BellBankFactory.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public static class BellBankFactory
@@ -247,7 +247,7 @@ public static class BellBankFactory
         bank.instruments.Add(bells);
 
         bank.drumKit.Add(new WaveSoundBankAsset.DrumSound { key = 36, clip = kick });
-        bank.proceduralGmFallback = true; // everything else plays from Sonority GM
+        bank.proceduralGmFallback = true; // everything else plays from Cadence GM
         return bank;
     }
 }
@@ -267,8 +267,8 @@ public static class BellBankFactory
 Because the result is a standard SoundFont model, an Editor script can save it as an `.sf2` file, for example to share the instruments with a composer's DAW:
 
 ```csharp Editor/ExportWaveSoundBank.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.SoundFont;
 using UnityEditor;
 
 public static class ExportWaveSoundBank

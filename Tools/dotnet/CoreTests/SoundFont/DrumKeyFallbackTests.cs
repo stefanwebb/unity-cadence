@@ -1,8 +1,8 @@
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.SoundFont;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
     /// <summary>A small custom drum kit over a fallback bank only replaces the keys it defines.</summary>
     public class DrumKeyFallbackTests

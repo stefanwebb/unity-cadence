@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     /// <summary>
     /// Beat/Bar events over many seconds of rendering, drained the way <c>MidiPlayer.Update</c> drains them

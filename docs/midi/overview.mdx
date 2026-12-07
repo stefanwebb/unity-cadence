@@ -1,11 +1,11 @@
 ---
-title: "MIDI in Sonority"
+title: "MIDI in Cadence"
 sidebarTitle: "Overview"
-description: "A tour of Sonority's MIDI stack: file reading and writing, a sample-accurate sequencer, players, synthesizer hosting, channel routing, composing in code and the .mid importer."
+description: "A tour of Cadence's MIDI stack: file reading and writing, a sample-accurate sequencer, players, synthesizer hosting, channel routing, composing in code and the .mid importer."
 icon: "map"
 ---
 
-MIDI is the backbone of Sonority's music. Songs are sequences of MIDI events; synthesizers are MIDI instruments; adaptive music systems are, underneath, very clever sequencers. This page shows how the pieces fit. New to MIDI itself? Start with [MIDI in 5 minutes](/midi/midi-in-5-minutes).
+MIDI is the backbone of Cadence's music. Songs are sequences of MIDI events; synthesizers are MIDI instruments; adaptive music systems are, underneath, very clever sequencers. This page shows how the pieces fit. New to MIDI itself? Start with [MIDI in 5 minutes](/midi/midi-in-5-minutes).
 
 ## The stack
 
@@ -69,10 +69,10 @@ flowchart TB
 
 <AccordionGroup>
   <Accordion title="Sample-accurate timing" icon="crosshair">
-    Unity renders audio in buffers of hundreds of samples. A naive player applies every MIDI event at the start of the buffer it falls in, smearing timing by up to 20 ms, which is very audible on drums. Sonority's sequencer runs on the audio thread, finds each event's exact sample offset within the buffer, and splits rendering at that point. See [Architecture: How a MIDI note becomes sound](/get-started/architecture#how-a-midi-note-becomes-sound).
+    Unity renders audio in buffers of hundreds of samples. A naive player applies every MIDI event at the start of the buffer it falls in, smearing timing by up to 20 ms, which is very audible on drums. Cadence's sequencer runs on the audio thread, finds each event's exact sample offset within the buffer, and splits rendering at that point. See [Architecture: How a MIDI note becomes sound](/get-started/architecture#how-a-midi-note-becomes-sound).
   </Accordion>
   <Accordion title="Loop points" icon="repeat">
-    Game music loops. Sonority recognizes the two conventions found in the wild: `loopStart` and `loopEnd` marker meta-events, and controller 111 placed at the loop start (the end of the track is the loop end). When the sequencer loops it releases hanging notes and keeps controllers consistent, so the seam is inaudible.
+    Game music loops. Cadence recognizes the two conventions found in the wild: `loopStart` and `loopEnd` marker meta-events, and controller 111 placed at the loop start (the end of the track is the loop end). When the sequencer loops it releases hanging notes and keeps controllers consistent, so the seam is inaudible.
   </Accordion>
   <Accordion title="Controller chase" icon="fast-forward">
     Jump into the middle of a song and the instruments must already be set up as if you'd played from the start: the right program, bank, volume, pan, pitch bend and sustain. Seeking replays the controller history up to the target position (without the notes), so every channel sounds right from the first note.
@@ -84,7 +84,7 @@ flowchart TB
 
 ## Conventions
 
-Read these once; every MIDI API in Sonority follows them.
+Read these once; every MIDI API in Cadence follows them.
 
 | Thing | In C# | In the Inspector / on screen |
 | --- | --- | --- |
@@ -97,11 +97,11 @@ Read these once; every MIDI API in Sonority follows them.
 
 ## Playing a song from code
 
-Add a [`MidiPlayer`](/midi/midi-player) to a GameObject (it adds an `AudioSource` for you), give it a synthesizer asset such as **Create > Sonority > Synthesizers > OPL FM (AdLib)**, and drive it from a script:
+Add a [`MidiPlayer`](/midi/midi-player) to a GameObject (it adds an `AudioSource` for you), give it a synthesizer asset such as **Create > Cadence > Synthesizers > OPL FM (AdLib)**, and drive it from a script:
 
 ```csharp LevelMusic.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 public class LevelMusic : MonoBehaviour

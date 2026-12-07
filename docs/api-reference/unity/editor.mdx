@@ -1,19 +1,19 @@
 ---
 title: "Editor tools"
-description: "Reference for StefanWebb.Sound.Editor: menu items, asset importers, custom inspectors, property drawers and the Sonority windows, with exact menu paths."
+description: "Reference for StefanWebb.Cadence.Editor: menu items, asset importers, custom inspectors, property drawers and the Cadence windows, with exact menu paths."
 icon: "app-window"
 ---
 
-Editor-only tools in the `StefanWebb.Sound.Editor` assembly (namespace `StefanWebb.Sound.Editor`, Editor platform only, references Core and Sound). None of it ships in player builds. This page lists every menu item, importer, inspector and window, and the few public helper classes you can reuse in your own tools.
+Editor-only tools in the `StefanWebb.Cadence.Editor` assembly (namespace `StefanWebb.Cadence.Editor`, Editor platform only, references Core and Sound). None of it ships in player builds. This page lists every menu item, importer, inspector and window, and the few public helper classes you can reuse in your own tools.
 
 ```csharp
-using StefanWebb.Sound.Editor;
+using StefanWebb.Cadence.Editor;
 ```
 
 ## Menus at a glance
 
 <Tabs>
-  <Tab title="Assets > Create > Sonority">
+  <Tab title="Assets > Create > Cadence">
     | Menu item | Creates | Defined by |
     | --- | --- | --- |
     | **Sound Event** | An empty `SoundEvent`. | `[CreateAssetMenu]` on `SoundEvent` |
@@ -24,7 +24,7 @@ using StefanWebb.Sound.Editor;
     | **Sfxr Clip (Random Preset)** | An `SfxrClipAsset` with a random variation of a random preset. | `SfxAssetMenus` |
     | **Surface Sound Map** | A `SurfaceSoundMap` for footsteps and impacts. | `[CreateAssetMenu]` on `SurfaceSoundMap` |
     | **Event Sound Map** | An `EventSoundMap` (only when Zero-Alloc Events is installed). | `[CreateAssetMenu]` on `EventSoundMap` |
-    | **General MIDI SoundFont (.sf2)** | Writes the procedural *Sonority GM* bank as `Sonority GM.sf2` into the selected folder, where it imports as a `SoundFontAsset` you can assign, inspect or edit in an external SF2 editor. | `SoundFontMenu` |
+    | **General MIDI SoundFont (.sf2)** | Writes the procedural *Cadence GM* bank as `Cadence GM.sf2` into the selected folder, where it imports as a `SoundFontAsset` you can assign, inspect or edit in an external SF2 editor. | `SoundFontMenu` |
     | **Synthesizers > SoundFont Sampler** | A `SoundFontSynthesizerAsset` (empty bank = the procedural GM bank). | `[CreateAssetMenu]` |
     | **Synthesizers > Wave Soundbank (AudioClips)** | A `WaveSoundBankAsset`. | `[CreateAssetMenu]` |
     | **Synthesizers > DX7 FM** | A `DX7SynthesizerAsset` (built-in banks). | `[CreateAssetMenu]` |
@@ -38,7 +38,7 @@ using StefanWebb.Sound.Editor;
     | **Music > Stem Music Set** | A `StemMusicSet` (segments of stems, transitions). | `[CreateAssetMenu]` |
     | **Music > Stinger** | A `MusicStinger`. | `[CreateAssetMenu]` |
   </Tab>
-  <Tab title="Add Component > Sonority">
+  <Tab title="Add Component > Cadence">
     | Menu item | Component |
     | --- | --- |
     | **Sound Manager** | `SoundManager` |
@@ -61,7 +61,7 @@ using StefanWebb.Sound.Editor;
     | **Events > Music Event Bridge** | `MusicEventBridge` (event bus installed; adds a `MusicDirector`) |
     | **Events > Music Event Map** | `MusicEventMap` (event bus installed) |
   </Tab>
-  <Tab title="Window > Sonority">
+  <Tab title="Window > Cadence">
     | Menu item | Window |
     | --- | --- |
     | **SFX Generator** | [`SfxGeneratorWindow`](#sfx-generator) |
@@ -78,7 +78,7 @@ using StefanWebb.Sound.Editor;
 </Tabs>
 
 <Info>
-  The demo project (not the package) adds **Window > Sonority > Demos > Rebuild Music Demo Assets** and **Validate Music Demo Assets**, defined in `Assets/Sonority Demos/Music/Editor/MusicDemoAssetBuilder.cs`. They rebuild and check the adaptive-music demo assets (cues compile, profiles resolve, stems are aligned). They only exist when the demos are in your project.
+  The demo project (not the package) adds **Window > Cadence > Demos > Rebuild Music Demo Assets** and **Validate Music Demo Assets**, defined in `Assets/Cadence Demos/Music/Editor/MusicDemoAssetBuilder.cs`. They rebuild and check the adaptive-music demo assets (cues compile, profiles resolve, stems are aligned). They only exist when the demos are in your project.
 </Info>
 
 ## Importers
@@ -91,7 +91,7 @@ using StefanWebb.Sound.Editor;
 | `.sf2` | `SoundFontImporter` | [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset) | SoundFont 2 banks, validated on import: structural errors are import errors (the asset is still created so references survive a fix), recoverable problems are warnings. |
 | `.dls` | `DlsImporter` | [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset) | Downloadable Sounds (Level 1/2) collections, converted to the SoundFont model with `DlsReader` and stored as `.sf2` data, so they play in the SoundFont sampler like any other bank. |
 
-All of these are `ScriptedImporter`s at version 1. Imported assets are **read-only** in the Inspector. For an OPL bank you can edit, use **Make Editable Copy** in the bank's inspector or ⋮ menu, or **Assets > Create > Sonority > Synthesizers > OPL Bank (editable copy of built-in)**. There's no importer for adaptive music: interactive songs, state profiles and stem sets are ordinary `.asset` files that reference imported MIDI files and AudioClips.
+All of these are `ScriptedImporter`s at version 1. Imported assets are **read-only** in the Inspector. For an OPL bank you can edit, use **Make Editable Copy** in the bank's inspector or ⋮ menu, or **Assets > Create > Cadence > Synthesizers > OPL Bank (editable copy of built-in)**. There's no importer for adaptive music: interactive songs, state profiles and stem sets are ordinary `.asset` files that reference imported MIDI files and AudioClips.
 
 ### MIDI file inspector
 
@@ -122,7 +122,7 @@ Selecting an imported `.mid` shows `MidiFileImporterEditor` (there are no import
 public sealed class SfxGeneratorWindow : EditorWindow
 ```
 
-**Window > Sonority > SFX Generator.** Design procedural, sfxr-style sound effects and export them. Guide: [SFX generator](/sound-effects/sfx-generator).
+**Window > Cadence > SFX Generator.** Design procedural, sfxr-style sound effects and export them. Guide: [SFX generator](/sound-effects/sfx-generator).
 
 | Area | Contents |
 | --- | --- |
@@ -147,7 +147,7 @@ Keyboard shortcuts while the window has focus: **Space** plays, **M** mutates, *
 public sealed class VoiceMonitorWindow : EditorWindow
 ```
 
-**Window > Sonority > Voice Monitor.** A live view of the Sound Manager in Play mode. In Edit mode it shows "Enter Play mode to see active voices, bus levels and ducking." Guide: [Voice monitor](/sound-effects/voice-monitor).
+**Window > Cadence > Voice Monitor.** A live view of the Sound Manager in Play mode. In Edit mode it shows "Enter Play mode to see active voices, bus levels and ducking." Guide: [Voice monitor](/sound-effects/voice-monitor).
 
 - **Toolbar:** a voices-in-use bar (`Voices n / max`), **Stop All**, **Pause All**, **Meters**.
 - **Active voices:** one row per voice with **Event** (click to ping the asset), **Clip**, **Bus**, **State**, **Prio**, **Volume** (with a level meter), **Pitch**, **Time**, **3D**/2D and a **■** button to stop it.
@@ -161,7 +161,7 @@ public sealed class VoiceMonitorWindow : EditorWindow
 | --- | --- | --- |
 | `SoundEventEditor` | `SoundEvent` | **▶ Play** / **■ Stop** preview (Edit mode: a 2D preview on a hidden AudioSource that honours random selection, volume, pitch and delay; Play mode: through the Sound Manager). A **Clips** list with drag-and-drop ("Drop AudioClips here"), per-entry Sfxr source, weight **W**, selection percentage, per-entry play button, volume and semitones. Foldout groups **Playback**, **Volume & Pitch**, **Limits**, **Spatial** and **Routing**, and configuration warnings (no clips, stereo clips on a 3D event, a looping event without an instance limit, zero volume, Random No Repeat with fewer than two entries). In Play mode, the number of playing instances. |
 | `SoundBusEditor` | `SoundBus` | The bus's hierarchy path (and an error if the parent chain loops), volume with a dB readout, persistence key, ducking rules. In Play mode, **live** controls (not saved to the asset): volume, **Mute**, **Solo**, effective level meter, current duck, active voices, and **Reset Saved Volume**. |
-| `SoundManagerEditor` | `SoundManager` | Hides the event-bus options (**Raise Sound Notifications**, **Global Event Sound Maps**) unless the `StefanWebb.Sound.Events` assembly is compiled, showing a hint to install Zero-Alloc Events instead. In Play mode, a voices-in-use bar and **Open Voice Monitor**. |
+| `SoundManagerEditor` | `SoundManager` | Hides the event-bus options (**Raise Sound Notifications**, **Global Event Sound Maps**) unless the `StefanWebb.Cadence.Events` assembly is compiled, showing a hint to install Zero-Alloc Events instead. In Play mode, a voices-in-use bar and **Open Voice Monitor**. |
 | `SfxrClipAssetEditor` | `SfxrClipAsset` | Waveform, **▶ Play**, **Open in SFX Generator**, and **Mutate** / **Randomize** / **New Seed** quick buttons (with Undo). |
 
 ### Property drawers
@@ -267,7 +267,7 @@ The two bank inspectors share `SoundFontInspectorGUI`: a **Bank Info** foldout (
 
 Public helpers:
 
-<ResponseField name="SoundFontMenu.CreateGeneralMidiSoundFont()" type="static void">The **Assets > Create > Sonority > General MIDI SoundFont (.sf2)** item: writes `Sonority GM.sf2` into the selected folder.</ResponseField>
+<ResponseField name="SoundFontMenu.CreateGeneralMidiSoundFont()" type="static void">The **Assets > Create > Cadence > General MIDI SoundFont (.sf2)** item: writes `Cadence GM.sf2` into the selected folder.</ResponseField>
 <ResponseField name="SoundFontPreviewPlayer.Play(ISynthesizer synth, int bank, int program, bool drums)" type="static void">Renders a short phrase offline (an arpeggio and chord, or a groove for drum kits) and plays it on a hidden AudioSource, in Edit mode. `Stop()` and `IsPlaying` control it.</ResponseField>
 <ResponseField name="WaveSoundBankAssetEditor.GuessRootKey(string clipName, int fallback)" type="static int">The root key in a clip name (`Piano_C4`, `Flute 72`), or `fallback`.</ResponseField>
 <ResponseField name="WaveSoundBankAssetEditor.GuessDrumKey(string clipName)" type="static int">A GM drum key guessed from a clip name (`kick`, `snare`, `hat`, a number...).</ResponseField>
@@ -276,7 +276,7 @@ See [SoundFont guide](/synthesizers/soundfont/guide) and [Wave soundbanks](/synt
 
 ### DX7
 
-`DX7SynthesizerAssetEditor` (for `DX7SynthesizerAsset`) shows **Voice Banks (.syx)** (with a note when none are assigned: the built-in *Sonority FM 1* and *Sonority FM 2* are used), **General MIDI Mapping** (with a note, when your banks are assigned, that programs select from them by number), **Polyphony / Channel**, **Total Voices**, **Vintage Mode**, **Master Volume**, an **Initial Programs** foldout with each channel's patch name, **Open Patch Editor**, and every patch of the loaded banks by number and name (click to audition, double-click to open it in the Patch Editor). Banks with a missing or wrong checksum are flagged.
+`DX7SynthesizerAssetEditor` (for `DX7SynthesizerAsset`) shows **Voice Banks (.syx)** (with a note when none are assigned: the built-in *Cadence FM 1* and *Cadence FM 2* are used), **General MIDI Mapping** (with a note, when your banks are assigned, that programs select from them by number), **Polyphony / Channel**, **Total Voices**, **Vintage Mode**, **Master Volume**, an **Initial Programs** foldout with each channel's patch name, **Open Patch Editor**, and every patch of the loaded banks by number and name (click to audition, double-click to open it in the Patch Editor). Banks with a missing or wrong checksum are flagged.
 
 #### DX7 Patch Editor
 
@@ -284,11 +284,11 @@ See [SoundFont guide](/synthesizers/soundfont/guide) and [Wave soundbanks](/synt
 public sealed class DX7PatchEditorWindow : EditorWindow
 ```
 
-**Window > Sonority > DX7 Patch Editor.** Browse a DX7 bank (built-in or a `.syx` `SysExAsset`), edit every voice parameter, see the algorithm graph and envelopes, audition notes without entering Play mode, and save the bank as `.syx`. Toolbar: **Import…** (a `.syx` from anywhere on disk), **New Bank** (32 INIT VOICEs), **Save** or **Save…** (built-in and imported banks are saved as a new `.syx` in Assets), **Save As…**, **Export Voice…** (a single-voice dump), **Revert**. Audition: **▶ Play**, **■ Stop**, **Vintage**, **Chord**, **Play on edit** and a clickable keyboard. Voice **Copy**, **Paste** and **Init**. Edits support Undo. Guide: [Patch editor](/synthesizers/fm/patch-editor).
+**Window > Cadence > DX7 Patch Editor.** Browse a DX7 bank (built-in or a `.syx` `SysExAsset`), edit every voice parameter, see the algorithm graph and envelopes, audition notes without entering Play mode, and save the bank as `.syx`. Toolbar: **Import…** (a `.syx` from anywhere on disk), **New Bank** (32 INIT VOICEs), **Save** or **Save…** (built-in and imported banks are saved as a new `.syx` in Assets), **Save As…**, **Export Voice…** (a single-voice dump), **Revert**. Audition: **▶ Play**, **■ Stop**, **Vintage**, **Chord**, **Play on edit** and a clickable keyboard. Voice **Copy**, **Paste** and **Init**. Edits support Undo. Guide: [Patch editor](/synthesizers/fm/patch-editor).
 
 <ResponseField name="static ShowWindow()" type="DX7PatchEditorWindow">Opens the window (the menu item).</ResponseField>
 <ResponseField name="static Open(SysExAsset asset, int voice)" type="void">Opens on a voice of a `.syx` asset.</ResponseField>
-<ResponseField name="static OpenBuiltIn(int bank, int voice)" type="void">Opens on a voice of a built-in bank (0 = Sonority FM 1, 1 = Sonority FM 2).</ResponseField>
+<ResponseField name="static OpenBuiltIn(int bank, int voice)" type="void">Opens on a voice of a built-in bank (0 = Cadence FM 1, 1 = Cadence FM 2).</ResponseField>
 
 Reusable helpers: `DX7Audition` (`Play(DX7Patch patch, int[] notes, int velocity, float holdSeconds, bool vintage = false, int operatorMask = 63, int modWheel = 0)`, `Stop()`, and `Render(...)` into a `float[]`) and `DX7EditorGui` (`DrawAlgorithm`, `DrawEnvelope`, `Piano`, `AlgorithmLayout` and the carrier, modulator and feedback colours).
 
@@ -302,7 +302,7 @@ Reusable helpers: `DX7Audition` (`Play(DX7Patch patch, int[] notes, int velocity
 public sealed class LATimbreEditorWindow : EditorWindow
 ```
 
-**Window > Sonority > LA Timbre Editor.** Edit LA timbres parameter by parameter (**Partial 1–4** tabs), **Load** a preset, rhythm or memory timbre, audition on a running LA-like synth (**Upload to Part *n*** writes the part's timbre temp area, as games do; **Play Note**), and collect timbre-memory, patch and display messages with **Add Timbre to Setup** into a setup file (**Save Setup .syx…**, **Clear**). Guide: [MT-32 guide](/synthesizers/la/guide#the-timbre-editor).
+**Window > Cadence > LA Timbre Editor.** Edit LA timbres parameter by parameter (**Partial 1–4** tabs), **Load** a preset, rhythm or memory timbre, audition on a running LA-like synth (**Upload to Part *n*** writes the part's timbre temp area, as games do; **Play Note**), and collect timbre-memory, patch and display messages with **Add Timbre to Setup** into a setup file (**Save Setup .syx…**, **Clear**). Guide: [MT-32 guide](/synthesizers/la/guide#the-timbre-editor).
 
 <ResponseField name="static Open()" type="void">Opens the window (the menu item).</ResponseField>
 <ResponseField name="static Open(LASynthesizerAsset asset)" type="void">Opens the window targeting an asset.</ResponseField>
@@ -327,7 +327,7 @@ Inspectors for the [adaptive music](/adaptive-music/overview) assets and compone
 public sealed class MusicDebuggerWindow : EditorWindow
 ```
 
-**Window > Sonority > Music Debugger.** A Play-mode view of any music player in the scene (`InteractiveMusicPlayer`, `LayeredMusicPlayer` or `StemMusicPlayer`), fed by `IMusicPlayer.GetDebugInfo`. Pick a player (**Select** pings it) and see:
+**Window > Cadence > Music Debugger.** A Play-mode view of any music player in the scene (`InteractiveMusicPlayer`, `LayeredMusicPlayer` or `StemMusicPlayer`), fed by `IMusicPlayer.GetDebugInfo`. Pick a player (**Select** pings it) and see:
 
 - **Cue / segment**, **State**, **Pending** (destination and when) and **Position** (bar:beat).
 - **States** (click: set base • toggle: overlay) with the active stack, and **Cues / segments** (click: request).

@@ -5,7 +5,7 @@ description: "Pick the right footstep sound for the ground under a character, fr
 icon: "footprints"
 ---
 
-Footsteps are the sound players hear most. Sonority maps surfaces to sound events so a character sounds right on gravel, wood, metal or snow, and stays varied however long they walk.
+Footsteps are the sound players hear most. Cadence maps surfaces to sound events so a character sounds right on gravel, wood, metal or snow, and stays varied however long they walk.
 
 Two pieces work together:
 
@@ -25,10 +25,10 @@ Two pieces work together:
     One footstep event per surface (`Footstep Grass`, `Footstep Wood`, …), each with 4 to 8 clips, **Shuffle** or **Random No Repeat**, a small pitch range and a little volume variation. Make them **3D**. Optionally add landing events.
   </Step>
   <Step title="Create the surface map">
-    **Create > Sonority > Surface Sound Map**. Add a surface per material and fill in how to recognise it (physics material, tag or terrain layer) and its sounds. Set a **Default Footstep** for everything else.
+    **Create > Cadence > Surface Sound Map**. Add a surface per material and fill in how to recognise it (physics material, tag or terrain layer) and its sounds. Set a **Default Footstep** for everything else.
   </Step>
   <Step title="Add the Footstep Player">
-    On the character, add **Component > Sonority > Footstep Player**, assign the map, and set **Ground Layers** to your ground layers (excluding the character's own layer).
+    On the character, add **Component > Cadence > Footstep Player**, assign the map, and set **Ground Layers** to your ground layers (excluding the character's own layer).
   </Step>
   <Step title="Choose how steps are triggered">
     Keep **Mode** = `Distance` to get a step every **Stride Length** metres with no animation work, or switch to `AnimationEvents` for steps that land exactly on the foot plants.
@@ -131,7 +131,7 @@ In `Distance` mode, `Footstep`/`OnFootstep` animation events are ignored; `OnLan
 - **Different run sounds:** swap the map at runtime, for example a "run" map with heavier events:
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class FootstepGait : MonoBehaviour

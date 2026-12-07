@@ -4,7 +4,7 @@ description: "Adaptive music from recorded AudioClip stems: segments with tempo 
 icon: "audio-lines"
 ---
 
-Not every score is MIDI. Stem music brings the same adaptive techniques to recorded audio: a live orchestra, a band, a mastered synth score. Split each section of the music into time-aligned **stems**, tell Sonority the tempo and length, and it will stack the stems by state and intensity and move between sections on beats, bars or decision points, with every start and cut scheduled to the exact sample on Unity's audio clock.
+Not every score is MIDI. Stem music brings the same adaptive techniques to recorded audio: a live orchestra, a band, a mastered synth score. Split each section of the music into time-aligned **stems**, tell Cadence the tempo and length, and it will stack the stems by state and intensity and move between sections on beats, bars or decision points, with every start and cut scheduled to the exact sample on Unity's audio clock.
 
 <Columns cols={2}>
   <Card title="Vertical: stems as layers" icon="layers">
@@ -17,7 +17,7 @@ Not every score is MIDI. Stem music brings the same adaptive techniques to recor
 
 ## Segments and stems
 
-A **Stem Music Set** asset (**Create > Sonority > Music > Stem Music Set**) describes the music:
+A **Stem Music Set** asset (**Create > Cadence > Music > Stem Music Set**) describes the music:
 
 ```mermaid
 flowchart LR
@@ -65,7 +65,7 @@ The Stem Music Set inspector shows each segment's tempo, meter, length in second
 
 ## The worked example: Overworld Stems
 
-The demo project renders the overworld and battle themes from [layered MIDI](/adaptive-music/layered-midi#the-worked-example-wide-fields) into stems (with the Sonority GM SoundFont, at 22,050 Hz, each with a 2.5 s tail), so you can compare the two approaches side by side with the **same Music State Profile**. The set is `Assets/Sonority Demos/Music/Stems/Overworld Stems.asset`:
+The demo project renders the overworld and battle themes from [layered MIDI](/adaptive-music/layered-midi#the-worked-example-wide-fields) into stems (with the Cadence GM SoundFont, at 22,050 Hz, each with a 2.5 s tail), so you can compare the two approaches side by side with the **same Music State Profile**. The set is `Assets/Cadence Demos/Music/Stems/Overworld Stems.asset`:
 
 | Segment | Length | Stems (layers) | Decision points | Loops / next |
 | --- | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ The profile's **Battle** state names the song `battle`, so activating it request
 
 ## The Stem Music Player
 
-**Add Component > Sonority > Music > Stem Music Player**. Unlike the MIDI players it needs no `MidiPlayer`: it creates its own pooled `AudioSource`s (on a hidden *Stem Voices* child, 2D, priority 0), one per sounding stem.
+**Add Component > Cadence > Music > Stem Music Player**. Unlike the MIDI players it needs no `MidiPlayer`: it creates its own pooled `AudioSource`s (on a hidden *Stem Voices* child, 2D, priority 0), one per sounding stem.
 
 | Field | Default | Description |
 | --- | --- | --- |

@@ -1,39 +1,39 @@
 ---
 title: "API reference"
 sidebarTitle: "Overview"
-description: "Every public type in Sonority, organized by assembly and namespace, with threading notes for real-time code."
+description: "Every public type in Cadence, organized by assembly and namespace, with threading notes for real-time code."
 icon: "braces"
 ---
 
-Sonority's public API is split across four assemblies. The **core** is pure C# and works anywhere .NET Standard 2.1 runs; the **Unity** layer adds components and assets; the **events** assembly appears when Zero-Alloc Events is installed; the **editor** assembly holds tools. Every public type and member carries an XML doc comment, so your IDE shows the same documentation as these pages.
+Cadence's public API is split across four assemblies. The **core** is pure C# and works anywhere .NET Standard 2.1 runs; the **Unity** layer adds components and assets; the **events** assembly appears when Zero-Alloc Events is installed; the **editor** assembly holds tools. Every public type and member carries an XML doc comment, so your IDE shows the same documentation as these pages.
 
 ## Assemblies and namespaces
 
 <Columns cols={2}>
-  <Card title="StefanWebb.Sound.Core" icon="box">
+  <Card title="StefanWebb.Cadence.Core" icon="box">
     Engine-free. `noEngineReferences: true`.
 
-    - [`StefanWebb.Sound.Midi`](/api-reference/core/midi)
-    - [`StefanWebb.Sound.Synthesis`](/api-reference/core/synthesis)
-    - [`StefanWebb.Sound.Dsp`](/api-reference/core/dsp)
-    - [`StefanWebb.Sound.Synths.*`](/api-reference/core/synths)
-    - [`StefanWebb.Sound.Music`](/api-reference/core/music)
-    - [`StefanWebb.Sound.Sfxr`](/api-reference/unity/sound-effects#procedural-sfx)
+    - [`StefanWebb.Cadence.Midi`](/api-reference/core/midi)
+    - [`StefanWebb.Cadence.Synthesis`](/api-reference/core/synthesis)
+    - [`StefanWebb.Cadence.Dsp`](/api-reference/core/dsp)
+    - [`StefanWebb.Cadence.Synths.*`](/api-reference/core/synths)
+    - [`StefanWebb.Cadence.Music`](/api-reference/core/music)
+    - [`StefanWebb.Cadence.Sfxr`](/api-reference/unity/sound-effects#procedural-sfx)
   </Card>
-  <Card title="StefanWebb.Sound" icon="boxes">
+  <Card title="StefanWebb.Cadence" icon="boxes">
     Unity runtime. References Core.
 
     - [Sound effects](/api-reference/unity/sound-effects)
     - [MIDI and synthesizer components](/api-reference/unity/midi-and-synths)
     - [Adaptive music components](/api-reference/unity/music)
   </Card>
-  <Card title="StefanWebb.Sound.Events" icon="radio-tower">
-    Event-bus integration. References Core, Sound and `StefanWebb.Events`. Compiled only when `SONORITY_EVENTS` is defined.
+  <Card title="StefanWebb.Cadence.Events" icon="radio-tower">
+    Event-bus integration. References Core, `StefanWebb.Cadence` and `StefanWebb.Events`. Compiled only when `CADENCE_EVENTS` is defined.
 
     - [Events API](/api-reference/unity/events)
   </Card>
-  <Card title="StefanWebb.Sound.Editor" icon="app-window">
-    Editor only. References Core and Sound.
+  <Card title="StefanWebb.Cadence.Editor" icon="app-window">
+    Editor only. References Core and `StefanWebb.Cadence`.
 
     - [Editor tools](/api-reference/unity/editor)
   </Card>
@@ -68,10 +68,10 @@ Every public type in the package, generated from the source: 391 types in four a
   Looking for a member rather than a type? Use search (<kbd>Cmd+K</kbd>): every reference page lists members with their signatures.
 </Callout>
 
-### StefanWebb.Sound.Core (engine-free)
+### StefanWebb.Cadence.Core (engine-free)
 
 <AccordionGroup>
-  <Accordion title="StefanWebb.Sound.Midi (41)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Midi (41)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`Chord`](/api-reference/core/midi#chord) | static class | Chord construction: `Chord.Major("C4")` = \{60, 64, 67\}; `Chord.Parse("Am7")`; `Chord.Build(57, ChordQuality.Minor7, inversion: 1)`. |
@@ -116,7 +116,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`TimeSignature`](/api-reference/core/midi#timesignature) | readonly struct | A time signature such as 4/4 or 6/8. |
     | [`TransitionTiming`](/api-reference/core/midi#transitiontiming) | enum | When a scheduled jump or song change happens. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Synthesis (5)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Synthesis (5)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`IMidiReceiver`](/api-reference/core/synthesis#imidireceiver) | interface | Anything that consumes MIDI: a synthesizer, a router, a recorder. |
@@ -125,7 +125,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`SineSynthesizer`](/api-reference/core/synthesis#sinesynthesizer) | sealed class | The simplest possible `SynthesizerBase`: a polyphonic sine organ with a linear attack/release. |
     | [`SynthesizerBase`](/api-reference/core/synthesis#synthesizerbase) | abstract class | Base class that turns raw MIDI into simple callbacks and keeps the standard channel state, so a synthesizer only has to start, stop and render voices. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Dsp (9)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Dsp (9)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`AudioBuffer`](/api-reference/core/dsp#audiobuffer) | sealed class | Decoded PCM audio: interleaved floats in −1..1. |
@@ -138,7 +138,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`Reverb`](/api-reference/core/dsp#reverb) | sealed class | A stereo Schroeder/Moorer reverb in the Freeverb topology (8 damped combs + 4 all-passes per side), tuned for the sample rate. |
     | [`WavFile`](/api-reference/core/dsp#wavfile) | static class | Minimal RIFF/WAVE reader and writer (PCM 8/16/24/32-bit and IEEE float 32/64). |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Synths.SoundFont (24)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Synths.SoundFont (24)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`DlsReader`](/api-reference/core/synths#dlsreader) | sealed class | Reads Downloadable Sounds (DLS Level 1 and Level 2) collections — RIFF "DLS " files such as .dls — into the same `SoundFontFile` model the SoundFont synthesizer plays. |
@@ -153,7 +153,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`ModulatorSource`](/api-reference/core/synths#soundfont-model-types) | static class | Builds and decodes the 16-bit SFModulator source enumeration: controller index (bits 0–6), CC flag (bit 7), direction (bit 8, 1 = max→min), polarity (bit 9, 1 =… |
     | [`Preset`](/api-reference/core/synths#soundfont-model-types) | sealed class | A preset (what MIDI selects with bank select + program change). |
     | [`PresetZone`](/api-reference/core/synths#soundfont-model-types) | sealed class | A preset zone: generators (additive offsets) and modulators applied on top of an instrument. |
-    | [`ProceduralGeneralMidiBank`](/api-reference/core/synths#proceduralgeneralmidibank) | static class | Generates "Sonority GM", a complete General MIDI SoundFont, entirely in code from original synthesized samples (no recorded or third-party audio): all 128 GM programs… |
+    | [`ProceduralGeneralMidiBank`](/api-reference/core/synths#proceduralgeneralmidibank) | static class | Generates "Cadence GM", a complete General MIDI SoundFont, entirely in code from original synthesized samples (no recorded or third-party audio): all 128 GM programs… |
     | [`SampleHeader`](/api-reference/core/synths#soundfont-model-types) | sealed class | A sample header. Positions are absolute indices into `SampleData`; `End` and `LoopEnd` are exclusive (the first point after the sample / loop). |
     | [`SampleInterpolation`](/api-reference/core/synths#soundfont-model-types) | enum | Sample interpolation quality used by `SoundFontSynthesizer`. |
     | [`SampleType`](/api-reference/core/synths#soundfont-model-types) | enum | SF2 sample link types (bit flags; 0x8000 = ROM sample). |
@@ -166,12 +166,12 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`SoundFontWriter`](/api-reference/core/synths#soundfontwriter) | static class | Serializes a `SoundFontFile` to a valid SoundFont 2 file. |
     | [`Zone`](/api-reference/core/synths#soundfont-model-types) | class | A zone: a list of generators and modulators. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Synths.DX7 (17)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Synths.DX7 (17)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`DX7Algorithms`](/api-reference/core/synths#dx7-helpers-and-enums) | static class | The 32 DX7 algorithms: which operators modulate which, which are carriers, and where the feedback loop sits. |
     | [`DX7Bank`](/api-reference/core/synths#dx7bank) | sealed class | A bank of 32 DX7 voices (one cartridge / one 32-voice bulk dump). |
-    | [`DX7BuiltInBanks`](/api-reference/core/synths#dx7builtinbanks) | static class | The original voice banks shipped with Sonority, embedded as DX7 32-voice bulk dumps so the synth works without any assets. |
+    | [`DX7BuiltInBanks`](/api-reference/core/synths#dx7builtinbanks) | static class | The original voice banks shipped with Cadence, embedded as DX7 32-voice bulk dumps so the synth works without any assets. |
     | [`DX7ControllerAssign`](/api-reference/core/synths#dx7-helpers-and-enums) | enum | Destinations a DX7 performance controller can be assigned to (combinable flags). |
     | [`DX7EnvelopeShape`](/api-reference/core/synths#dx7-helpers-and-enums) | static class | Computes the shape of DX7 envelopes over time with the same rules as the synth engine, for drawing in editors and for documentation. |
     | [`DX7EnvelopeShape.Point`](/api-reference/core/synths#dx7-helpers-and-enums) | struct (nested) | One point of an envelope curve. |
@@ -187,7 +187,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`DX7SysEx`](/api-reference/core/synths#dx7sysex) | static class | Encoding and decoding of the DX7 System Exclusive formats: 32-voice bulk dump (VMEM): `F0 43 0n 09 20 00` + 32 × 128 packed bytes + checksum + `F7` (4104 bytes). |
     | [`DX7Tables`](/api-reference/core/synths#dx7-helpers-and-enums) | static class | Lookup tables and parameter-to-physical-unit conversions of the FM engine. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Synths.LA (31)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Synths.LA (31)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`LAAddress`](/api-reference/core/synths#laaddress) | static class | The MT-32 parameter address map, as documented in the unit's MIDI implementation. |
@@ -222,13 +222,13 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`LATimbreGroup`](/api-reference/core/synths#la-offsets-metadata-and-enums) | enum | Timbre groups a patch can select from. |
     | [`LATimbreOffset`](/api-reference/core/synths#la-offsets-metadata-and-enums) | static class | Byte offsets of the timbre common parameters (the 14 bytes before the four partials). |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Synths.OPL (17)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Synths.OPL (17)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`OPLBank`](/api-reference/core/synths#oplbank) | sealed class | A General MIDI style bank of OPL instruments: 128 melodic programs and 128 percussion slots indexed by MIDI key (GM drums use keys 35–81). |
     | [`OPLBankFile`](/api-reference/core/synths#oplbankfile) | static class | Loads and saves OPL instrument banks in common formats, implemented from their public format descriptions. |
     | [`OPLBankFormat`](/api-reference/core/synths#oplbankfile) | enum | OPL instrument/bank file formats understood by `OPLBankFile`. |
-    | [`OPLBuiltInBank`](/api-reference/core/synths#oplbuiltinbank) | static class | "Sonority FM-AdLib GM": an original General MIDI bank for the OPL engine, designed from scratch for this package (no commercial bank data): 128 melodic programs,… |
+    | [`OPLBuiltInBank`](/api-reference/core/synths#oplbuiltinbank) | static class | "Cadence FM-AdLib GM": an original General MIDI bank for the OPL engine, designed from scratch for this package (no commercial bank data): 128 melodic programs,… |
     | [`OPLChannelBudget`](/api-reference/core/synths#opl-enums) | enum | How many chip channels the MIDI synthesizer may use at once. |
     | [`OPLChip`](/api-reference/core/synths#oplchip) | sealed class | A register-level OPL2/OPL3-style chip: write registers exactly as a program would write to an AdLib (ports 0x388/0x389) or Sound Blaster OPL3 (two register banks),… |
     | [`OPLChipMode`](/api-reference/core/synths#opl-enums) | enum | Which chip generation to emulate. |
@@ -243,10 +243,10 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`OPLTables`](/api-reference/core/synths#opltables) | static class | Constants, lookup tables and pure helper functions of the OPL-style FM engine. |
     | [`OPLWaveform`](/api-reference/core/synths#opl-enums) | enum | The eight operator waveforms (0–3 exist on OPL2, all eight on OPL3). |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Synths.Chip (17)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Synths.Chip (17)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
-    | [`ChipBuiltInBank`](/api-reference/core/synths#chipbuiltinbank) | static class | The built-in "Sonority Chip" instrument set: 33 original tracker-style instruments (leads, arps, basses, pads, keys, bells, effects), a noise/triangle drum kit… |
+    | [`ChipBuiltInBank`](/api-reference/core/synths#chipbuiltinbank) | static class | The built-in "Cadence Chip" instrument set: 33 original tracker-style instruments (leads, arps, basses, pads, keys, bells, effects), a noise/triangle drum kit… |
     | [`ChipBuiltInBank.Index`](/api-reference/core/synths#chipbuiltinbank) | static class (nested) | Instrument indices of the built-in set, in order. |
     | [`ChipDrumKey`](/api-reference/core/synths#chipdrumkit-and-chipdrumkey) | sealed class | Maps one MIDI key on the percussion channel to a drum sound (plus an optional layered second sound). |
     | [`ChipDrumKit`](/api-reference/core/synths#chipdrumkit-and-chipdrumkey) | sealed class | A drum kit for the MIDI percussion channel: a list of drum sounds and a key map that plays them. |
@@ -264,7 +264,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`ChipWaveform`](/api-reference/core/synths#chip-enums) | enum | The kind of sound channel an instrument plays on, in the style of 8-bit console sound chips. |
     | [`ChipWavetables`](/api-reference/core/synths#chiptables-chiplfsr-and-chipwavetables) | static class | Ready-made 32-step × 4-bit wavetables. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Music (32)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Music (32)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`BeatGrid`](/api-reference/core/music#beatgrid) | readonly struct | A constant-tempo beat grid anchored at a time (such as a segment's first downbeat on the DSP clock). |
@@ -300,7 +300,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`TransitionRule`](/api-reference/core/music#transitionrule) | sealed class | How to get from one cue (or segment) to another: when, optionally through a composed bridge, and where the destination starts. |
     | [`TransitionTable`](/api-reference/core/music#transitiontable) | sealed class | The transitions table: picks the rule for a (from, to) pair. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound.Sfxr (17)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Sfxr (17)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`ClipSelector`](/api-reference/unity/sound-effects#playback-building-blocks) | sealed class | Picks an entry index according to a `SoundPlaybackMode` and per-entry weights. |
@@ -323,10 +323,10 @@ Every public type in the package, generated from the source: 391 types in four a
   </Accordion>
 </AccordionGroup>
 
-### StefanWebb.Sound (Unity runtime)
+### StefanWebb.Cadence (Unity runtime)
 
 <AccordionGroup>
-  <Accordion title="StefanWebb.Sound · Sound effects (29)" icon="braces">
+  <Accordion title="StefanWebb.Cadence · Sound effects (29)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`AmbientZone`](/api-reference/unity/sound-effects#ambientzone) | sealed class | An ambience region: looping beds (wind, room tone, forest) that fade in while the AudioListener is inside the zone and fade out when it leaves, plus random one-shots… |
@@ -359,7 +359,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`SurfaceSoundType`](/api-reference/unity/sound-effects#surfacesoundmap) | enum | Kind of surface sound requested from a `SurfaceSoundMap`. |
     | [`TypeReferenceFilterAttribute`](/api-reference/unity/events#typereferencefilterattribute) | sealed class | Restricts the types offered by the Inspector dropdown of a `SerializableTypeReference` (put it on the subclass or on the field). |
   </Accordion>
-  <Accordion title="StefanWebb.Sound · MIDI and synthesizers (22)" icon="braces">
+  <Accordion title="StefanWebb.Cadence · MIDI and synthesizers (22)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`ChannelSynthOverride`](/api-reference/unity/midi-and-synths#channelsynthoverride) | sealed class | Routes a range of MIDI channels of a `MidiPlayer` to a different synthesizer. |
@@ -385,7 +385,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`WaveSoundBankAsset.Instrument`](/api-reference/unity/midi-and-synths#wavesoundbankasset) | sealed class (nested) | A melodic instrument selected by bank select + program change. |
     | [`WaveSoundBankAsset.SampleZone`](/api-reference/unity/midi-and-synths#wavesoundbankasset) | sealed class (nested) | One sample mapped to a key and velocity range. |
   </Accordion>
-  <Accordion title="StefanWebb.Sound · Adaptive music (32)" icon="braces">
+  <Accordion title="StefanWebb.Cadence · Adaptive music (32)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`CueMarkerDefinition`](/api-reference/unity/music#cuemarkerdefinition) | sealed class | A marker added to a cue from the asset. |
@@ -423,10 +423,10 @@ Every public type in the package, generated from the source: 391 types in four a
   </Accordion>
 </AccordionGroup>
 
-### StefanWebb.Sound.Events (event bus integration)
+### StefanWebb.Cadence.Events (event bus integration)
 
 <AccordionGroup>
-  <Accordion title="StefanWebb.Sound.Events (54)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Events (54)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`DuckBusRequest`](/api-reference/unity/events#duckbusrequest) | struct | Ducks a bus temporarily (for example, music under a cutscene line). |
@@ -486,17 +486,17 @@ Every public type in the package, generated from the source: 391 types in four a
   </Accordion>
 </AccordionGroup>
 
-### StefanWebb.Sound.Editor (Editor only)
+### StefanWebb.Cadence.Editor (Editor only)
 
 <AccordionGroup>
-  <Accordion title="StefanWebb.Sound.Editor (44)" icon="braces">
+  <Accordion title="StefanWebb.Cadence.Editor (44)" icon="braces">
     | Type | Kind | Summary |
     | --- | --- | --- |
     | [`ChipSynthesizerAssetEditor`](/api-reference/unity/editor#chiptune-psg) | sealed class | Inspector for `ChipSynthesizerAsset`: output settings, an instrument editor with click-and-drag macro bar graphs, waveform and duty pickers, a wavetable editor, the… |
     | [`DlsImporter`](/api-reference/unity/editor#importers) | sealed class | Imports Downloadable Sounds collections (.dls, DLS Level 1/2) as `SoundFontAsset`s: the collection is converted to the SoundFont model with `DlsReader` and stored as… |
     | [`DX7Audition`](/api-reference/unity/editor#dx7-patch-editor) | static class | Plays DX7 patches in the Editor without entering Play Mode: renders a note offline into an AudioClip and plays it on a hidden AudioSource. |
     | [`DX7EditorGui`](/api-reference/unity/editor#dx7-patch-editor) | static class | IMGUI drawing helpers for DX7 editors: algorithm diagrams, envelope graphs and a piano keyboard. |
-    | [`DX7PatchEditorWindow`](/api-reference/unity/editor#dx7-patch-editor) | sealed class | `Window/Sonority/DX7 Patch Editor`: browse a DX7 bank (built-in or a .syx `SysExAsset`), edit every voice parameter, see the algorithm and envelopes, audition notes… |
+    | [`DX7PatchEditorWindow`](/api-reference/unity/editor#dx7-patch-editor) | sealed class | `Window/Cadence/DX7 Patch Editor`: browse a DX7 bank (built-in or a .syx `SysExAsset`), edit every voice parameter, see the algorithm and envelopes, audition notes… |
     | [`DX7SynthesizerAssetEditor`](/api-reference/unity/editor#dx7) | sealed class | Inspector for `DX7SynthesizerAsset`: the settings, the initial program of each channel with its patch name, and every patch of the loaded banks by number and name… |
     | [`EditorAudioPreview`](/api-reference/unity/editor#public-helpers) | static class | Plays audio in the editor (Edit or Play mode) through a hidden AudioSource (`HideAndDontSave`). |
     | [`EventFieldFilterDrawer`](/api-reference/unity/editor#property-drawers) | sealed class | One-line editor for `EventFieldFilter`: a member dropdown listing the supported public fields and properties of the binding's event type (found through the sibling… |
@@ -509,7 +509,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`MidiPlayerEditor`](/api-reference/unity/editor#midi-tools) | sealed class | Inspector for `MidiPlayer`: settings grouped with events folded away, an edit-mode preview, and in Play mode transport controls, a seekable position bar and a… |
     | [`MinMaxRangeDrawer`](/api-reference/unity/editor#property-drawers) | sealed class | Draws `MinMaxRangeAttribute` Vector2 fields as a min/max slider with numeric fields. |
     | [`LASynthesizerAssetEditor`](/api-reference/unity/editor#la-like-synth) | sealed class | Inspector for `LASynthesizerAsset`: a retro LCD showing the running instance's display in Play mode, the settings, the 128 preset timbres, the rhythm key map, and… |
-    | [`LATimbreEditorWindow`](/api-reference/unity/editor#la-timbre-editor) | sealed class | Window/Sonority/LA Timbre Editor: edit LA timbres parameter by parameter, audition them on a running LA-like synthesizer (uploaded to a part's timbre temp area, as… |
+    | [`LATimbreEditorWindow`](/api-reference/unity/editor#la-timbre-editor) | sealed class | Window/Cadence/LA Timbre Editor: edit LA timbres parameter by parameter, audition them on a running LA-like synthesizer (uploaded to a part's timbre temp area, as… |
     | [`MusicDebuggerWindow`](/api-reference/unity/editor#music-debugger) | sealed class | Play-mode Music Debugger: pick a music player (interactive MIDI, layered MIDI or stems) and see its current cue/state, the pending transition, the bar:beat position,… |
     | [`MusicDirectorEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `MusicDirector`: the regular fields plus the active player's live status in play mode. |
     | [`MusicStateProfileEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `MusicStateProfile`: a states × layers volume table (editable), a parameter preview and validation, above the regular fields. |
@@ -518,7 +518,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`OPLSynthesizerAssetEditor`](/api-reference/unity/editor#opl) | sealed class | Inspector for `OPLSynthesizerAsset`: the settings plus audition of a demo phrase or any program. |
     | [`SerializableTypeReferenceDrawer`](/api-reference/unity/editor#property-drawers) | sealed class | Searchable type picker for `SerializableTypeReference` fields (event type dropdowns). |
     | [`SfxAssetMenus`](/api-reference/unity/editor#public-helpers) | static class | Asset-creation menu items for the sound-effects system. |
-    | [`SfxGeneratorWindow`](/api-reference/unity/editor#sfx-generator) | sealed class | Window ▸ Sonority ▸ SFX Generator: design procedural sound effects. |
+    | [`SfxGeneratorWindow`](/api-reference/unity/editor#sfx-generator) | sealed class | Window ▸ Cadence ▸ SFX Generator: design procedural sound effects. |
     | [`SfxrClipAssetEditor`](/api-reference/unity/editor#inspectors) | sealed class | Inspector for `SfxrClipAsset`: waveform, play, preset quick-picks and a link to the SFX Generator. |
     | [`SoundBusEditor`](/api-reference/unity/editor#inspectors) | sealed class | Inspector for `SoundBus`: volume with dB readout, live controls in Play mode, ducking rules and hierarchy path. |
     | [`SoundEventEditor`](/api-reference/unity/editor#inspectors) | sealed class | Inspector for `SoundEvent`: Play/Stop preview (Edit mode: hidden AudioSource honouring random selection, volume, pitch and delay; Play mode: through the… |
@@ -533,7 +533,7 @@ Every public type in the package, generated from the source: 391 types in four a
     | [`StemMusicSetEditor`](/api-reference/unity/editor#adaptive-music) | sealed class | Inspector for `StemMusicSet`: a segment table (tempo, meter, musical length, stems and their lengths) with alignment checks, the transitions matrix, then the regular… |
     | [`SynthesizerSourceEditor`](/api-reference/unity/editor#midi-tools) | sealed class | Inspector for `SynthesizerSource`: in Play mode, voice count, output peak and test notes. |
     | [`SysExImporter`](/api-reference/unity/editor#importers) | sealed class | Imports .syx files as `SysExAsset`. |
-    | [`VoiceMonitorWindow`](/api-reference/unity/editor#voice-monitor) | sealed class | Window ▸ Sonority ▸ Voice Monitor: live view of the SoundManager in Play mode — every active voice (event, clip, bus, state, priority, volume with level meter, pitch,… |
+    | [`VoiceMonitorWindow`](/api-reference/unity/editor#voice-monitor) | sealed class | Window ▸ Cadence ▸ Voice Monitor: live view of the SoundManager in Play mode — every active voice (event, clip, bus, state, priority, volume with level meter, pitch,… |
     | [`WaveformView`](/api-reference/unity/editor#public-helpers) | static class | Draws mono sample data as a min/max waveform with an optional playhead. |
     | [`WaveSoundBankAssetEditor`](/api-reference/unity/editor#soundfont) | sealed class | Inspector for `WaveSoundBankAsset`: instruments with a keyboard map of their zones, readable key/velocity ranges, one-click key-range assignment from root keys, zones… |
   </Accordion>

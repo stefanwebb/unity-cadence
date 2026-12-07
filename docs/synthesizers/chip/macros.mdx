@@ -5,7 +5,7 @@ description: "Shape chip instruments with tracker-style macros for volume, arpeg
 icon: "list-ordered"
 ---
 
-Chip music gets its character from macros: tiny per-tick sequences that step volume, pitch, arpeggio and duty cycle. Sonority instruments use the same idea. Every `ChipInstrument` has four macros, and with a loop point and a release point a short list of numbers becomes a fully playable instrument.
+Chip music gets its character from macros: tiny per-tick sequences that step volume, pitch, arpeggio and duty cycle. Cadence instruments use the same idea. Every `ChipInstrument` has four macros, and with a loop point and a release point a short list of numbers becomes a fully playable instrument.
 
 ## The four macros
 
@@ -231,7 +231,7 @@ Press **▶ Audition** after each change: the editor applies your edits and play
 Macros and instruments are plain serializable classes, so you can build a whole set in code. `ChipMacro.Once(...)` plays once, `ChipMacro.Looped(...)` loops all steps, and the constructor takes loop, release and speed.
 
 ```csharp Building a chip instrument set
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence.Synths.Chip;
 using UnityEngine;
 
 public static class CustomInstruments

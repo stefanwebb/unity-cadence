@@ -1,10 +1,10 @@
 using System;
 using System.Threading;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.LA;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.LA
+namespace StefanWebb.Cadence.Tests.LA
 {
     /// <summary>
     /// The part indicators (<see cref="LASynthesizer.GetPartActivity"/>) driven the way the Unity hosts drive the

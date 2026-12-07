@@ -9,7 +9,7 @@ Not every game needs recorded sound. The SFX Generator window is an sfxr-style s
 
 ## Opening the window
 
-Choose **Window > Sonority > SFX Generator**. You can also click **Open in SFX Generator** in an Sfxr Clip's Inspector, which opens the window *editing that asset*.
+Choose **Window > Cadence > SFX Generator**. You can also click **Open in SFX Generator** in an Sfxr Clip's Inspector, which opens the window *editing that asset*.
 
 ```text
 ┌ Toolbar: New · Open… · [asset field] · editing asset / unsaved · 44100 Hz · Auto-play · Export ▾ ┐
@@ -142,7 +142,7 @@ The **Code** bar at the bottom shows the current sound as a compact string such 
 
 ## Sfxr Clip assets
 
-Create one from the window, with **Create > Sonority > Sfxr Clip** (default parameters) or **Create > Sonority > Sfxr Clip (Random Preset)**.
+Create one from the window, with **Create > Cadence > Sfxr Clip** (default parameters) or **Create > Cadence > Sfxr Clip (Random Preset)**.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -156,11 +156,11 @@ Use an Sfxr Clip anywhere a sound event takes a clip: drop it on the event's cli
 
 ## Generating sounds at runtime
 
-The generator is plain C# in the engine-free core (`StefanWebb.Sound.Sfxr`), so you can build sounds in code, in Play mode or in builds:
+The generator is plain C# in the engine-free core (`StefanWebb.Cadence.Sfxr`), so you can build sounds in code, in Play mode or in builds:
 
 ```csharp
-using StefanWebb.Sound;
-using StefanWebb.Sound.Sfxr;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Sfxr;
 using UnityEngine;
 
 public class RuntimeSfx : MonoBehaviour

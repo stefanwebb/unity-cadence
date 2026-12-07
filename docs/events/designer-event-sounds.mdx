@@ -10,7 +10,7 @@ Designers shouldn't need a programmer to make an event audible. The **Sound Even
 
 <Steps>
   <Step title="Add the component">
-    Select a GameObject (a "Level Audio" object, or the object the sounds belong to) and choose **Add Component > Sonority > Sound Event Trigger**.
+    Select a GameObject (a "Level Audio" object, or the object the sounds belong to) and choose **Add Component > Cadence > Sound Event Trigger**.
   </Step>
   <Step title="Add a binding">
     Click **+** under **Bindings**. Each binding is one rule: *when this event is raised (and the filters match), play this sound*.
@@ -77,7 +77,7 @@ Each filter is one line in the Inspector: **member**, **operator**, **value**.
 Other member types (`Vector3`, custom structs, arrays…) aren't listed. Filters are compiled once, when the binding subscribes, into typed readers, so evaluating them doesn't allocate (see [Limitations](#limitations-compared-to-the-typed-version) for the one exception).
 
 <Warning>
-  If a filter can't be compiled (the member was renamed or removed, its type isn't supported, or the value doesn't parse as the member's type), the **whole binding is disabled**: Sonority logs one error such as `[Sonority] Event sound binding 'EnemyKilled' → 'Combo Sting' is DISABLED because its filter on member 'Combo' is invalid: Filter on 'EnemyKilled.Combo': 'lots' is not a number. Fix the filter (or remove it) to enable the binding.` and doesn't subscribe it, so the sound never plays unfiltered. Watch the Console after renaming event fields. A filter row whose member is left empty is simply ignored. In code, `EventSoundBinding.Subscribe` returns `null` for a disabled binding, just as it does for an unknown event type.
+  If a filter can't be compiled (the member was renamed or removed, its type isn't supported, or the value doesn't parse as the member's type), the **whole binding is disabled**: Cadence logs one error such as `[Cadence] Event sound binding 'EnemyKilled' → 'Combo Sting' is DISABLED because its filter on member 'Combo' is invalid: Filter on 'EnemyKilled.Combo': 'lots' is not a number. Fix the filter (or remove it) to enable the binding.` and doesn't subscribe it, so the sound never plays unfiltered. Watch the Console after renaming event fields. A filter row whose member is left empty is simply ignored. In code, `EventSoundBinding.Subscribe` returns `null` for a disabled binding, just as it does for an unknown event type.
 </Warning>
 
 <Info>
@@ -86,7 +86,7 @@ Other member types (`Vector3`, custom structs, arrays…) aren't listed. Filters
 
 ## Mapping many events in one table
 
-An **Event Sound Map** is a ScriptableObject holding a list of bindings, the same rows as a trigger's **Bindings**. Create one with **Assets > Create > Sonority > Event Sound Map**.
+An **Event Sound Map** is a ScriptableObject holding a list of bindings, the same rows as a trigger's **Bindings**. Create one with **Assets > Create > Cadence > Event Sound Map**.
 
 Use maps for rules that are the same everywhere ("every `EnemyKilled` plays the kill confirm"), so you can edit them in one place and reuse them across scenes. A map does nothing on its own; activate it in one of three ways:
 
@@ -102,7 +102,7 @@ Use maps for rules that are the same everywhere ("every `EnemyKilled` plays the 
 
     ```csharp LevelSounds.cs
     using System;
-    using StefanWebb.Sound.Events;
+    using StefanWebb.Cadence.Events;
     using UnityEngine;
 
     public sealed class LevelSounds : MonoBehaviour
@@ -125,8 +125,8 @@ Use maps for rules that are the same everywhere ("every `EnemyKilled` plays the 
 Bindings and maps are read when they subscribe. If you change them at runtime, call `SoundEventTrigger.Resubscribe()` (or disable and re-enable the component):
 
 ```csharp RuntimeBindings.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class RuntimeBindings : MonoBehaviour
@@ -166,7 +166,7 @@ When the component subscribes, the name is resolved with `Type.GetType` (once, t
     Renaming the struct, changing its namespace, or moving it into another assembly (a new `.asmdef`) changes the stored name. Nothing breaks *silently*, though:
 
     - In the Inspector, the Event Type button turns **red** and reads **EnemyKilled (missing)**; hover it to see the full stored name.
-    - At runtime the binding is skipped with a warning: `[Sonority] Event type 'MyGame.EnemyKilled, Assembly-CSharp' was not found or is not an IEvent struct; binding ignored.`
+    - At runtime the binding is skipped with a warning: `[Cadence] Event type 'MyGame.EnemyKilled, Assembly-CSharp' was not found or is not an IEvent struct; binding ignored.`
 
     **To fix it**, pick the event again from the dropdown. For many references, search your project's `.unity`, `.prefab` and `.asset` files (with Asset Serialization set to Force Text) for the old `typeName` and replace it. Unity's `[MovedFrom]` attribute does **not** apply here.
   </Accordion>
@@ -175,8 +175,8 @@ When the component subscribes, the name is resolved with `Type.GetType` (once, t
   </Accordion>
   <Accordion title="Player builds, IL2CPP and code stripping" icon="package">
     - **Type names resolve in builds.** An event type you raise from code is compiled into the build, so `Type.GetType` finds it. An event that no code ever raises can't trigger anything anyway.
-    - **Generic subscriptions are created at runtime.** For each binding, Sonority builds a typed handler (`EventSoundRelay<TEvent>`, plus typed filter readers) with `MakeGenericType`, so raising the event never boxes it. These types are marked `[Preserve]`, and Unity 6's IL2CPP runs generic instances created at runtime through shared generic code, so this works on every platform. That shared code is a little slower than a closed type; for very hot events, prefer [`SoundOnEvent<TEvent>`](/events/sound-on-event).
-    - **Filtered properties.** With **Managed Stripping Level** set to High, a property getter that nothing but a filter reads can be stripped. Add `[UnityEngine.Scripting.Preserve]` to such properties, or filter on fields instead. No `link.xml` entries are needed for Sonority itself.
+    - **Generic subscriptions are created at runtime.** For each binding, Cadence builds a typed handler (`EventSoundRelay<TEvent>`, plus typed filter readers) with `MakeGenericType`, so raising the event never boxes it. These types are marked `[Preserve]`, and Unity 6's IL2CPP runs generic instances created at runtime through shared generic code, so this works on every platform. That shared code is a little slower than a closed type; for very hot events, prefer [`SoundOnEvent<TEvent>`](/events/sound-on-event).
+    - **Filtered properties.** With **Managed Stripping Level** set to High, a property getter that nothing but a filter reads can be stripped. Add `[UnityEngine.Scripting.Preserve]` to such properties, or filter on fields instead. No `link.xml` entries are needed for Cadence itself.
   </Accordion>
 </AccordionGroup>
 
@@ -204,7 +204,7 @@ You can use `EventTypeReference` in your own components too; it gets the same dr
 | Per-event cost | No allocation, except fields of structs that contain references (boxed) | No allocation |
 
 <Note>
-  The boxing exception is the same one described in [Zero allocations](/events/sound-on-event#zero-allocations): a filter or position that reads a **field** of an event struct that also contains reference-type fields (strings, GameObjects…) boxes the event on every raise, and Sonority logs a one-time warning. Expose those members as properties, or implement `IPositionalEvent`, to stay allocation-free.
+  The boxing exception is the same one described in [Zero allocations](/events/sound-on-event#zero-allocations): a filter or position that reads a **field** of an event struct that also contains reference-type fields (strings, GameObjects…) boxes the event on every raise, and Cadence logs a one-time warning. Expose those members as properties, or implement `IPositionalEvent`, to stay allocation-free.
 </Note>
 
 ## Next steps

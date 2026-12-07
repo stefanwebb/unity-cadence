@@ -15,10 +15,10 @@ Sometimes it's quicker to write music than to find it. This recipe composes a tw
 
 <Steps>
   <Step title="Create the synth">
-    **Assets > Create > Sonority > Synthesizers > OPL FM (AdLib)**. The defaults (OPL3, authentic rendering, the built-in *Sonority FM-AdLib GM* bank) play any General MIDI program, which is all we need. See the [OPL guide](/synthesizers/opl/guide) for the settings.
+    **Assets > Create > Cadence > Synthesizers > OPL FM (AdLib)**. The defaults (OPL3, authentic rendering, the built-in *Cadence FM-AdLib GM* bank) play any General MIDI program, which is all we need. See the [OPL guide](/synthesizers/opl/guide) for the settings.
   </Step>
   <Step title="Add a player">
-    Create an empty GameObject named `Jingle` and **Add Component > Sonority > MIDI Player**. Assign the OPL asset to **Synthesizer**. Leave **Song** empty: the script provides it.
+    Create an empty GameObject named `Jingle` and **Add Component > Cadence > MIDI Player**. Assign the OPL asset to **Synthesizer**. Leave **Song** empty: the script provides it.
   </Step>
   <Step title="Add the script">
     Add the `VictoryJingle` component below to the same GameObject.
@@ -31,8 +31,8 @@ Sometimes it's quicker to write music than to find it. This recipe composes a tw
 ## The code
 
 ```csharp VictoryJingle.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 /// <summary>Composes a two-bar level-complete jingle in code and plays it through a MidiPlayer.</summary>
@@ -134,7 +134,7 @@ The OPL synth's built-in bank covers all 128 General MIDI programs, so `GeneralM
 | `LeadSquare` | Pure video game. |
 | `Glockenspiel` / `MusicBox` | Cute and sparkly for a puzzle game. |
 
-Or keep the program and change the machine: assign a **Chiptune PSG** asset (**Create > Sonority > Synthesizers > Chiptune PSG**) to the player's **Synthesizer** and the same jingle becomes an 8-bit fanfare. Hear any synth without entering Play mode with the [MIDI preview](/midi/importer#previewing-a-song): save the jingle as a `.mid` first (next section).
+Or keep the program and change the machine: assign a **Chiptune PSG** asset (**Create > Cadence > Synthesizers > Chiptune PSG**) to the player's **Synthesizer** and the same jingle becomes an 8-bit fanfare. Hear any synth without entering Play mode with the [MIDI preview](/midi/importer#previewing-a-song): save the jingle as a `.mid` first (next section).
 
 ## Saving as a .mid (and a WAV)
 
@@ -142,8 +142,8 @@ Put this Editor script in an `Editor` folder. The first menu item writes the jin
 
 ```csharp Editor/SaveJingle.cs
 using System.IO;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.OPL;
 using UnityEditor;
 
 static class SaveJingle

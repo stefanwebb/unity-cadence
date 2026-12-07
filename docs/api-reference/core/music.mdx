@@ -1,14 +1,14 @@
 ---
 title: "Music logic"
-description: "Reference for the engine-free adaptive music logic in StefanWebb.Sound.Music: musical time, the interactive MIDI engine, marker scripts, hooks, commands and transitions, the layered state machine and the segment scheduler."
+description: "Reference for the engine-free adaptive music logic in StefanWebb.Cadence.Music: musical time, the interactive MIDI engine, marker scripts, hooks, commands and transitions, the layered state machine and the segment scheduler."
 icon: "music"
 ---
 
-The adaptive music logic is pure C# in the `StefanWebb.Sound.Music` namespace of the `StefanWebb.Sound.Core` assembly: no Unity references, so it can be unit-tested, used in tools and driven from the audio thread. The Unity components that wrap it (`InteractiveMusicPlayer`, `LayeredMusicPlayer`, `StemMusicPlayer`, `MusicClock`...) are in [Adaptive music components](/api-reference/unity/music). Guides: [Adaptive music overview](/adaptive-music/overview).
+The adaptive music logic is pure C# in the `StefanWebb.Cadence.Music` namespace of the `StefanWebb.Cadence.Core` assembly: no Unity references, so it can be unit-tested, used in tools and driven from the audio thread. The Unity components that wrap it (`InteractiveMusicPlayer`, `LayeredMusicPlayer`, `StemMusicPlayer`, `MusicClock`...) are in [Adaptive music components](/api-reference/unity/music). Guides: [Adaptive music overview](/adaptive-music/overview).
 
 ```csharp
-using StefanWebb.Sound.Music;  // everything on this page
-using StefanWebb.Sound.Midi;   // MidiSequence, MidiPlaybackEngine, TempoMap (used by the interactive engine)
+using StefanWebb.Cadence.Music;  // everything on this page
+using StefanWebb.Cadence.Midi;   // MidiSequence, MidiPlaybackEngine, TempoMap (used by the interactive engine)
 ```
 
 | Type | Kind | Summary |

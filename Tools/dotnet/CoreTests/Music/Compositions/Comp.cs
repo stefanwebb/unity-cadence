@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
-namespace StefanWebb.Sound.Tests.Music.Compositions
+namespace StefanWebb.Cadence.Tests.Music.Compositions
 {
     /// <summary>
     /// Small composition toolkit on top of <see cref="MidiBuilder"/>: voice-led chord voicings, accented
-    /// melody lines, arpeggios and bass figures. All demo music in Sonority is original and written with it.
+    /// melody lines, arpeggios and bass figures. All demo music in Cadence is original and written with it.
     /// </summary>
     internal static class Comp
     {

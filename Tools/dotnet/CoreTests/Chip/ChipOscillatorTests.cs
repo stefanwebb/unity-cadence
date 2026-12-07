@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.Chip;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.Chip
+namespace StefanWebb.Cadence.Tests.Chip
 {
     public class ChipOscillatorTests
     {

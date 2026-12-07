@@ -5,7 +5,7 @@ description: "The two-operator FM chips behind the AdLib and Sound Blaster cards
 icon: "graduation-cap"
 ---
 
-For a decade, if a PC game played music, it almost certainly played it through a small Yamaha chip from the **OPL** family. Its bright, slightly glassy, unmistakably *electronic* tone is the soundtrack of DOS gaming. This page explains what that chip was, how its two-operator FM voices are built, and how Sonority's OPL synthesizer brings it back.
+For a decade, if a PC game played music, it almost certainly played it through a small Yamaha chip from the **OPL** family. Its bright, slightly glassy, unmistakably *electronic* tone is the soundtrack of DOS gaming. This page explains what that chip was, how its two-operator FM voices are built, and how Cadence's OPL synthesizer brings it back.
 
 <Info>
 If FM synthesis itself is new to you, read [How FM synthesis works](/synthesizers/fm/how-fm-works) first. OPL uses the same idea as the DX7 with fewer, simpler parts.
@@ -103,12 +103,12 @@ Each channel sets a **feedback** amount from 0 to 7 for operator 1, and the **co
 OPL chips have a special **rhythm mode**. Turn it on and channels 7–9 stop being melodic and become five percussion voices: **bass drum, snare, tom-tom, top cymbal and hi-hat**. The snare, cymbal and hi-hat share operators and use a built-in noise source, which is how a chip with no samples could produce something drum-like. The result is the trashy, toy-like OPL drum kit you know from countless DOS games. Many composers skipped rhythm mode and built their own percussion from melodic channels instead.
 
 <Note>
-Sonority does not emulate rhythm mode. Like most General MIDI drivers of the era, its OPL synth plays drums as fixed-pitch two-operator patches on the percussion channel, one patch per drum key.
+Cadence does not emulate rhythm mode. Like most General MIDI drivers of the era, its OPL synth plays drums as fixed-pitch two-operator patches on the percussion channel, one patch per drum key.
 </Note>
 
 ## The register map, at a glance
 
-Programs talked to an OPL by writing bytes to a register address and data port. You never need to touch registers in Sonority, but knowing the layout explains why OPL instrument files are only a dozen bytes long.
+Programs talked to an OPL by writing bytes to a register address and data port. You never need to touch registers in Cadence, but knowing the layout explains why OPL instrument files are only a dozen bytes long.
 
 | Register | Per | Contents |
 |---|---|---|
@@ -139,7 +139,7 @@ This is also why the same MIDI file could sound noticeably different on two game
 
 ## Instrument formats
 
-Because an OPL instrument is just a few register values, the community invented compact file formats to share them. Sonority's OPL synth reads the four most common.
+Because an OPL instrument is just a few register values, the community invented compact file formats to share them. Cadence's OPL synth reads the four most common.
 
 <AccordionGroup>
   <Accordion title="SBI: a single instrument" icon="file">
@@ -170,9 +170,9 @@ The OPL sound has a few fingerprints, and they come straight from the hardware:
 
 None of these are flaws to be corrected. They are the sound.
 
-## How Sonority does it
+## How Cadence does it
 
-Sonority's OPL synthesizer is an original implementation of an OPL2/OPL3-style chip in the engine-free core, written from public descriptions of how the hardware behaves. It implements `ISynthesizer` via `SynthesizerBase`, so it plays MIDI like every other Sonority synth, and the nine-or-eighteen-voice juggling that old drivers had to do is handled for you.
+Cadence's OPL synthesizer is an original implementation of an OPL2/OPL3-style chip in the engine-free core, written from public descriptions of how the hardware behaves. It implements `ISynthesizer` via `SynthesizerBase`, so it plays MIDI like every other Cadence synth, and the nine-or-eighteen-voice juggling that old drivers had to do is handled for you.
 
 <Columns cols={2}>
   <Card title="Original GM bank" icon="sparkles" href="/synthesizers/opl/guide">
@@ -190,5 +190,5 @@ Sonority's OPL synthesizer is an original implementation of an OPL2/OPL3-style c
 </Columns>
 
 <Note>
-Sonority contains no ROM data and no instrument banks from commercial games. Its OPL instruments are original; banks you load are your own.
+Cadence contains no ROM data and no instrument banks from commercial games. Its OPL instruments are original; banks you load are your own.
 </Note>

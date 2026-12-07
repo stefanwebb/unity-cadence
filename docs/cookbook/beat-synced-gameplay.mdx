@@ -4,7 +4,7 @@ description: "Pulse lights and UI on the beat, telegraph and spawn hazards on th
 icon: "timer"
 ---
 
-Rhythm makes a world feel alive: torches that flicker on the beat, platforms that move on the bar, enemies that attack on the downbeat, and, if you're brave, a timing mechanic that rewards the player for moving with the music. This recipe builds all four on the [Music Clock](/adaptive-music/beat-clock), so they work with any music Sonority plays: interactive MIDI, layered MIDI or stems.
+Rhythm makes a world feel alive: torches that flicker on the beat, platforms that move on the bar, enemies that attack on the downbeat, and, if you're brave, a timing mechanic that rewards the player for moving with the music. This recipe builds all four on the [Music Clock](/adaptive-music/beat-clock), so they work with any music Cadence plays: interactive MIDI, layered MIDI or stems.
 
 <Info>
   **You'll use:** [Music Clock](/adaptive-music/beat-clock), [MusicPosition](/adaptive-music/beat-clock#musicposition), `AudioSource.PlayScheduled`, optionally the [`MusicBeat`/`MusicBar` events](/events/music-events#music-notifications). **Time:** 20 minutes.
@@ -14,10 +14,10 @@ Rhythm makes a world feel alive: torches that flicker on the beat, platforms tha
 
 <Steps>
   <Step title="Have music playing">
-    Any music player works. The quickest is `Assets/Sonority Demos/Music/Prefabs/Music System.prefab` with its director's **Play On Start** ticked: the layered *Wide Fields* overworld at 120 BPM.
+    Any music player works. The quickest is `Assets/Cadence Demos/Music/Prefabs/Music System.prefab` with its director's **Play On Start** ticked: the layered *Wide Fields* overworld at 120 BPM.
   </Step>
   <Step title="Find the clock">
-    The Music System prefab already has a **Music Clock**. Elsewhere, **Add Component > Sonority > Music > Music Clock** and leave **Source** empty to follow the Music Director.
+    The Music System prefab already has a **Music Clock**. Elsewhere, **Add Component > Cadence > Music > Music Clock** and leave **Source** empty to follow the Music Director.
   </Step>
   <Step title="Reference it">
     The scripts below take the clock as a serialized field. Drag the Music Clock into it.
@@ -29,7 +29,7 @@ Rhythm makes a world feel alive: torches that flicker on the beat, platforms tha
 For continuous visuals, read `BeatPulse` every frame: it's 1 exactly on the beat and decays linearly to 0 by the next one. Shape it with a power curve for a snappier flash.
 
 ```csharp BeatPulseScale.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class BeatPulseScale : MonoBehaviour
@@ -59,8 +59,8 @@ Use it on UI elements, collectibles, the crosshair, a speaker cone. Because `Bea
 Players can only react to rhythm they can anticipate, so **telegraph** first: warn on the last beat of the bar, strike on the downbeat.
 
 ```csharp BarHazard.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Music;
 using UnityEngine;
 
 public sealed class BarHazard : MonoBehaviour
@@ -104,7 +104,7 @@ if (wait > 0f) Invoke(nameof(StartSwing), wait);
 Gameplay sounds triggered from `Update` land wherever the frame happens to be. For a sound that must be *musically* in time (a drum hit when a platform lands, a chime when a switch flips), schedule it on the DSP clock instead:
 
 ```csharp OnBeatSound.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 [RequireComponent(typeof(AudioSource))]
@@ -131,8 +131,8 @@ public sealed class OnBeatSound : MonoBehaviour
 A timing mechanic ("attack on the beat for a critical hit") needs to know how far the player's press was from the nearest beat, as the player *heard* it.
 
 ```csharp RhythmJudge.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Music;
 using UnityEngine;
 
 public enum Judgement { Miss, Good, Perfect }
@@ -193,7 +193,7 @@ Gameplay that shouldn't know where the music lives can listen to the bus instead
 
 ```csharp BeatSpawner.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class BeatSpawner : MonoBehaviour

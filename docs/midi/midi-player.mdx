@@ -14,12 +14,12 @@ icon: "circle-play"
     Drag a `.mid`, `.midi`, `.kar` or `.rmi` file into your project. It imports as a MIDI asset with an audio-clip icon; select it to see its tracks and preview it. See [Importing .mid files](/midi/importer).
   </Step>
   <Step title="Create a synthesizer asset">
-    **Assets > Create > Sonority > Synthesizers**, then pick one, for example **OPL FM (AdLib)** for an early-90s sound card or **Chiptune PSG** for an 8-bit console. Both play General MIDI files out of the box with built-in instrument sets. **SoundFont Sampler** plays a `.sf2` bank, or, with its bank left empty, the built-in procedurally generated **Sonority GM** bank. **Sine (Test)** is a dependency-free test tone.
+    **Assets > Create > Cadence > Synthesizers**, then pick one, for example **OPL FM (AdLib)** for an early-90s sound card or **Chiptune PSG** for an 8-bit console. Both play General MIDI files out of the box with built-in instrument sets. **SoundFont Sampler** plays a `.sf2` bank, or, with its bank left empty, the built-in procedurally generated **Cadence GM** bank. **Sine (Test)** is a dependency-free test tone.
 
-    You can also skip this step: with no synthesizer asset the player uses Sonority GM anyway (see the note below).
+    You can also skip this step: with no synthesizer asset the player uses Cadence GM anyway (see the note below).
   </Step>
   <Step title="Add the component">
-    Select a GameObject and choose **Add Component > Sonority > MIDI Player**. Unity adds an `AudioSource` too: the player needs one to reach the speakers.
+    Select a GameObject and choose **Add Component > Cadence > MIDI Player**. Unity adds an `AudioSource` too: the player needs one to reach the speakers.
   </Step>
   <Step title="Assign and play">
     Drag the MIDI asset into **Song** and the synthesizer asset into **Synthesizer**. Enter Play mode. With **Play On Awake** ticked (the default) the song starts immediately and the Inspector turns into a transport with a position bar and a 16-channel mixer.
@@ -27,13 +27,13 @@ icon: "circle-play"
 </Steps>
 
 <Note>
-  Leave **Synthesizer** empty and the player uses the built-in **General MIDI SoundFont synth**: a `SoundFontSynthesizer` playing the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, so any General MIDI song plays real instruments with no setup. If a synthesizer asset fails to create its synth, the player logs why and uses the same GM synth. (Only if the GM bank itself can't be created does it fall back to a sine synth.)
+  Leave **Synthesizer** empty and the player uses the built-in **General MIDI SoundFont synth**: a `SoundFontSynthesizer` playing the procedural [Cadence GM](/synthesizers/soundfont/cadence-gm) bank, so any General MIDI song plays real instruments with no setup. If a synthesizer asset fails to create its synth, the player logs why and uses the same GM synth. (Only if the GM bank itself can't be created does it fall back to a sine synth.)
 
   The bank is generated once per session, about a second of CPU, and the first player (or preview) that needs it waits for it. Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` early, for example during a loading screen, to generate it on a worker thread instead.
 </Note>
 
 ```csharp WarmUpMusic.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class WarmUpMusic : MonoBehaviour
@@ -51,7 +51,7 @@ public class WarmUpMusic : MonoBehaviour
 | **Play On Awake** | `bool` | on | Start playing whenever the component is enabled. |
 | **Loop** | `bool` | on | Loop the song, using its `loopStart`/`loopEnd` markers or CC 111 when present, otherwise the whole song. See [Loop points](/midi/sequencer#loop-points). |
 | **Loop Count** | `int` (≥ −1) | −1 | How many times to jump back before playing on to the end. −1 loops forever. |
-| **Synthesizer** | `SynthesizerAsset` | none (Sonority GM) | The default synthesizer for all channels. Empty = the built-in General MIDI SoundFont synth. |
+| **Synthesizer** | `SynthesizerAsset` | none (Cadence GM) | The default synthesizer for all channels. Empty = the built-in General MIDI SoundFont synth. |
 | **Channel Overrides** | list of `ChannelSynthOverride` | empty | Send ranges of channels to other synthesizers, for example channel 10 to a chip synth. See [Channel routing](/midi/channel-routing). |
 | **Startup Sys Ex** | `SysExAsset[]` | empty | `.syx` files sent to the synthesizers every time they're created, before the song starts (for example an MT-32-format setup dump for the LA-like synth). |
 | **Tempo Scale** | `float` 0.25–4 | 1 | Playback speed multiplier. The `TempoScale` property clamps to the same range (`MidiPlayer.MinTempoScale`–`MaxTempoScale`). |
@@ -78,7 +78,7 @@ public class WarmUpMusic : MonoBehaviour
 
 ### What the player does to its AudioSource
 
-The synthesizer renders inside `OnAudioFilterRead`, which Unity only calls while the AudioSource is playing. So when the player is enabled it takes the AudioSource over: it turns off the source's own **Play On Awake**, turns on **Loop**, assigns a generated, silent-to-you "Sonority Synth Carrier" clip (constant 1.0, which is what makes **Spatialize** work) and starts it. Don't assign your own clip to that AudioSource. Everything else on it is yours: **Output** (the AudioMixer group), priority, **Volume** and **Mute** (which scale the synth in both modes) and, with **Spatialize** on, spatial blend and 3D settings.
+The synthesizer renders inside `OnAudioFilterRead`, which Unity only calls while the AudioSource is playing. So when the player is enabled it takes the AudioSource over: it turns off the source's own **Play On Awake**, turns on **Loop**, assigns a generated, silent-to-you "Cadence Synth Carrier" clip (constant 1.0, which is what makes **Spatialize** work) and starts it. Don't assign your own clip to that AudioSource. Everything else on it is yours: **Output** (the AudioMixer group), priority, **Volume** and **Mute** (which scale the synth in both modes) and, with **Spatialize** on, spatial blend and 3D settings.
 
 The gain that reaches the speakers is:
 
@@ -93,8 +93,8 @@ applied in both **Spatialize** modes and smoothed per audio block. Because the c
 Everything on `MidiPlayer` is main-thread API. Each call is forwarded to the engine and applied at the start of the next audio block; getters report the state as of the last block.
 
 ```csharp Jukebox.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 [RequireComponent(typeof(MidiPlayer))]
@@ -220,8 +220,8 @@ Song events are queued on the audio thread and raised in the player's `Update`, 
 Channels are **zero-based** in code (0–15, drums on 9) and one-based in the Inspector.
 
 ```csharp StemMixer.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 public class StemMixer : MonoBehaviour
@@ -284,8 +284,8 @@ A rebuild keeps the song, position and play/pause state, loop, tempo scale, tran
 `player.Engine` (null while disabled) is the thread-safe [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine). Use it for anything the component doesn't wrap: jumps scheduled at ticks, loop regions, `SetUseSongLoopPoints`, listeners and more.
 
 ```csharp AttachListener.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
 using UnityEngine;
 
 public class AttachListener : MonoBehaviour

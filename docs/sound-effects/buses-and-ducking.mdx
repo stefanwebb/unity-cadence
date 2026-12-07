@@ -4,15 +4,15 @@ description: "Build the Master / Music / SFX / UI / Voice / Ambience bus hierarc
 icon: "sliders-horizontal"
 ---
 
-Buses are Sonority's mixing hierarchy. Every sound event plays on a bus; buses nest under Master, carry their own volume and mute state, and can automatically duck other buses, for example lowering Music while a Voice line plays.
+Buses are Cadence's mixing hierarchy. Every sound event plays on a bus; buses nest under Master, carry their own volume and mute state, and can automatically duck other buses, for example lowering Music while a Voice line plays.
 
-A bus is a `SoundBus` asset. It doesn't process audio itself: it's a gain stage that Sonority multiplies into every voice playing on it, every frame. That makes buses cheap, works on every platform, and needs no AudioMixer, although you can route to one too.
+A bus is a `SoundBus` asset. It doesn't process audio itself: it's a gain stage that Cadence multiplies into every voice playing on it, every frame. That makes buses cheap, works on every platform, and needs no AudioMixer, although you can route to one too.
 
 ## The default hierarchy in one click
 
 <Steps>
   <Step title="Create the buses">
-    In the Project window, right-click a folder and choose **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)**. Sonority creates a `Sound Buses` folder with six buses and selects **Master**:
+    In the Project window, right-click a folder and choose **Create > Cadence > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)**. Cadence creates a `Sound Buses` folder with six buses and selects **Master**:
 
     ```mermaid
     flowchart TD
@@ -37,7 +37,7 @@ A bus is a `SoundBus` asset. It doesn't process audio itself: it's a gain stage 
   </Step>
 </Steps>
 
-To build your own hierarchy, create buses one at a time with **Create > Sonority > Sound Bus** and set each one's **Parent**.
+To build your own hierarchy, create buses one at a time with **Create > Cadence > Sound Bus** and set each one's **Parent**.
 
 ## Bus settings
 
@@ -49,7 +49,7 @@ To build your own hierarchy, create buses one at a time with **Create > Sonority
 | **Solo** | `bool` | off | Default solo state. While any bus is soloed, only soloed buses, their parents and their children are heard. |
 | **Mixer Group** | `AudioMixerGroup` | none | Optional Unity mixer group for sounds on this bus. Inherited from the nearest parent that has one. |
 | **Persist Volume** | `bool` | off | Save the live volume and mute in PlayerPrefs, for options menus. |
-| **Key** | `string` | empty | PlayerPrefs key when persisting. Empty = `Sonority.Bus.` + the asset name. |
+| **Key** | `string` | empty | PlayerPrefs key when persisting. Empty = `Cadence.Bus.` + the asset name. |
 | **Ducking** | `List<DuckingRule>` | empty | While anything plays on this bus (or its children), duck these buses. |
 
 ### Defaults versus live values
@@ -138,7 +138,7 @@ musicBus.ReleaseDuck();
 
 Tick **Persist Volume** on every bus the player can adjust (the Bus Hierarchy menu does this for you). Then:
 
-- Setting `Volume`, `VolumeDb` or `Mute` writes the value to PlayerPrefs under the bus's key (`Sonority.Bus.Music` and `Sonority.Bus.Music.mute`).
+- Setting `Volume`, `VolumeDb` or `Mute` writes the value to PlayerPrefs under the bus's key (`Cadence.Bus.Music` and `Cadence.Bus.Music.mute`).
 - When a bus first initializes in Play mode it **restores** its saved values. Buses referenced by the Sound Manager (Master, Default, UI and the **Buses** list) initialize at startup, so list every adjustable bus there.
 - Writing to PlayerPrefs doesn't flush it to disk. Call `SoundBus.SaveAll()` when the player closes the options menu (it also saves every persistent bus).
 - `ResetToDefaults()` deletes a bus's saved values and returns to the asset's defaults.
@@ -152,7 +152,7 @@ The [volume settings menu](/cookbook/volume-settings-menu) recipe builds complet
 
 ## Pause menus and "snapshots"
 
-Sonority has no snapshot asset of its own; combine buses with Unity features instead:
+Cadence has no snapshot asset of its own; combine buses with Unity features instead:
 
 <AccordionGroup>
   <Accordion title="Pause menu: freeze the game, keep the UI" icon="pause">
@@ -191,7 +191,7 @@ Sonority has no snapshot asset of its own; combine buses with Unity features ins
 
 ## Routing other audio through a bus
 
-Only sounds played by the Sound Manager are on a bus automatically. A [MIDI player](/midi/midi-player) or [synthesizer source](/midi/synthesizer-source) has its own **Bus** field: assign a bus there and its effective volume (parents, mute, solo, ducking) scales the synth, and the bus counts as active while the synth is actually producing sound. For other AudioSources, such as a video or a legacy `AudioSource`, add **Component > Sonority > Sound Bus Routing** next to them.
+Only sounds played by the Sound Manager are on a bus automatically. A [MIDI player](/midi/midi-player) or [synthesizer source](/midi/synthesizer-source) has its own **Bus** field: assign a bus there and its effective volume (parents, mute, solo, ducking) scales the synth, and the bus counts as active while the synth is actually producing sound. For other AudioSources, such as a video or a legacy `AudioSource`, add **Component > Cadence > Sound Bus Routing** next to them.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |

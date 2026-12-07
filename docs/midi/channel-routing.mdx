@@ -55,7 +55,7 @@ Overrides are applied top to bottom. A later override that isn't layered replace
 The player builds its routing when it's enabled. After editing the list from code, call `Rebuild()`; playback continues from the same position.
 
 ```csharp RuntimeOverrides.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class RuntimeOverrides : MonoBehaviour
@@ -77,10 +77,10 @@ public class RuntimeOverrides : MonoBehaviour
 Under the hood the player builds a `MidiRouter`: an `IMidiReceiver` that fans each channel out to up to eight destinations (`MaxRoutesPerChannel`), with optional channel and program remapping. Use it directly with a `MidiPlaybackEngine`, the offline renderer or a custom host.
 
 ```csharp RouterExample.cs
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synthesis;
-using StefanWebb.Sound.Synths.Chip;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synthesis;
+using StefanWebb.Cadence.Synths.Chip;
+using StefanWebb.Cadence.Synths.OPL;
 
 var opl = new OPLSynthesizer();
 var chip = new ChipSynthesizer();

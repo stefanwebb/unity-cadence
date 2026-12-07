@@ -6,7 +6,7 @@ icon: "git-branch"
 
 Interactive MIDI lets a score respond to the game the way the great point-and-click adventures did. The music keeps playing; the game only says what it *wants*. At the next musically sensible moment, chosen by the composer, the music jumps, branches, re-orchestrates itself or flows through a composed bridge into a new piece.
 
-Sonority's version is built from four ideas, each of which you can use on its own:
+Cadence's version is built from four ideas, each of which you can use on its own:
 
 <Columns cols={2}>
   <Card title="Cues and transitions" icon="arrow-right-left">
@@ -29,7 +29,7 @@ Sonority's version is built from four ideas, each of which you can use on its ow
 
 ## The worked example: Saltwind Town
 
-Sonority ships an original interactive suite, *Saltwind Town*, in `Assets/Sonority Demos/Music/Town`. It's a small harbour town with four locations, each with its own variation of the town's music. Walk from the harbour into the market and the accordion tune hands over to a bustling clarinet, through a one-bar bridge, without ever stopping or landing mid-phrase. This page uses it throughout.
+Cadence ships an original interactive suite, *Saltwind Town*, in `Assets/Cadence Demos/Music/Town`. It's a small harbour town with four locations, each with its own variation of the town's music. Walk from the harbour into the market and the accordion tune hands over to a bustling clarinet, through a one-bar bridge, without ever stopping or landing mid-phrase. This page uses it throughout.
 
 | Cue | Key | Feel | Lead (channel 2) | Hooks |
 | --- | --- | --- | --- | --- |
@@ -65,10 +65,10 @@ Every arrow above is one row of the song's transitions table: **Next Decision Po
 
 <Steps>
   <Step title="Drop in the prefab">
-    Drag `Assets/Sonority Demos/Music/Prefabs/Town Interactive Music.prefab` into a scene. It's a `MidiPlayer` (playing through the General MIDI *GM Synth* asset) with an `InteractiveMusicPlayer` that plays the **Town Suite** song asset.
+    Drag `Assets/Cadence Demos/Music/Prefabs/Town Interactive Music.prefab` into a scene. It's a `MidiPlayer` (playing through the General MIDI *GM Synth* asset) with an `InteractiveMusicPlayer` that plays the **Town Suite** song asset.
   </Step>
   <Step title="Open the Music Debugger">
-    Choose **Window > Sonority > Music Debugger** and enter Play Mode. The harbour theme starts.
+    Choose **Window > Cadence > Music Debugger** and enter Play Mode. The harbour theme starts.
   </Step>
   <Step title="Walk around town">
     Click **Market** under *Cues / segments*. The debugger shows the pending transition and when it will happen (for example *Pending → Market (at 3.1.000)*): the music waits for the next decision point, plays the `Harbour_To_Market` bridge, then the market theme starts on its downbeat.
@@ -87,7 +87,7 @@ An interactive score is an **Interactive Song** asset played by an **Interactive
     One `.mid` per cue: the location themes and any bridges. Write markers into them in your DAW (see [Marker syntax](#marker-syntax)), or add them later in the song asset.
   </Step>
   <Step title="Create the song">
-    **Create > Sonority > Music > Interactive Song**. Add a cue per file, name each one (`Harbour`, `Market`, `Harbour_To_Market`...) and tick **Is Bridge** on the bridges.
+    **Create > Cadence > Music > Interactive Song**. Add a cue per file, name each one (`Harbour`, `Market`, `Harbour_To_Market`...) and tick **Is Bridge** on the bridges.
   </Step>
   <Step title="Name parts and document hooks">
     Under **Parts**, give channels musical names (`melody` = channel 2, `drums` = channel 9) so marker scripts and code can say `volume:melody=0.3` instead of `volume:2=0.3`. List your **Hooks** with a description of when the game should set them; the debugger and inspector show them to designers.
@@ -96,7 +96,7 @@ An interactive score is an **Interactive Song** asset played by an **Interactive
     Add a row per (from, to) pair that needs special treatment, and set the **Default Transition** for everything else. See [Transitions](#transitions).
   </Step>
   <Step title="Add the player">
-    On a GameObject, **Add Component > Sonority > Music > Interactive Music Player** (it adds a `MidiPlayer`), assign the song and pick a synthesizer on the `MidiPlayer`. Leave the `MidiPlayer`'s own **Song** empty: the interactive player chooses the cues, and turns the `MidiPlayer`'s **Play On Awake** off.
+    On a GameObject, **Add Component > Cadence > Music > Interactive Music Player** (it adds a `MidiPlayer`), assign the song and pick a synthesizer on the `MidiPlayer`. Leave the `MidiPlayer`'s own **Song** empty: the interactive player chooses the cues, and turns the `MidiPlayer`'s **Play On Awake** off.
   </Step>
 </Steps>
 
@@ -131,7 +131,7 @@ The Interactive Song inspector compiles the song as you edit it and shows everyt
 The game never says *switch now*. It says what it wants, and the music decides when.
 
 ```csharp TownMusicZone.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 // Put one on a trigger collider per location: "Harbour", "Market", "Tavern", "Lighthouse".
@@ -370,7 +370,7 @@ Part settings belong to the player, not to a cue, so they carry across transitio
 
 ## The command queue
 
-iMUSE let scripts queue commands that waited for the music. Sonority's command queue does the same: *when X happens in the music, do Y*. Commands run sample-accurately on the audio thread and are removed after running, unless they repeat.
+iMUSE let scripts queue commands that waited for the music. Cadence's command queue does the same: *when X happens in the music, do Y*. Commands run sample-accurately on the audio thread and are removed after running, unless they repeat.
 
 | Condition | Runs when |
 | --- | --- |
@@ -421,7 +421,7 @@ The queue holds up to 32 commands. `Engine.CancelCommand(id)` removes commands b
 All of them are raised on the main thread in the player's `Update`, at most one frame plus one audio block after the moment they describe. `notify:` is the composer's way to talk to gameplay:
 
 ```csharp BellRinger.cs
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public sealed class BellRinger : MonoBehaviour
@@ -442,7 +442,7 @@ public sealed class BellRinger : MonoBehaviour
 
 ## Under the hood: the engine
 
-`InteractiveMusicPlayer` is a thin component over the engine-free [`InteractiveMusicEngine`](/api-reference/core/music#interactivemusicengine) in `StefanWebb.Sound.Music`. The engine attaches to a [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine) as its sequencer's listener, so it sees every marker at its exact sample frame and filters every channel message for part control:
+`InteractiveMusicPlayer` is a thin component over the engine-free [`InteractiveMusicEngine`](/api-reference/core/music#interactivemusicengine) in `StefanWebb.Cadence.Music`. The engine attaches to a [`MidiPlaybackEngine`](/midi/sequencer#the-playback-engine) as its sequencer's listener, so it sees every marker at its exact sample frame and filters every channel message for part control:
 
 ```mermaid
 sequenceDiagram
@@ -467,9 +467,9 @@ The public methods are thread-safe and queue commands that run at the start of t
 You can use the engine directly, for example to compose cues in code with [`MidiBuilder`](/midi/midi-builder):
 
 ```csharp CodeComposedCues.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Music;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Music;
 using UnityEngine;
 
 [RequireComponent(typeof(MidiPlayer))]
@@ -537,7 +537,7 @@ public sealed class CodeComposedCues : MonoBehaviour
     If a hook transposes or fades a part, put an unconditional marker at the loop end (like the harbour's `h8 transpose:all=0`) or a `hook:ID=0` partner, so the music always returns to its written form.
   </Accordion>
   <Accordion title="Test with the Music Debugger" icon="bug">
-    **Window > Sonority > Music Debugger** shows the cue, the pending transition and when it will happen, hooks (with Arm and Clear buttons), queued commands, all 16 parts with level meters, and a log of recent markers and changes. Request cues and arm hooks while playing to hear every combination.
+    **Window > Cadence > Music Debugger** shows the cue, the pending transition and when it will happen, hooks (with Arm and Clear buttons), queued commands, all 16 parts with level meters, and a log of recent markers and changes. Request cues and arm hooks while playing to hear every combination.
   </Accordion>
 </AccordionGroup>
 

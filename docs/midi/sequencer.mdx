@@ -4,7 +4,7 @@ description: "Sample-accurate playback with tempo changes, loop points (markers 
 icon: "audio-lines"
 ---
 
-The sequencer turns a MIDI song into a stream of timed messages, scheduled to the exact sample. It handles tempo maps, looping, seeking and per-channel control, and it's the engine underneath `MidiPlayer`, `SynthesizerSource`, the offline renderer and the adaptive music systems. All of it lives in the engine-free core (`StefanWebb.Sound.Midi`), so it behaves identically in Unity, in tests and in command-line tools.
+The sequencer turns a MIDI song into a stream of timed messages, scheduled to the exact sample. It handles tempo maps, looping, seeking and per-channel control, and it's the engine underneath `MidiPlayer`, `SynthesizerSource`, the offline renderer and the adaptive music systems. All of it lives in the engine-free core (`StefanWebb.Cadence.Midi`), so it behaves identically in Unity, in tests and in command-line tools.
 
 ## Three layers
 
@@ -76,8 +76,8 @@ An event at tick *T* is sent immediately before rendering frame `ceil(time(T) ×
 
 ```csharp EngineOutsideUnity.cs
 using System;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.OPL;
 
 var synth = new OPLSynthesizer();                      // any ISynthesizer
 var engine = new MidiPlaybackEngine(synth, 48000);     // initializes the synth at 48 kHz
@@ -308,7 +308,7 @@ An `ISequencerListener` is called **synchronously on the audio thread**, at the 
 | `OnSongEnd(sequencer)` | The song reached its end and isn't going to loop. Jump or queue a song here to keep playing; otherwise it finishes. |
 
 ```csharp VerseChorusListener.cs
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
 /// <summary>Repeats the verse until the game asks for the chorus, then jumps there on the verse's last beat.</summary>
 public sealed class VerseChorusListener : SequencerListener

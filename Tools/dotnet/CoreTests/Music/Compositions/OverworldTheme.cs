@@ -1,6 +1,6 @@
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
-namespace StefanWebb.Sound.Tests.Music.Compositions
+namespace StefanWebb.Cadence.Tests.Music.Compositions
 {
     /// <summary>
     /// "Wide Fields" — the overworld theme, written for vertical layering in the spirit of late-90s 3D

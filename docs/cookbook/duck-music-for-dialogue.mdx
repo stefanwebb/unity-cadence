@@ -29,7 +29,7 @@ sequenceDiagram
 
 <Steps>
   <Step title="Create the buses (or check them)">
-    **Create > Sonority > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** creates the buses *with ducking already configured*: the Voice bus ducks Music by −9 dB and Ambience by −6 dB. Select the **Voice** bus to see the rules under **Ducking (while this bus plays, duck…)**.
+    **Create > Cadence > Bus Hierarchy (Master, Music, SFX, UI, Voice, Ambience)** creates the buses *with ducking already configured*: the Voice bus ducks Music by −9 dB and Ambience by −6 dB. Select the **Voice** bus to see the rules under **Ducking (while this bus plays, duck…)**.
 
     Building it by hand? On your Voice bus, add two entries to **Ducking**:
 
@@ -42,14 +42,14 @@ sequenceDiagram
     Set **Bus** = Voice on every voice-line sound event. Make them **2D** (unless characters speak positionally), **Priority** 100, and **Max Instances** 1 with **When Limit Reached** `Oldest`, so a new line interrupts the previous one instead of talking over it. Leave **Delay** at 0 so subtitles line up.
   </Step>
   <Step title="Put music on the Music bus">
-    Music sound events: set **Bus** = Music. For a [MIDI player](/midi/midi-player), set its own **Bus** field to Music. For a plain AudioSource playing music, add **Component > Sonority > Sound Bus Routing** next to it with **Bus** = Music.
+    Music sound events: set **Bus** = Music. For a [MIDI player](/midi/midi-player), set its own **Bus** field to Music. For a plain AudioSource playing music, add **Component > Cadence > Sound Bus Routing** next to it with **Bus** = Music.
 
     <Note>
       Use the `MidiPlayer`'s **Bus** field *or* a Sound Bus Routing on it, not both, or the Music volume applies twice. Either way works in both **Spatialize** modes. An adaptive-music [Music Director](/adaptive-music/overview) routes all its players through its Music bus for you.
     </Note>
   </Step>
   <Step title="Test it">
-    Enter Play mode, open **Window > Sonority > Voice Monitor** and play a voice line. The Music bus row shows an orange **duck −9.0 dB** bar while the line plays and for a moment after.
+    Enter Play mode, open **Window > Cadence > Voice Monitor** and play a voice line. The Music bus row shows an orange **duck −9.0 dB** bar while the line plays and for a moment after.
   </Step>
 </Steps>
 
@@ -77,7 +77,7 @@ A voice line's `SoundHandle` stays valid for exactly as long as the line is audi
 ```csharp DialoguePlayer.cs
 using System;
 using System.Collections;
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -137,7 +137,7 @@ Why it stays in sync:
 - `Play()` returns the handle immediately; the line starts in the same frame (no start delay), so the subtitle appears with the first syllable.
 - `IsValid` turns false when the clip ends, when `Stop()` fades it out, or if a more important sound steals the voice, so the subtitle never outlives the audio.
 - Pausing with `AudioListener.pause` pauses the line, and the handle stays valid, so the subtitle stays up while paused.
-- `WaitForSecondsRealtime` keeps working when `Time.timeScale` is 0, matching Sonority's unscaled-time fades.
+- `WaitForSecondsRealtime` keeps working when `Time.timeScale` is 0, matching Cadence's unscaled-time fades.
 
 ## Ducking without a voice line
 

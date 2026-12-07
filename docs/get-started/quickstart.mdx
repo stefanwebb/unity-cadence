@@ -7,7 +7,7 @@ icon: "zap"
 This quickstart takes you from an empty scene to three working sounds: a randomized sound effect fired from a script, a General MIDI song played through the built-in AdLib-style **OPL** bank (no audio assets required), and a chiptune melody played live from code.
 
 <Info>
-  **Before you start:** [install Sonority](/get-started/installation) in a Unity 6 project and open an empty scene with a camera (it carries the `AudioListener`). Have two or three short AudioClips handy for part 1, and any `.mid` file for part 2.
+  **Before you start:** [install Cadence](/get-started/installation) in a Unity 6 project and open an empty scene with a camera (it carries the `AudioListener`). Have two or three short AudioClips handy for part 1, and any `.mid` file for part 2.
 </Info>
 
 ## Part 1: a sound effect
@@ -16,7 +16,7 @@ A `SoundEvent` asset wraps one or more clips with the rules that make them sound
 
 <Steps>
   <Step title="Create a sound event" icon="file-audio">
-    Select your clips in the Project window, right-click and choose **Create > Sonority > Sound Event From Selected Clips**. You get a new `SoundEvent` with one entry per clip. (To start empty instead, use **Create > Sonority > Sound Event** and drag clips into its **Entries** list.)
+    Select your clips in the Project window, right-click and choose **Create > Cadence > Sound Event From Selected Clips**. You get a new `SoundEvent` with one entry per clip. (To start empty instead, use **Create > Cadence > Sound Event** and drag clips into its **Entries** list.)
 
     The default **Playback Mode** is **Random No Repeat**, which picks a random clip but never the same one twice in a row. **Shuffle** goes further and plays every clip once before any repeats.
   </Step>
@@ -28,7 +28,7 @@ A `SoundEvent` asset wraps one or more clips with the rules that make them sound
 
     <CodeGroup>
     ```csharp PlayEverySecond.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
 
     public class PlayEverySecond : MonoBehaviour
@@ -45,8 +45,8 @@ A `SoundEvent` asset wraps one or more clips with the rules that make them sound
     ```csharp PlayFromEventBus.cs
     // Requires Zero-Alloc Events (see Installation). Nothing needs a reference to a sound player.
     using StefanWebb.Events;
-    using StefanWebb.Sound;
-    using StefanWebb.Sound.Events;
+    using StefanWebb.Cadence;
+    using StefanWebb.Cadence.Events;
     using UnityEngine;
 
     public class PlayFromEventBus : MonoBehaviour
@@ -60,27 +60,27 @@ A `SoundEvent` asset wraps one or more clips with the rules that make them sound
     ```
     </CodeGroup>
 
-    Press Play. Every second you hear a different clip at a slightly different pitch. There's nothing else to set up: the first `Play` call creates a **Sonority Sound Manager** GameObject with a pool of voices, and with the event bus installed, a listener for `PlaySoundRequest` is registered automatically before the first scene loads.
+    Press Play. Every second you hear a different clip at a slightly different pitch. There's nothing else to set up: the first `Play` call creates a **Cadence Sound Manager** GameObject with a pool of voices, and with the event bus installed, a listener for `PlaySoundRequest` is registered automatically before the first scene loads.
   </Step>
 </Steps>
 
 <Callout icon="lightbulb">
-  Open **Window > Sonority > Voice Monitor** while the game runs to watch each voice start, fade and return to the pool.
+  Open **Window > Cadence > Voice Monitor** while the game runs to watch each voice start, fade and return to the pool.
 </Callout>
 
 ## Part 2: a MIDI song with zero assets
 
-Sonority's OPL synthesizer, an AdLib and Sound Blaster-style FM chip, ships with a built-in General MIDI bank (**Sonority FM-AdLib GM**). Leave its bank empty and any `.mid` file plays immediately.
+Cadence's OPL synthesizer, an AdLib and Sound Blaster-style FM chip, ships with a built-in General MIDI bank (**Cadence FM-AdLib GM**). Leave its bank empty and any `.mid` file plays immediately.
 
 <Steps>
   <Step title="Import a MIDI file" icon="file-music">
     Drag a `.mid` file into your project (`.midi`, `.rmi` and `.kar` work too). It imports as a `MidiFileAsset`; select it to see its tracks, tempo and length, and preview it in the Inspector.
   </Step>
   <Step title="Create a synthesizer asset" icon="cpu">
-    In the Project window choose **Create > Sonority > Synthesizers > OPL FM (AdLib)**. Leave **Bank** empty to use the built-in GM bank. The defaults (OPL3 chip, **Authentic** render mode) are a good start.
+    In the Project window choose **Create > Cadence > Synthesizers > OPL FM (AdLib)**. Leave **Bank** empty to use the built-in GM bank. The defaults (OPL3 chip, **Authentic** render mode) are a good start.
   </Step>
   <Step title="Add a MidiPlayer" icon="circle-play">
-    Create an empty GameObject and choose **Add Component > Sonority > MIDI Player**. Unity adds an `AudioSource` alongside it, which Sonority manages for you. Assign your MIDI asset to **Song** and the OPL asset to **Synthesizer**.
+    Create an empty GameObject and choose **Add Component > Cadence > MIDI Player**. Unity adds an `AudioSource` alongside it, which Cadence manages for you. Assign your MIDI asset to **Song** and the OPL asset to **Synthesizer**.
   </Step>
   <Step title="Press Play" icon="play">
     **Play On Awake** and **Loop** are on by default, so the song starts as soon as you enter Play mode and loops (at its `loopStart`/`loopEnd` markers if it has them, otherwise from the end back to the start). In Play mode the player's Inspector grows transport buttons (Play, Pause, Stop, Panic), the current position, and a strip per channel showing its program and active notes, with **M**ute and **S**olo toggles.
@@ -88,8 +88,8 @@ Sonority's OPL synthesizer, an AdLib and Sound Blaster-style FM chip, ships with
     To control it from code, reference the component:
 
     ```csharp
-    using StefanWebb.Sound;
-    using StefanWebb.Sound.Midi;
+    using StefanWebb.Cadence;
+    using StefanWebb.Cadence.Midi;
     using UnityEngine;
 
     public class MusicControls : MonoBehaviour
@@ -105,11 +105,11 @@ Sonority's OPL synthesizer, an AdLib and Sound Blaster-style FM chip, ships with
 </Steps>
 
 <Callout icon="lightbulb">
-  Swap the synthesizer asset for **Create > Sonority > Synthesizers > Chiptune PSG** and press Play again: the same notes, a different era of game music.
+  Swap the synthesizer asset for **Create > Cadence > Synthesizers > Chiptune PSG** and press Play again: the same notes, a different era of game music.
 </Callout>
 
 <Info>
-  **No synthesizer at all?** Leave **Synthesizer** empty and the player uses the built-in **Sonority GM** bank: a `SoundFontSynthesizer` playing a procedurally generated General MIDI bank, so any `.mid` plays real pianos, strings, drums and leads with zero assets. The bank is generated once per session, which takes about a second of CPU, so the first song blocks briefly. To hide that, call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during a loading screen. For control over polyphony, reverb, chorus or your own `.sf2` bank, create **Create > Sonority > Synthesizers > SoundFont Sampler** (a `SoundFontSynthesizerAsset`); left without a bank, it plays Sonority GM too. See [SoundFont sampler](/synthesizers/soundfont/guide).
+  **No synthesizer at all?** Leave **Synthesizer** empty and the player uses the built-in **Cadence GM** bank: a `SoundFontSynthesizer` playing a procedurally generated General MIDI bank, so any `.mid` plays real pianos, strings, drums and leads with zero assets. The bank is generated once per session, which takes about a second of CPU, so the first song blocks briefly. To hide that, call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during a loading screen. For control over polyphony, reverb, chorus or your own `.sf2` bank, create **Create > Cadence > Synthesizers > SoundFont Sampler** (a `SoundFontSynthesizerAsset`); left without a bank, it plays Cadence GM too. See [SoundFont sampler](/synthesizers/soundfont/guide).
 </Info>
 
 ## Part 3: play a synth from code
@@ -118,14 +118,14 @@ Synthesizers speak MIDI, so playing one from code means sending it `MidiMessage`
 
 <Steps>
   <Step title="Add a SynthesizerSource" icon="speaker">
-    Create a GameObject, choose **Add Component > Sonority > Synthesizer Source**, and assign a **Chiptune PSG** synthesizer asset (create one under **Create > Sonority > Synthesizers > Chiptune PSG**). With no asset, the source plays the built-in Sonority GM bank (the General MIDI SoundFont synth), so GM program numbers work out of the box.
+    Create a GameObject, choose **Add Component > Cadence > Synthesizer Source**, and assign a **Chiptune PSG** synthesizer asset (create one under **Create > Cadence > Synthesizers > Chiptune PSG**). With no asset, the source plays the built-in Cadence GM bank (the General MIDI SoundFont synth), so GM program numbers work out of the box.
   </Step>
   <Step title="Send notes" icon="piano">
     Add this script to the same GameObject:
 
     ```csharp ChipMelody.cs
     using System.Collections;
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
 
     [RequireComponent(typeof(SynthesizerSource))]

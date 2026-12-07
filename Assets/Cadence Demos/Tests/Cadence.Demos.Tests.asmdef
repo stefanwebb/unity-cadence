@@ -1,0 +1,29 @@
+{
+    "name": "Cadence.Demos.Tests",
+    "rootNamespace": "Cadence.Demos.Tests",
+    "references": [
+        "Cadence.Demos",
+        "StefanWebb.Cadence",
+        "StefanWebb.Cadence.Core",
+        "StefanWebb.Cadence.Events",
+        "StefanWebb.Events",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

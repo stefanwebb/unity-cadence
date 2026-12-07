@@ -1,6 +1,6 @@
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
-namespace StefanWebb.Sound.Tests.Music.Compositions
+namespace StefanWebb.Cadence.Tests.Music.Compositions
 {
     /// <summary>
     /// "Below the Old Well" — dungeon theme. A minor with Phrygian colour (B♭), 76 BPM, 4/4, 16 bars, loops.

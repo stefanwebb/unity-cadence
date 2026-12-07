@@ -1,11 +1,11 @@
 ---
 title: "Adaptive music demos"
 sidebarTitle: "Adaptive music demos"
-description: "Three playable scenes, one for each of Sonority's adaptive-music systems: layered MIDI, iMUSE-style interactive MIDI and AudioClip stems. See how they compare and what they share."
+description: "Three playable scenes, one for each of Cadence's adaptive-music systems: layered MIDI, iMUSE-style interactive MIDI and AudioClip stems. See how they compare and what they share."
 icon: "git-branch"
 ---
 
-Sonority has three ways to make music follow the game, and each one has its own demo scene. They use the same music setup and the same four stingers, and two of them play the same score. Play all three to hear how differently the systems respond.
+Cadence has three ways to make music follow the game, and each one has its own demo scene. They use the same music setup and the same four stingers, and two of them play the same score. Play all three to hear how differently the systems respond.
 
 <Columns cols={3}>
   <Card title="Adaptive Overworld" img="/images/demos/adaptive-overworld.jpg" href="/demos/adaptive-overworld">
@@ -48,7 +48,7 @@ The Overworld and Stems scenes play the same score, *Wide Fields*, with the same
 | `MusicClock` | Follows the director and exposes bar, beat and `BeatPulse` for visuals such as the Overworld's lamps |
 | `MusicEventBridge` | Applies music requests from the event bus and raises `MusicStateChanged`, `MusicCueChanged` and `MusicStingerPlayed` |
 
-The player itself comes from a prefab in `Assets/Sonority Demos/Music/Prefabs`: **Overworld Layered Music**, **Town Interactive Music** or **Overworld Stem Music**. The same folder holds a **Music System** prefab that wires the director to all of these players at once, if you want to start your own scene from it.
+The player itself comes from a prefab in `Assets/Cadence Demos/Music/Prefabs`: **Overworld Layered Music**, **Town Interactive Music** or **Overworld Stem Music**. The same folder holds a **Music System** prefab that wires the director to all of these players at once, if you want to start your own scene from it.
 
 ### The stingers
 
@@ -63,7 +63,7 @@ All three scenes load the same four stingers from `Music/Stingers`. The Overworl
 
 ## Watch the music engine
 
-The scenes have their own timelines and logs, and Sonority's **Music Debugger** works in all of them. Open **Window > Sonority > Music Debugger** while a scene plays and pick its player. You can see the current cue or state, the pending transition, layer volumes and parameters, and you can change states, arm hooks and trigger commands yourself.
+The scenes have their own timelines and logs, and Cadence's **Music Debugger** works in all of them. Open **Window > Cadence > Music Debugger** while a scene plays and pick its player. You can see the current cue or state, the pending transition, layer volumes and parameters, and you can change states, arm hooks and trigger commands yourself.
 
 ## Learn more
 

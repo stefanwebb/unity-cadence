@@ -4,7 +4,7 @@ description: "Messages, channels, General MIDI, SysEx and Standard MIDI Files: e
 icon: "graduation-cap"
 ---
 
-MIDI is older than most of the people who use it, and it has barely changed. That is its superpower. A song written as a MIDI file in 1991 still plays today, on any synthesizer, in any engine. Sonority's sequencer, adaptive music and five synthesizers all speak it, so a few minutes spent understanding it pays off on every other page of these docs.
+MIDI is older than most of the people who use it, and it has barely changed. That is its superpower. A song written as a MIDI file in 1991 still plays today, on any synthesizer, in any engine. Cadence's sequencer, adaptive music and five synthesizers all speak it, so a few minutes spent understanding it pays off on every other page of these docs.
 
 <Info>
 MIDI is not audio. A MIDI file contains no sound at all, only *instructions*: "press middle C on channel 1, this hard", "switch channel 10 to drums", "bend the pitch up a little". A synthesizer turns those instructions into sound, which is why the same file can sound like an orchestra, a 1987 sound module or an 8-bit console.
@@ -20,7 +20,7 @@ The design choices were brutally practical for 1983 hardware:
 - **Bytes, not words.** Everything is 7-bit data with a flag bit, so a receiver that joins mid-stream can always find the next message.
 - **Sixteen channels** on one cable, so one keyboard could drive a whole rack.
 
-Home computers made it explode. Sequencer software turned a PC into a multitrack studio, and by the late 1980s and early 1990s PC games were shipping their soundtracks as MIDI data for external sound modules and sound cards. That is the world Sonority's synthesizers recreate.
+Home computers made it explode. Sequencer software turned a PC into a multitrack studio, and by the late 1980s and early 1990s PC games were shipping their soundtracks as MIDI data for external sound modules and sound cards. That is the world Cadence's synthesizers recreate.
 
 ## Messages: status bytes and data bytes
 
@@ -63,7 +63,7 @@ Here is what a short burst of real MIDI looks like on the wire:
 | `99 26 70` | Channel 10: Note On, note 38 (Acoustic Snare in the GM drum map) |
 
 <Note>
-Humans count channels and programs from 1; the wire counts from 0. "Channel 10" is `n = 9` in the status byte, and "program 41" is data byte `40`. Sonority's C# APIs use the wire convention (0–15, 0–127) everywhere; only the Inspector shows channels as 1–16, the way musicians count them.
+Humans count channels and programs from 1; the wire counts from 0. "Channel 10" is `n = 9` in the status byte, and "program 41" is data byte `40`. Cadence's C# APIs use the wire convention (0–15, 0–127) everywhere; only the Inspector shows channels as 1–16, the way musicians count them.
 </Note>
 
 ### Pitch bend is 14 bits
@@ -79,11 +79,11 @@ To save bandwidth on that slow cable, a sender may omit the status byte when it 
            3C 00   40 00   43 00   ...and released with velocity-0 Note Ons
 ```
 
-This is why "Note On with velocity 0" is a Note Off: it lets a whole passage stay in running status. Every MIDI parser, including Sonority's, has to handle it.
+This is why "Note On with velocity 0" is a Note Off: it lets a whole passage stay in running status. Every MIDI parser, including Cadence's, has to handle it.
 
 ## Sixteen channels
 
-A channel is a separate "player" in the band. Each one has its own instrument (program), volume, pan, pitch bend, sustain pedal and so on. One synthesizer listening to all sixteen channels is called **multitimbral**, and every synth in Sonority is: each implements `ISynthesizer` and keeps sixteen independent channel states.
+A channel is a separate "player" in the band. Each one has its own instrument (program), volume, pan, pitch bend, sustain pedal and so on. One synthesizer listening to all sixteen channels is called **multitimbral**, and every synth in Cadence is: each implements `ISynthesizer` and keeps sixteen independent channel states.
 
 ## Controllers you will meet
 
@@ -156,7 +156,7 @@ Plain MIDI says nothing about *sounds*. Program 1 could be a piano on one synth 
   </Accordion>
 </AccordionGroup>
 
-GM is why Sonority can promise that any `.mid` file plays the moment you press Play: the SoundFont sampler ships with **Sonority GM**, a procedurally generated bank covering all 128 programs and the drum map. See [The Sonority GM bank](/synthesizers/soundfont/sonority-gm).
+GM is why Cadence can promise that any `.mid` file plays the moment you press Play: the SoundFont sampler ships with **Cadence GM**, a procedurally generated bank covering all 128 programs and the drum map. See [The Cadence GM bank](/synthesizers/soundfont/cadence-gm).
 
 ## System Exclusive: the escape hatch
 
@@ -176,7 +176,7 @@ The manufacturer ID tells every other device to ignore it. `0x41` is Roland, `0x
 
 Roland's "Data Set 1" messages write bytes into a device's memory map and end with a **checksum** so the receiver can detect corruption. It is the low seven bits of `128 - (sum of address and data bytes)`. This is how late-80s games uploaded custom instruments to MT-32-class modules; [Linear Arithmetic synthesis](/synthesizers/la/la-synthesis) tells that story.
 
-Sonority's core has helpers for both jobs: `SysEx.Split` cuts a `.syx` file into individual messages, and `SysEx.RolandChecksum` / `SysEx.RolandDataSet` build valid Roland messages. DX7 voice banks also travel as SysEx; see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks).
+Cadence's core has helpers for both jobs: `SysEx.Split` cuts a `.syx` file into individual messages, and `SysEx.RolandChecksum` / `SysEx.RolandDataSet` build valid Roland messages. DX7 voice banks also travel as SysEx; see [Loading DX7 .syx banks](/synthesizers/fm/syx-banks).
 
 ## Standard MIDI Files
 
@@ -242,15 +242,15 @@ Converting ticks to time needs the tempo: seconds per tick = (microseconds per q
 ```
 
 <Callout icon="lightbulb">
-Markers are where MIDI meets game design. Sonority's sequencer treats markers named `loopStart` and `loopEnd` (or controller 111, a convention many game music tools use) as loop points, and adaptive music uses markers as places where the score may jump. See [The sequencer](/midi/sequencer) and [Interactive MIDI](/adaptive-music/interactive-midi).
+Markers are where MIDI meets game design. Cadence's sequencer treats markers named `loopStart` and `loopEnd` (or controller 111, a convention many game music tools use) as loop points, and adaptive music uses markers as places where the score may jump. See [The sequencer](/midi/sequencer) and [Interactive MIDI](/adaptive-music/interactive-midi).
 </Callout>
 
-## MIDI in Sonority's code
+## MIDI in Cadence's code
 
 The engine-free core represents a short message as `MidiMessage`, an immutable three-byte struct that is safe to pass between threads by value. Factory methods build valid status bytes for you:
 
 ```csharp MidiMessages.cs
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
 var on     = MidiMessage.NoteOn(channel: 0, note: 60, velocity: 100);   // 90 3C 64
 var off    = MidiMessage.NoteOff(channel: 0, note: 60);                 // 80 3C 00
@@ -277,7 +277,7 @@ In a game you rarely do this by hand. You play files with a `MidiPlayer`, write 
 
 <Columns cols={2}>
   <Card title="MIDI overview" icon="piano" href="/midi/overview">
-    How Sonority's MIDI pieces fit together, from file to speaker.
+    How Cadence's MIDI pieces fit together, from file to speaker.
   </Card>
   <Card title="The sequencer" icon="audio-lines" href="/midi/sequencer">
     Sample-accurate playback, loop points, seeking and channel control.

@@ -1,24 +1,24 @@
-# Sonority Sound System — contributor guide
+# Cadence Sound System — contributor guide
 
 A complete game sound subsystem for Unity 6 (6000.6.8f1), shipped as the embedded UPM package
-`Packages/com.stefanwebb.sound` (display name **Sonority Sound System**, namespace `StefanWebb.Sound`).
-This repo is the Unity project that hosts it, plus demos (`Assets/Sonority Demos`) and Mintlify docs (`docs/`).
+`Packages/com.stefanwebb.cadence` (display name **Cadence Sound System**, namespace `StefanWebb.Cadence`).
+This repo is the Unity project that hosts it, plus demos (`Assets/Cadence Demos`) and Mintlify docs (`docs/`).
 
 ## Layout
 
 | Path | Assembly | Rules |
 |---|---|---|
-| `Runtime/Core/**` | `StefanWebb.Sound.Core` | **No UnityEngine** (`noEngineReferences`). Pure C# DSP, MIDI, synths, music logic. Unit-tested with dotnet. |
-| `Runtime/Unity/**` | `StefanWebb.Sound` | MonoBehaviours, ScriptableObjects, audio hosting. |
-| `Runtime/Events/**` | `StefanWebb.Sound.Events` | Integration with Zero-Alloc Events (`com.stefanwebb.events`, namespace `StefanWebb.Events`). Compiled only when that package is installed (define `SONORITY_EVENTS`). The core package must work without it. |
-| `Editor/**` | `StefanWebb.Sound.Editor` | Importers, inspectors, windows. |
-| `Packages/com.stefanwebb.sound.munt/**` | `StefanWebb.Sound.Munt` (+ `.Editor`) | Optional MT-32 add-on wrapping Munt's LGPL `libmt32emu` via P/Invoke (desktop only). The core must never depend on it. Never commit Munt source, native builds (`Plugins/**`) or ROMs; the package's `.gitignore` covers them. |
+| `Runtime/Core/**` | `StefanWebb.Cadence.Core` | **No UnityEngine** (`noEngineReferences`). Pure C# DSP, MIDI, synths, music logic. Unit-tested with dotnet. |
+| `Runtime/Unity/**` | `StefanWebb.Cadence` | MonoBehaviours, ScriptableObjects, audio hosting. |
+| `Runtime/Events/**` | `StefanWebb.Cadence.Events` | Integration with Zero-Alloc Events (`com.stefanwebb.events`, namespace `StefanWebb.Events`). Compiled only when that package is installed (define `CADENCE_EVENTS`). The core package must work without it. |
+| `Editor/**` | `StefanWebb.Cadence.Editor` | Importers, inspectors, windows. |
+| `Packages/com.stefanwebb.cadence.munt/**` | `StefanWebb.Cadence.Munt` (+ `.Editor`) | Optional MT-32 add-on wrapping Munt's LGPL `libmt32emu` via P/Invoke (desktop only). The core must never depend on it. Never commit Munt source, native builds (`Plugins/**`) or ROMs; the package's `.gitignore` covers them. |
 | `Tools/dotnet/CoreTests` | — | xUnit tests for Core. Put tests in a subfolder named after your area. |
 | `Tools/dotnet/UnityCheck.*` | — | Fast compile checks of Runtime/Editor against Unity's DLLs (netstandard2.1, C# 9). |
 
-Namespaces: `StefanWebb.Sound` (Unity-facing types), `StefanWebb.Sound.Midi`, `StefanWebb.Sound.Synthesis`,
-`StefanWebb.Sound.Dsp`, `StefanWebb.Sound.Synths.SoundFont|DX7|LA|OPL|Chip`, `StefanWebb.Sound.Music`,
-`StefanWebb.Sound.Sfxr`, `StefanWebb.Sound.Events` (event-bus integration), `StefanWebb.Sound.Editor`.
+Namespaces: `StefanWebb.Cadence` (Unity-facing types), `StefanWebb.Cadence.Midi`, `StefanWebb.Cadence.Synthesis`,
+`StefanWebb.Cadence.Dsp`, `StefanWebb.Cadence.Synths.SoundFont|DX7|LA|OPL|Chip`, `StefanWebb.Cadence.Music`,
+`StefanWebb.Cadence.Sfxr`, `StefanWebb.Cadence.Events` (event-bus integration), `StefanWebb.Cadence.Editor`.
 
 ## Contracts (read these first)
 
@@ -29,7 +29,7 @@ Namespaces: `StefanWebb.Sound` (Unity-facing types), `StefanWebb.Sound.Midi`, `S
 - `Runtime/Core/Dsp/` — `Biquad`, `OnePole`, `DcBlocker`, `DspMath`, `Reverb` (Freeverb), `Chorus`, `WavFile`.
 - `Runtime/Core/Midi/SysEx.cs` — splitting .syx data, Roland checksums.
 - `Runtime/Unity/Synthesis/SynthesizerAsset.cs` — every synth gets a `SynthesizerAsset` subclass
-  (`[CreateAssetMenu(menuName = "Sonority/Synthesizers/...")]`) so players can pick it in the Inspector.
+  (`[CreateAssetMenu(menuName = "Cadence/Synthesizers/...")]`) so players can pick it in the Inspector.
 - `Runtime/Unity/Midi/SysExAsset.cs` + `Editor/Midi/SysExImporter.cs` — `.syx` files import as `SysExAsset`.
   Do not register another ScriptedImporter for `.syx`; reference/parse a `SysExAsset` instead.
 
@@ -46,7 +46,7 @@ Namespaces: `StefanWebb.Sound` (Unity-facing types), `StefanWebb.Sound.Midi`, `S
 - Every public type and member gets an XML doc comment. Files start with the copyright header
   `// Copyright (c) 2026 Stefan Webb. MIT License; see LICENSE.md in the package root.`
 - One MonoBehaviour / ScriptableObject per file, file named after the class.
-- Menu paths: `Assets/Create/Sonority/...`, `Window/Sonority/...`, `Component` menu `Sonority/...`.
+- Menu paths: `Assets/Create/Cadence/...`, `Window/Cadence/...`, `Component` menu `Cadence/...`.
 - Keep the package free of dependencies on uGUI, TextMesh Pro, Input System or URP (demos may use them).
 
 ## Legal / content rules

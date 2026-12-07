@@ -1,0 +1,250 @@
+---
+title: "The Cadence GM bank"
+sidebarTitle: "Cadence GM"
+description: "A complete General MIDI bank generated entirely in code: 128 instruments and 8 drum kits, every sample synthesized, so MIDI plays with zero assets."
+icon: "sparkles"
+---
+
+Cadence GM is a complete General MIDI bank generated entirely by code. Every instrument and drum sample is **synthesized, not recorded**, so the bank is original, MIT-licensed and free to ship in any game. It's what a [SoundFont Sampler](/synthesizers/soundfont/guide) plays when you leave its **Sound Font** field empty, and what a `MidiPlayer` or `SynthesizerSource` plays when it has no synthesizer asset at all, which means any General MIDI file in your project plays the moment you press Play.
+
+<div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.75rem", margin: "1.5rem 0"}}>
+  <div style={{border: "1px solid rgba(109,58,232,0.25)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(109,58,232,0.06)"}}>
+    <div style={{fontSize: "1.8rem", fontWeight: 700, fontFamily: "Space Grotesk, Inter, sans-serif"}}>128</div>
+    <div style={{fontSize: "0.85rem", opacity: 0.75}}>GM programs on bank 0</div>
+  </div>
+  <div style={{border: "1px solid rgba(109,58,232,0.25)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(109,58,232,0.06)"}}>
+    <div style={{fontSize: "1.8rem", fontWeight: 700, fontFamily: "Space Grotesk, Inter, sans-serif"}}>8</div>
+    <div style={{fontSize: "0.85rem", opacity: 0.75}}>GS-style drum kits on bank 128</div>
+  </div>
+  <div style={{border: "1px solid rgba(109,58,232,0.25)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(109,58,232,0.06)"}}>
+    <div style={{fontSize: "1.8rem", fontWeight: 700, fontFamily: "Space Grotesk, Inter, sans-serif"}}>391</div>
+    <div style={{fontSize: "0.85rem", opacity: 0.75}}>synthesized samples</div>
+  </div>
+  <div style={{border: "1px solid rgba(255,181,71,0.35)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(255,181,71,0.07)"}}>
+    <div style={{fontSize: "1.8rem", fontWeight: 700, fontFamily: "Space Grotesk, Inter, sans-serif"}}>~1 s</div>
+    <div style={{fontSize: "0.85rem", opacity: 0.75}}>to generate, once per session</div>
+  </div>
+  <div style={{border: "1px solid rgba(255,181,71,0.35)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(255,181,71,0.07)"}}>
+    <div style={{fontSize: "1.8rem", fontWeight: 700, fontFamily: "Space Grotesk, Inter, sans-serif"}}>7.7 MB</div>
+    <div style={{fontSize: "0.85rem", opacity: 0.75}}>as a 16-bit .sf2 file</div>
+  </div>
+  <div style={{border: "1px solid rgba(255,181,71,0.35)", borderRadius: "0.9rem", padding: "0.9rem 1rem", background: "rgba(255,181,71,0.07)"}}>
+    <div style={{fontSize: "1.8rem", fontWeight: 700, fontFamily: "Space Grotesk, Inter, sans-serif"}}>0</div>
+    <div style={{fontSize: "0.85rem", opacity: 0.75}}>recorded or third-party samples</div>
+  </div>
+</div>
+
+## How it's made
+
+The generator, `ProceduralGeneralMidiBank` (namespace `StefanWebb.Cadence.Synths.SoundFont`), is a sound designer written in C#. For each instrument it synthesizes a set of samples, voices them with ordinary SoundFont parameters, and assembles a standard SoundFont 2 bank with `SoundFontBuilder`:
+
+```mermaid
+flowchart LR
+  R["Recipe<br/><small>spectrum, pluck, partials<br/>or noise design</small>"] --> S["Sample set<br/><small>one sample per root,<br/>about every octave</small>"]
+  S --> V["Voicing<br/><small>envelopes, filter,<br/>LFOs, sends, layers</small>"]
+  V --> P["Program<br/><small>instrument + preset<br/>bank:program</small>"]
+  P --> B["SoundFontBuilder"]
+  B --> Q["16-bit quantize"]
+  Q --> F[("SoundFontFile<br/>Cadence GM")]
+```
+
+- **Multi-sampled.** Instruments are sampled about once per octave, so timbre changes naturally across the keyboard instead of one sample being stretched over seven octaves.
+- **Small and light.** Most samples are 22.05 kHz; cymbals, hi-hats, shakers, triangles and other bright percussion use 32 kHz. All are 16-bit.
+- **Seamless loops.** Sustained sounds are built from exactly periodic spectra, so their loop points are click-free by construction rather than by searching for a good splice.
+- **Deterministic.** Every random choice comes from a seeded generator, so the bank is byte-identical on every run and every platform.
+- **Real SoundFont voicing.** Envelopes, key-tracked filters, filter envelopes, vibrato and tremolo LFOs, layering, detuning and reverb and chorus sends are ordinary SF2 generators. Export the bank and every parameter is visible in a SoundFont editor.
+
+## The synthesis techniques
+
+<Columns cols={2}>
+  <Card title="Additive partials" icon="chart-no-axes-column">
+    Sums of sine partials, each with its own frequency and decay. Pianos use up to 72 slightly **inharmonic** (stretched) partials per note plus a hammer-thump noise burst; mallets and bells use the inharmonic ratios of real bars and tubes.
+  </Card>
+  <Card title="Periodic spectra" icon="audio-waveform">
+    Organs, reeds, brass, bowed strings and choirs are designed as harmonic spectra (drawbar registrations, formants, brass and reed curves) and rendered as one exact loop period after an attack segment.
+  </Card>
+  <Card title="Karplus-Strong plucks" icon="guitar">
+    A burst of shaped noise in a tuned delay line: guitars, basses, harps, pizzicato, dulcimer, sitar, banjo, shamisen and koto. Pick position, brightness and body resonances make each one distinct.
+  </Card>
+  <Card title="Detuned ensembles" icon="layers">
+    Several slightly detuned copies of a waveform: string sections, "supersaw" synth strings and brass, and warm analogue-style pads.
+  </Card>
+  <Card title="Physical drum models" icon="drum">
+    Membranes as a pitch-swept sine, an inharmonic second mode and a band-passed stick noise; hi-hats as six detuned square waves plus noise; cymbals as bright noise whose top band decays first.
+  </Card>
+  <Card title="Noise designs" icon="wind">
+    Filtered and shaped noise for breath, seashore, helicopter, applause and gunshots. Looping textures are built on a circular timeline so they repeat without a seam.
+  </Card>
+</Columns>
+
+## The instruments, family by family
+
+Cadence GM covers all 16 General MIDI families on bank 0. Program numbers below are zero-based, as in code; add one for the number printed in most MIDI software.
+
+| Programs | Family | Sound design |
+| --- | --- | --- |
+| 0–7 | **Piano** | Additive grand pianos sampled from C1 to C7, with key-tracked filter envelopes that darken as notes decay. *Electric Grand* layers in a tine; *Honky-tonk* is two pianos detuned ±14 cents and panned apart. *Electric Piano 1* is a tine with gentle tremolo, *Electric Piano 2* an FM-style tine, plus harpsichord and clavinet. |
+| 8–15 | **Chromatic percussion** | Inharmonic mallet partials: celesta, glockenspiel, music box, vibraphone with motor tremolo, marimba, xylophone and tubular bells. Dulcimer is two Karplus-Strong strings detuned ±5 cents. |
+| 16–23 | **Organ** | Hammond-style **drawbar registrations**. *Percussive Organ* adds a decaying third-harmonic "percussion" tone; *Rock Organ* has a rotary-style vibrato and tremolo with chorus; *Church Organ* is a pipe organ with a slow attack and a big reverb. Reed organ, a beating three-reed accordion, a harmonica with delayed vibrato and a detuned tango accordion. |
+| 24–31 | **Guitar** | Karplus-Strong nylon and steel acoustics with body resonances, jazz, clean (chorused) and muted electrics, overdriven and distorted guitars, and bell-like harmonics. |
+| 32–39 | **Bass** | Plucked acoustic, finger, pick and slap basses; a fretless with delayed vibrato. *Synth Bass 1* is a sawtooth through a resonant filter envelope, *Synth Bass 2* a square wave. |
+| 40–47 | **Strings** | Formant-shaped bowed violin, viola, cello and contrabass with delayed vibrato and filter swells. Tremolo strings, pizzicato, a long-ringing harp and timpani with a low thump. |
+| 48–55 | **Ensemble** | A six-voice detuned string section (fast and slow), "supersaw" synth strings, choir aahs, voice oohs, synth voice, and an orchestra hit built from a five-note brass and string chord. |
+| 56–63 | **Brass** | Trumpet, trombone, tuba, muted trumpet, French horn and a brass section whose filter opens just after the attack, the "blat" of a real brass entry. Synth brass from supersaw and sawtooth through resonant filters. |
+| 64–71 | **Reed** | Soprano, alto, tenor and baritone saxes; oboe and English horn and bassoon shaped by formants; a clarinet with its characteristic odd harmonics and a little breath. |
+| 72–79 | **Pipe** | Piccolo, flute and recorder with breath, a breathy pan flute, blown bottle, shakuhachi, a pure whistle and an ocarina. |
+| 80–87 | **Synth lead** | Square and sawtooth leads, calliope, chiff, charang, voice, fifths and bass + lead, mostly as layered pairs. |
+| 88–95 | **Synth pad** | Warm detuned pads (new age adds a bell layer), polysynth, choir, a glassy inharmonic bowed pad, a metallic pad, halo and sweep. |
+| 96–103 | **Synth effects** | Rain, soundtrack, crystal, atmosphere, brightness, goblins, echoes and sci-fi, each a layered design. |
+| 104–111 | **Ethnic** | Plucked sitar, banjo, shamisen and koto; kalimba; bagpipe; fiddle; shanai. |
+| 112–119 | **Percussive** | Tinkle bell, agogo and steel drums as mallet partials, woodblock, taiko, melodic tom, synth drum and a reverse cymbal. |
+| 120–127 | **Sound effects** | Guitar fret noise, breath, a looping seashore, bird tweet, telephone ring, helicopter, applause and a gunshot. |
+
+<Callout icon="lightbulb">
+  The names match the General MIDI list exactly, so any GM file works. Audition them all in the Editor: run **Assets > Create > Cadence > General MIDI SoundFont (.sf2)**, select the new asset, and double-click presets in its Inspector.
+</Callout>
+
+## The drum kits
+
+The percussion channel (MIDI channel 10, index `9` in code) plays kits from bank 128. A Program Change on that channel selects the kit. Every kit covers keys **27–87**: the 47 General MIDI drum sounds on 35–81 plus the GS extensions on 27–34 (high Q, slap, scratches, sticks, square click, metronome click and bell) and 82–87 (shaker, jingle bell, belltree, castanets, surdo).
+
+| Program | Kit | Character |
+| --- | --- | --- |
+| 0 | **Standard** | The reference kit: acoustic kicks, snares, six tuned toms, hi-hats, crashes, rides and the full Latin percussion set. |
+| 8 | **Room** | The standard instruments with kicks and toms tuned a semitone lower and much more room reverb. |
+| 16 | **Power** | A big driven kick and a fat snare; toms tuned two semitones down. |
+| 24 | **Electronic** | Synth kick, gated-style snare and sweeping electronic toms. |
+| 25 | **Analog** | Classic drum-machine recipes: long sine kick, two-tone snare, square-cluster hats and cymbal, analog clap, cowbell, clave and toms. |
+| 32 | **Jazz** | The standard kit with tuned-up, lighter kicks. |
+| 40 | **Brush** | The jazz kit with brushed snares: soft taps, slaps and swirls. |
+| 48 | **Orchestra** | Concert bass drum, **timpani on keys 41–53** and concert cymbals with a long hall. |
+
+Sounds that a drummer would choke share an **exclusive class**, so they cut each other off just like the real instruments:
+
+| Class | Keys | Sounds |
+| --- | --- | --- |
+| 1 | 42, 44, 46 | Closed, pedal and open hi-hat |
+| 2 | 80, 81 | Mute and open triangle |
+| 3 | 71, 72 | Short and long whistle |
+| 4 | 73, 74 | Short and long guiro |
+| 5 | 78, 79 | Mute and open cuica |
+| 6 | 86, 87 | Mute and open surdo |
+
+If a song asks for a kit number that doesn't exist (say program 1), the sampler falls back to the Standard kit.
+
+## Using it
+
+You rarely touch the bank directly: create a **SoundFont Sampler** asset, leave **Sound Font** empty, and assign the asset to a `MidiPlayer`. The bank is generated on first use and cached for the lifetime of the process, shared by every synth that plays it.
+
+<AccordionGroup>
+  <Accordion title="Avoid the first-use hitch" icon="timer">
+    Generation takes about a second of CPU. If the first synth is created during gameplay, that frame stalls. Call `SoundFontSynthesizerAsset.PreloadProceduralBankAsync()` during a loading screen to generate it on a worker thread; see [Memory and loading](/synthesizers/soundfont/guide#memory-and-loading).
+  </Accordion>
+  <Accordion title="Use it as a safety net" icon="shield">
+    Assign your own bank and tick **Procedural Gm Fallback**: any program your bank lacks is played by Cadence GM, and so is any drum key your kit leaves empty. [Wave soundbanks](/synthesizers/soundfont/wave-soundbanks) do this by default, so you can replace just the instruments you care about.
+  </Accordion>
+  <Accordion title="Inspect it from code" icon="code">
+    `ProceduralGeneralMidiBank.Shared` is an ordinary `SoundFontFile`. Treat it as read-only: it's shared by every synth.
+
+    ```csharp
+    using StefanWebb.Cadence.Synths.SoundFont;
+    using UnityEngine;
+
+    SoundFontFile gm = ProceduralGeneralMidiBank.Shared;   // generates on first access
+    Debug.Log($"{gm.Info.Name}: {gm.Presets.Count} presets, {gm.Samples.Count} samples");
+    Debug.Log(gm.FindPreset(128, 25).Name);                // "Analog Kit"
+    ```
+
+    `ProceduralGeneralMidiBank.Create()` generates a fresh, independent copy you may modify, and `CreateSf2Bytes()` returns it as `.sf2` bytes.
+  </Accordion>
+</AccordionGroup>
+
+## Exporting and customizing
+
+<Steps>
+  <Step title="Export it as a real .sf2">
+    Select a folder in the Project window and choose **Assets > Create > Cadence > General MIDI SoundFont (.sf2)**. Cadence writes *Cadence GM.sf2*, imports it as a `SoundFontAsset` and selects it. The package also ships the same file at `Packages/com.stefanwebb.cadence/SoundBanks/SoundFont/Cadence GM.sf2`.
+  </Step>
+  <Step title="Edit it in a SoundFont editor">
+    Open the exported file in any SoundFont 2 editor to rebalance levels, change envelopes, swap samples or delete what you don't need. Save it back into `Assets`; the importer picks up the change.
+  </Step>
+  <Step title="Assign the edited bank">
+    Put your edited bank in the sampler's **Sound Font** field. It now loads like any other `.sf2` (parsed on first use, no generation step).
+  </Step>
+</Steps>
+
+You can also replace individual instruments **in code**, without touching the bank: build a small bank with `SoundFontBuilder` and let Cadence GM fill in everything else.
+
+```csharp ChimeMusic.cs
+using System;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.SoundFont;
+using UnityEngine;
+
+public sealed class ChimeMusic : MonoBehaviour
+{
+    [SerializeField] private MidiPlayer player;
+
+    private void Awake()
+    {
+        var sampler = ScriptableObject.CreateInstance<SoundFontSynthesizerAsset>();
+        sampler.soundFont = SoundFontAsset.Create(BuildChimeBank());
+        sampler.proceduralGmFallback = true; // everything except program 14 comes from Cadence GM
+        player.Synthesizer = sampler;
+    }
+
+    /// <summary>A one-preset bank whose chime replaces GM program 14 (Tubular Bells).</summary>
+    private static SoundFontFile BuildChimeBank()
+    {
+        const int rate = 22050;
+        var data = new float[rate * 3];
+        for (var i = 0; i < data.Length; i++)
+        {
+            var t = i / (double)rate;
+            var f = 523.25; // C5
+            data[i] = (float)(0.6 * Math.Exp(-t * 1.5) * (Math.Sin(2 * Math.PI * f * t)
+                                                       + 0.5 * Math.Exp(-t * 3) * Math.Sin(2 * Math.PI * f * 2.76 * t)));
+        }
+
+        var b = new SoundFontBuilder("My Chimes");
+        var sample = b.AddSample("Chime C5", data, rate, rootKey: 72);
+        var instrument = b.AddInstrument("Chime");
+        var zone = b.AddZone(instrument, sample);
+        zone.SetGenerator(GeneratorType.ReleaseVolEnv, 1200); // timecents: a 2-second release
+        b.AddPreset("Chime", 0, 14, instrument);
+        return b.Build();
+    }
+}
+```
+
+<Note>
+  **For package contributors:** the committed `Cadence GM.sf2` is kept in sync with the generator by a test. After changing `ProceduralGeneralMidiBank*.cs`, regenerate it with `CADENCE_WRITE_BANK=1 dotnet test Tools/dotnet/CoreTests --filter CommittedBank_MatchesGenerator`.
+</Note>
+
+## When to replace it
+
+Cadence GM is designed to be a solid, stylized General MIDI bank, not a replacement for a multi-gigabyte sampled orchestra.
+
+<Columns cols={2}>
+  <Card title="Keep Cadence GM when..." icon="check">
+    - You're prototyping and want music immediately
+    - Download size matters (it's generated, so it costs nothing on disk unless you export it)
+    - You like a clean, late-90s "wavetable card" character
+    - You need a guaranteed-licensable bank
+  </Card>
+  <Card title="Swap in a sampled bank when..." icon="arrow-right-left">
+    - The score needs realistic solo instruments: piano, guitar, voice
+    - A composer has written for a specific SoundFont
+    - You want a particular era's sound, such as a classic sound card bank you're licensed to use
+    - You're building your own instruments from recordings: try a [wave soundbank](/synthesizers/soundfont/wave-soundbanks)
+  </Card>
+</Columns>
+
+<Columns cols={2}>
+  <Card title="Use your own SoundFont" icon="chef-hat" href="/cookbook/your-own-soundfont">
+    The recipe for swapping in a licensed `.sf2`.
+  </Card>
+  <Card title="Sampler guide" icon="library" href="/synthesizers/soundfont/guide">
+    Every setting of the SoundFont sampler.
+  </Card>
+</Columns>

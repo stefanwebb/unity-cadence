@@ -5,10 +5,10 @@ description: "Write music in code with a fluent builder: tracks, notes, chords, 
 icon: "pencil-line"
 ---
 
-`MidiBuilder` is a fluent API for composing in C#. It's perfect for procedural music, jingles, stingers, tests and tools: describe notes in beats, and get back a `MidiFile` you can play immediately or save as a `.mid`. It lives in the engine-free core (`StefanWebb.Sound.Midi`), along with note-name, scale and chord helpers.
+`MidiBuilder` is a fluent API for composing in C#. It's perfect for procedural music, jingles, stingers, tests and tools: describe notes in beats, and get back a `MidiFile` you can play immediately or save as a `.mid`. It lives in the engine-free core (`StefanWebb.Cadence.Midi`), along with note-name, scale and chord helpers.
 
 ```csharp VillageTheme.cs
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
 var song = new MidiBuilder()
     .Title("Village Theme").Tempo(96).TimeSignature(4, 4)

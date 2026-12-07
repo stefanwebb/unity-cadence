@@ -24,7 +24,7 @@ public struct CoinCollected : IEvent
 ```
 
 ```csharp CoinCollectedSound.cs
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 
 public sealed class CoinCollectedSound : SoundOnEvent<CoinCollected> { }
 ```
@@ -80,8 +80,8 @@ The protected fields `sound`, `positionMode`, `volume` and `pitch` are available
 
 ```csharp PlayerHitSound.cs
 using StefanWebb.Events;
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public struct PlayerHit : IEvent, IPositionalEvent
@@ -119,7 +119,7 @@ public sealed class PlayerHitSound : SoundOnEvent<PlayerHit>
 
 ```csharp AlarmSound.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 
 public struct AlarmRaised : IEvent { public bool On; }
 
@@ -139,8 +139,8 @@ public sealed class AlarmSound : SoundOnEvent<AlarmRaised>
 Override `PlaySound` to make the play call yourself, for example with a pitch that rises with the coin's value:
 
 ```csharp CoinCollectedSound.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public sealed class CoinCollectedSound : SoundOnEvent<CoinCollected>
@@ -167,7 +167,7 @@ The lookup runs once per event type and is cached (`EventPosition<TEvent>`), so 
 
 ```csharp LaserFiredSound.cs
 using StefanWebb.Events;
-using StefanWebb.Sound.Events;
+using StefanWebb.Cadence.Events;
 using UnityEngine;
 
 public struct LaserFired : IEvent
@@ -215,9 +215,9 @@ Raising an event that a `SoundOnEvent` listens to doesn't allocate in the integr
 
 <AccordionGroup>
   <Accordion title="Expose positions as properties when the struct holds references" icon="triangle-alert" defaultOpen>
-    A position **field** is read straight from the struct's memory, which is only safe when the struct contains no references. If your event also has a reference-type field (a `GameObject`, `string`, `Transform`…), a `Vector3 Position` **field** has to be read through reflection, which **boxes the event on every raise**. Sonority logs a one-time warning when this happens:
+    A position **field** is read straight from the struct's memory, which is only safe when the struct contains no references. If your event also has a reference-type field (a `GameObject`, `string`, `Transform`…), a `Vector3 Position` **field** has to be read through reflection, which **boxes the event on every raise**. Cadence logs a one-time warning when this happens:
 
-    > [Sonority] Reading field 'Position' of event 'Explosion' boxes the event on every raise…
+    > [Cadence] Reading field 'Position' of event 'Explosion' boxes the event on every raise…
 
     Fix it by implementing `IPositionalEvent` or turning the field into a property:
 

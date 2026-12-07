@@ -1,11 +1,11 @@
 using System;
 using System.Diagnostics;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.DX7;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.DX7
+namespace StefanWebb.Cadence.Tests.DX7
 {
     public class DX7EngineTests
     {

@@ -1,6 +1,6 @@
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 
-namespace StefanWebb.Sound.Tests.Music.Compositions
+namespace StefanWebb.Cadence.Tests.Music.Compositions
 {
     /// <summary>
     /// "Steel on the Plains" — battle theme in the overworld's tempo and key family (D minor, 120 BPM, 4/4,

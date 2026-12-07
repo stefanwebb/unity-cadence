@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Unit tests for the engine-free core (StefanWebb.Sound.Core). Run: dotnet test Tools/dotnet/CoreTests -->
+  <!-- Unit tests for the engine-free core (StefanWebb.Cadence.Core). Run: dotnet test Tools/dotnet/CoreTests -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
-    <RootNamespace>StefanWebb.Sound.Tests</RootNamespace>
+    <RootNamespace>StefanWebb.Cadence.Tests</RootNamespace>
     <!-- Tiered JIT recompiles hot methods mid-test, which shows up as stray allocations in the no-allocation tests. -->
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>

@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.SoundFont;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
     public class DlsReaderTests
     {

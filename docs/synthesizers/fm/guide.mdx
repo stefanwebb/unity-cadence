@@ -1,11 +1,11 @@
 ---
 title: "Using the DX7-compatible FM synth"
 sidebarTitle: "FM synth guide"
-description: "Play MIDI through the six-operator FM synthesizer: create the asset, play General MIDI files with the built-in Sonority FM banks or select patches from your own banks, and edit patches live from code."
+description: "Play MIDI through the six-operator FM synthesizer: create the asset, play General MIDI files with the built-in Cadence FM banks or select patches from your own banks, and edit patches live from code."
 icon: "atom"
 ---
 
-The FM synthesizer recreates the six-operator, 32-algorithm architecture of the classic DX7 family, and makes it **16-part multitimbral**: every MIDI channel has its own patch. It ships with two original 32-voice banks, **Sonority FM 1** and **Sonority FM 2**, plays General MIDI files out of the box by mapping GM programs onto them, and loads DX7 voice banks you own. New to FM? Start with [How FM synthesis works](/synthesizers/fm/how-fm-works).
+The FM synthesizer recreates the six-operator, 32-algorithm architecture of the classic DX7 family, and makes it **16-part multitimbral**: every MIDI channel has its own patch. It ships with two original 32-voice banks, **Cadence FM 1** and **Cadence FM 2**, plays General MIDI files out of the box by mapping GM programs onto them, and loads DX7 voice banks you own. New to FM? Start with [How FM synthesis works](/synthesizers/fm/how-fm-works).
 
 <Columns cols={3}>
   <Card title="64 original patches" icon="sparkles" href="/synthesizers/fm/patch-list">
@@ -23,7 +23,7 @@ The FM synthesizer recreates the six-operator, 32-algorithm architecture of the 
 
 <Steps>
   <Step title="Create the asset">
-    In the Project window choose **Create > Sonority > Synthesizers > DX7 FM**. This creates a `DX7SynthesizerAsset` named *DX7 FM Synth*.
+    In the Project window choose **Create > Cadence > Synthesizers > DX7 FM**. This creates a `DX7SynthesizerAsset` named *DX7 FM Synth*.
   </Step>
   <Step title="Assign it to a player">
     Put the asset in the **Synthesizer** field of a [`MidiPlayer`](/midi/midi-player) (to play a `.mid` file) or a [`SynthesizerSource`](/midi/synthesizer-source) (to play notes from code).
@@ -40,7 +40,7 @@ The FM synthesizer recreates the six-operator, 32-algorithm architecture of the 
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| **Voice Banks (.syx)** | `List<SysExAsset>` | empty | DX7 voice banks: imported `.syx` files with 32-voice bulk dumps (single-voice dumps are collected into extra banks). Programs 0–31 play the first bank, 32–63 the second, and so on. Empty = the built-in Sonority FM 1 and 2. |
+| **Voice Banks (.syx)** | `List<SysExAsset>` | empty | DX7 voice banks: imported `.syx` files with 32-voice bulk dumps (single-voice dumps are collected into extra banks). Programs 0–31 play the first bank, 32–63 the second, and so on. Empty = the built-in Cadence FM 1 and 2. |
 | **General MIDI Mapping** | `bool` | `true` | Play channel 10 as an FM drum kit and, **while no banks are assigned above** (and no bulk dump has been received), map GM program numbers to the closest built-in patch. With banks assigned, programs select from your banks by number even when this is on. Off, channel 10 is an ordinary melodic channel too. |
 | **Initial Programs** | `int[16]` | all `0` | The program each MIDI channel selects at start and after a reset. The Inspector shows the patch name next to each. |
 | **Polyphony / Channel** | `int` (1–64) | `16` | Maximum simultaneous notes on one MIDI channel. |
@@ -78,7 +78,7 @@ Two things decide what a Program Change means: **General MIDI Mapping**, and whe
 
     **Bank Select** (CC 0, or CC 32 when CC 0 is 0) reaches further: the absolute patch number is `bank × 128 + program`, so each bank-select step moves four 32-voice banks along. Channel 10 is an ordinary channel.
 
-    Use this for your own `.syx` banks, or to pick specific built-in patches by number (with no banks assigned, programs 0–31 are Sonority FM 1 and 32–63 are Sonority FM 2).
+    Use this for your own `.syx` banks, or to pick specific built-in patches by number (with no banks assigned, programs 0–31 are Cadence FM 1 and 32–63 are Cadence FM 2).
   </Tab>
 </Tabs>
 
@@ -101,13 +101,13 @@ flowchart LR
 
 ## The built-in banks
 
-Both banks were designed for Sonority from FM principles; they contain no factory data. They're embedded in the code (so the synth works with no assets at all) and also ship as files you can open in any DX7 editor: `Packages/com.stefanwebb.sound/SoundBanks/DX7/Sonority FM 1.syx` and `Sonority FM 2.syx`.
+Both banks were designed for Cadence from FM principles; they contain no factory data. They're embedded in the code (so the synth works with no assets at all) and also ship as files you can open in any DX7 editor: `Packages/com.stefanwebb.cadence/SoundBanks/DX7/Cadence FM 1.syx` and `Cadence FM 2.syx`.
 
 <Columns cols={2}>
-  <Card title="Sonority FM 1" icon="piano">
+  <Card title="Cadence FM 1" icon="piano">
     Keys, mallets and bells, plucked strings, basses, brass, strings, pads, flute, reed and leads, plus a log drum, an FM kick, a metal hit and a laser zap.
   </Card>
-  <Card title="Sonority FM 2" icon="gamepad-2">
+  <Card title="Cadence FM 2" icon="gamepad-2">
     Guitars, fretless, pizzicato, orchestra hit, accordion, pan flute, sax, timpani, music box, more leads and pads, sitar, six **game sound effects** and a ten-piece **FM drum kit**.
   </Card>
 </Columns>
@@ -116,7 +116,7 @@ See the [patch list](/synthesizers/fm/patch-list) for all 64 patches with their 
 
 ### The FM drum kit
 
-With General MIDI Mapping on, channel 10 plays the drum patches of Sonority FM 2. Each GM percussion key triggers a patch at a fixed pitch, re-striking a drum cuts its previous hit, and drum notes ignore note-off so every hit rings out naturally.
+With General MIDI Mapping on, channel 10 plays the drum patches of Cadence FM 2. Each GM percussion key triggers a patch at a fixed pitch, re-striking a drum cuts its previous hit, and drum notes ignore note-off so every hit rings out naturally.
 
 | GM keys | Sound | Patch (pitch) |
 | --- | --- | --- |
@@ -157,7 +157,7 @@ Each voice computes six operators, so FM costs more CPU per voice than the sampl
 | CC 5 + CC 65 | Portamento time and portamento on/off (override the channel's function setting). |
 | CC 126 / CC 127 | Mono / poly mode. In mono mode, legato notes retune one voice without restarting its envelopes. |
 | CC 7, CC 11, CC 10 | Channel volume, expression and pan. |
-| CC 64 and the usual resets | Sustain, all-notes-off, reset-all-controllers, GM/GS/XG reset, as on every Sonority synth. |
+| CC 64 and the usual resets | Sustain, all-notes-off, reset-all-controllers, GM/GS/XG reset, as on every Cadence synth. |
 
 These routings are the DX7's **function parameters**. On the original they were global; here every channel has its own set (`DX7FunctionSettings`), reset to the defaults above whenever the synth is reset. Change them with `QueueFunctionParameter` or with group-2 parameter-change SysEx (see [Sending patches over SysEx](/synthesizers/fm/syx-banks#sending-patches-over-sysex-at-runtime)).
 
@@ -192,8 +192,8 @@ Edits last until the channel selects another program, which reloads the edit buf
 
 <CodeGroup>
 ```csharp FmBrightness.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.DX7;
 using UnityEngine;
 
 // A "brightness" knob for an algorithm-5 patch such as TINE EP:
@@ -214,8 +214,8 @@ public sealed class FmBrightness : MonoBehaviour
 ```
 
 ```csharp BellDesigner.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.DX7;
 using UnityEngine;
 
 // Builds a two-operator bell in code and plays it on channel 1.
@@ -249,8 +249,8 @@ public sealed class BellDesigner : MonoBehaviour
 ```
 
 ```csharp MonoLead.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.DX7;
 using UnityEngine;
 
 // Turns channel 1 into a gliding mono lead with a wide bend and mod-wheel vibrato plus tremolo.
@@ -281,7 +281,7 @@ The original instrument's sound owed a lot to its output stage: a 12-bit DAC wit
 
 ## Differences from the original hardware
 
-Sonority's FM engine is a re-creation from published behaviour and first principles, not an emulation of the chips. Its conversion tables (0.75 dB level steps, exponential envelope rates, a ±4-octave pitch envelope, a 0.06–47 Hz LFO) are the project's own approximations, not data copied from any ROM or emulator.
+Cadence's FM engine is a re-creation from published behaviour and first principles, not an emulation of the chips. Its conversion tables (0.75 dB level steps, exponential envelope rates, a ±4-octave pitch envelope, a 0.06–47 Hz LFO) are the project's own approximations, not data copied from any ROM or emulator.
 
 <AccordionGroup>
   <Accordion title="Deliberate extensions" icon="plus">

@@ -5,11 +5,11 @@ description: "Import 32-voice DX7 SysEx cartridge files and single voices, assig
 icon: "hard-drive-download"
 ---
 
-Decades of DX7 patches exist as `.syx` files: System Exclusive dumps of the instrument's voice memory. Sonority imports `.syx` files as `SysExAsset`s, and the FM synthesizer reads 32-voice bulk dumps, single-voice dumps and parameter changes from them, bit-compatibly with DX7 librarians and other DX7-format tools.
+Decades of DX7 patches exist as `.syx` files: System Exclusive dumps of the instrument's voice memory. Cadence imports `.syx` files as `SysExAsset`s, and the FM synthesizer reads 32-voice bulk dumps, single-voice dumps and parameter changes from them, bit-compatibly with DX7 librarians and other DX7-format tools.
 
 ## The formats
 
-DX7 SysEx messages all start with `F0 43` (Yamaha's manufacturer ID) and end with `F7`. Sonority understands three of them, plus raw voice memory without a header:
+DX7 SysEx messages all start with `F0 43` (Yamaha's manufacturer ID) and end with `F7`. Cadence understands three of them, plus raw voice memory without a header:
 
 | Format | Header | Size | Contains |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ F0 43 00 09 20 00  [ voice 1: 128 bytes ][ voice 2 ] ... [ voice 32 ]  cs  F7
 └─ start of SysEx                                     checksum ┘   └ end of SysEx
 ```
 
-The **checksum** is the two's complement of the 7-bit sum of the data bytes. Packed (VMEM) and unpacked (VCED) data describe exactly the same voice; the packed form just squeezes small parameters into shared bytes so 32 voices fit in 4 KB. Sonority converts between them losslessly: loading and saving a bank reproduces the original bytes.
+The **checksum** is the two's complement of the 7-bit sum of the data bytes. Packed (VMEM) and unpacked (VCED) data describe exactly the same voice; the packed form just squeezes small parameters into shared bytes so 32 voices fit in 4 KB. Cadence converts between them losslessly: loading and saving a bank reproduces the original bytes.
 
 ## Import a `.syx` file
 
@@ -99,8 +99,8 @@ Everything the synth receives as SysEx is applied directly, just like on the har
 `DX7SysEx` builds every one of these for you:
 
 ```csharp FmSysExDemo.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.DX7;
 using UnityEngine;
 
 public sealed class FmSysExDemo : MonoBehaviour
@@ -109,7 +109,7 @@ public sealed class FmSysExDemo : MonoBehaviour
 
     public void SendVoice()
     {
-        DX7Patch patch = DX7BuiltInBanks.Create(1)[5];            // ORCH HIT from Sonority FM 2
+        DX7Patch patch = DX7BuiltInBanks.Create(1)[5];            // ORCH HIT from Cadence FM 2
         player.SendSysEx(DX7SysEx.CreateSingleVoiceDump(patch, 2)); // device channel 2 = MIDI channel 3
 
         // Tweak it: maximum feedback, and a pitch-bend range of 7 semitones on the same channel.
@@ -129,7 +129,7 @@ public sealed class FmSysExDemo : MonoBehaviour
 
 ## Working with banks in code
 
-The core types live in `StefanWebb.Sound.Synths.DX7` and don't depend on Unity:
+The core types live in `StefanWebb.Cadence.Synths.DX7` and don't depend on Unity:
 
 | Type | What it is |
 | --- | --- |
@@ -137,13 +137,13 @@ The core types live in `StefanWebb.Sound.Synths.DX7` and don't depend on Unity:
 | `DX7Bank` | 32 patches and a name. `FromSysEx`, `LoadAll`, `ToSysEx`, `Clone`. |
 | `DX7SysEx` | Encoders, decoders and validators for bulk dumps, single-voice dumps and parameter changes. |
 | `DX7Parameters` | Parameter numbers, names and ranges (`OperatorParameter`, `MaxValue`, `GetName`). |
-| `DX7BuiltInBanks` | Sonority FM 1 and 2: `Create(index)`, `CreateAll()`, `GetSysEx(index)`. |
+| `DX7BuiltInBanks` | Cadence FM 1 and 2: `Create(index)`, `CreateAll()`, `GetSysEx(index)`. |
 | `DX7GmMap` | The General MIDI program and drum maps onto the built-in banks. |
 
 <CodeGroup>
 ```csharp ListVoices.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.DX7;
 using UnityEngine;
 
 public sealed class ListVoices : MonoBehaviour
@@ -161,8 +161,8 @@ public sealed class ListVoices : MonoBehaviour
 ```
 
 ```csharp SwapBanksAtRuntime.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.DX7;
 using UnityEngine;
 
 // Swaps the cartridges of a playing synth, e.g. per level.
@@ -188,7 +188,7 @@ To write a bank, call `bank.ToSysEx()` (or `DX7SysEx.CreateBulkDump(patches)`) a
 ## A note on patch copyright
 
 <Warning>
-  The original factory cartridges and most commercial DX7 banks are copyrighted, and many "free" banks online are copies of them. Sonority doesn't include any of them. Load banks you have the right to use, and if you ship a bank inside your game, make sure its licence allows redistribution. When in doubt, design your own in the [patch editor](/synthesizers/fm/patch-editor) or start from the [Sonority FM banks](/synthesizers/fm/patch-list), which are MIT-licensed. See [Legal & credits](/resources/legal).
+  The original factory cartridges and most commercial DX7 banks are copyrighted, and many "free" banks online are copies of them. Cadence doesn't include any of them. Load banks you have the right to use, and if you ship a bank inside your game, make sure its licence allows redistribution. When in doubt, design your own in the [patch editor](/synthesizers/fm/patch-editor) or start from the [Cadence FM banks](/synthesizers/fm/patch-list), which are MIT-licensed. See [Legal & credits](/resources/legal).
 </Warning>
 
 <Columns cols={2}>

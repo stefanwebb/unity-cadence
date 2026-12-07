@@ -128,7 +128,7 @@ The insight behind iMUSE was that the music should be *in charge of when it chan
 The famous demonstration is walking through a harbour town: each location has its own variation of a common theme, and as you move between them the music flows from one arrangement into the next without ever stopping or cutting mid-phrase. The variations were written to share tempo and harmonic structure, with transition passages composed for the jumps between them, so the result sounded like one continuous piece of music that happened to follow the player.
 
 <Note>
-  MIDI made iMUSE possible. Jumping within a recording in the early 1990s would have meant streaming from a CD with long seek times and audible gaps. Jumping within a MIDI sequence is free: you just start reading events from a different position and send the right controller values so every channel is in the correct state. Sonority's sequencer does the same thing, called **controller chase**.
+  MIDI made iMUSE possible. Jumping within a recording in the early 1990s would have meant streaming from a CD with long seek times and audible gaps. Jumping within a MIDI sequence is free: you just start reading events from a different position and send the right controller values so every channel is in the correct state. Cadence's sequencer does the same thing, called **controller chase**.
 </Note>
 
 ## Ocarina-style layering: the console as an orchestra
@@ -186,11 +186,11 @@ Technology only enables adaptive music. Whether it works depends on the writing.
   </Accordion>
 </AccordionGroup>
 
-## How Sonority does it
+## How Cadence does it
 
-Sonority implements each of these techniques as its own system. They share one sequencer and one musical clock, so you can combine them freely.
+Cadence implements each of these techniques as its own system. They share one sequencer and one musical clock, so you can combine them freely.
 
-| Technique | Classic example | Sonority system |
+| Technique | Classic example | Cadence system |
 | --- | --- | --- |
 | Markers, hooks and conditional jumps at musical decision points; part enable and transposition; seamless piece-to-piece transitions | iMUSE-style adventure scores | [Interactive MIDI](/adaptive-music/interactive-midi) |
 | Channels fading in and out with game state, always in sync | Ocarina-style sequenced scores | [Layered MIDI](/adaptive-music/layered-midi) |
@@ -200,7 +200,7 @@ Sonority implements each of these techniques as its own system. They share one s
 
 <Columns cols={2}>
   <Card title="Adaptive music overview" icon="compass" href="/adaptive-music/overview">
-    A tour of Sonority's music systems and how to choose between them.
+    A tour of Cadence's music systems and how to choose between them.
   </Card>
   <Card title="MIDI in 5 minutes" icon="piano" href="/midi/midi-in-5-minutes">
     Why MIDI makes jumps, layering and transposition so cheap.

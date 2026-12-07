@@ -1,11 +1,11 @@
 ---
 title: "The included compositions"
 sidebarTitle: "Included compositions"
-description: "The original music in Sonority's demo project, written for each adaptive technique: files, keys, tempos, lengths, channel and layer maps, decision points, hooks and bridges."
+description: "The original music in Cadence's demo project, written for each adaptive technique: files, keys, tempos, lengths, channel and layer maps, decision points, hooks and bridges."
 icon: "music"
 ---
 
-Adaptive music is easiest to learn from music that was *written* to be adaptive. The demo project includes a small original score, composed for Sonority, with one piece per technique: an iMUSE-style town suite, a layered overworld with a battle variation, a dungeon driven by a tension parameter, and four stingers. Everything is in `Assets/Sonority Demos/Music`, plays through the built-in General MIDI synth, and is free to study, take apart and reuse.
+Adaptive music is easiest to learn from music that was *written* to be adaptive. The demo project includes a small original score, composed for Cadence, with one piece per technique: an iMUSE-style town suite, a layered overworld with a battle variation, a dungeon driven by a tension parameter, and four stingers. Everything is in `Assets/Cadence Demos/Music`, plays through the built-in General MIDI synth, and is free to study, take apart and reuse.
 
 <Columns cols={2}>
   <Card title="Saltwind Town" icon="sailboat" href="#saltwind-town">
@@ -42,7 +42,7 @@ The ready-to-use prefabs in `Prefabs/`:
 | **Overworld Stem Music** | `StemMusicPlayer`: Overworld Stems with the Overworld States profile. |
 | **Music System** | A `MusicDirector` with the four players above (overworld layered, overworld stems, town, dungeon), a `StingerPlayer`, a `MusicClock`, the four stingers and the **Music Bus**. |
 
-The MIDI players use the **GM Synth** asset: a `SoundFontSynthesizerAsset` with no SoundFont assigned, so it plays the procedural [Sonority GM](/synthesizers/soundfont/sonority-gm) bank, with reverb and chorus turned up a little.
+The MIDI players use the **GM Synth** asset: a `SoundFontSynthesizerAsset` with no SoundFont assigned, so it plays the procedural [Cadence GM](/synthesizers/soundfont/cadence-gm) bank, with reverb and chorus turned up a little.
 
 ## Saltwind Town
 
@@ -195,6 +195,6 @@ Four short one-shots in the overworld's key family at 120 BPM, each a `MidiFileA
 
 ## How they were made
 
-The compositions are written in C# with [`MidiBuilder`](/midi/midi-builder) (chord symbols, melody notation and drum step patterns), in `Tools/dotnet/CoreTests/Music/Compositions` of the Sonority repository. A test builds every song, checks that looping songs loop on bar lines and have decision points, writes the `.mid` files into the demo folder, renders the stems through the Sonority GM bank, and renders scripted walkthroughs (for example a two-minute tour of Saltwind Town arming every hook and visiting every location) to verify that transitions land where they should. It's a good template for composing your own adaptive music in code; see [Compose music in code](/cookbook/compose-in-code).
+The compositions are written in C# with [`MidiBuilder`](/midi/midi-builder) (chord symbols, melody notation and drum step patterns), in `Tools/dotnet/CoreTests/Music/Compositions` of the Cadence repository. A test builds every song, checks that looping songs loop on bar lines and have decision points, writes the `.mid` files into the demo folder, renders the stems through the Cadence GM bank, and renders scripted walkthroughs (for example a two-minute tour of Saltwind Town arming every hook and visiting every location) to verify that transitions land where they should. It's a good template for composing your own adaptive music in code; see [Compose music in code](/cookbook/compose-in-code).
 
-In the demo project, **Window > Sonority > Demos > Rebuild Music Demo Assets** regenerates the song, profile, stem-set, stinger and prefab assets from these files, and **Validate Music Demo Assets** checks them.
+In the demo project, **Window > Cadence > Demos > Rebuild Music Demo Assets** regenerates the song, profile, stem-set, stinger and prefab assets from these files, and **Validate Music Demo Assets** checks them.

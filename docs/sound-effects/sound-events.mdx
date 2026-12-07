@@ -4,7 +4,7 @@ description: "Design reusable SoundEvent assets: clip selection modes, pitch and
 icon: "file-audio"
 ---
 
-A `SoundEvent` is the unit of sound design in Sonority: a ScriptableObject that wraps one or more AudioClips with everything needed to make them feel alive and stay under control. Designers tweak sound events in the Inspector; code and the event bus just say "play this".
+A `SoundEvent` is the unit of sound design in Cadence: a ScriptableObject that wraps one or more AudioClips with everything needed to make them feel alive and stay under control. Designers tweak sound events in the Inspector; code and the event bus just say "play this".
 
 ```csharp
 [SerializeField] SoundEvent explosion;
@@ -21,7 +21,7 @@ void Explode() => explosion.Play(transform.position);
         In the Project window, select one or more AudioClips (or [Sfxr Clips](/sound-effects/sfx-generator)) that are variations of the same sound, for example `footstep_grass_01` to `footstep_grass_06`.
       </Step>
       <Step title="Create the event">
-        Right-click and choose **Create > Sonority > Sound Event From Selected Clips**. Sonority creates one sound event next to the first clip, named after the clips' common prefix (`footstep_grass.asset`), with every clip as an entry.
+        Right-click and choose **Create > Cadence > Sound Event From Selected Clips**. Cadence creates one sound event next to the first clip, named after the clips' common prefix (`footstep_grass.asset`), with every clip as an entry.
       </Step>
       <Step title="Check the smart defaults">
         With more than one clip, the pitch range is preset to **0.96 to 1.04** for instant variation. If any clip is stereo, the event is set to **2D**, because Unity can't spatialize stereo clips properly.
@@ -29,10 +29,10 @@ void Explode() => explosion.Play(transform.position);
     </Steps>
   </Tab>
   <Tab title="Empty event">
-    Choose **Create > Sonority > Sound Event** in the Project window, then drag AudioClips or Sfxr Clips onto the **Clips** list in the Inspector. Each dropped clip becomes an entry with weight 1.
+    Choose **Create > Cadence > Sound Event** in the Project window, then drag AudioClips or Sfxr Clips onto the **Clips** list in the Inspector. Each dropped clip becomes an entry with weight 1.
   </Tab>
   <Tab title="From the SFX Generator">
-    In **Window > Sonority > SFX Generator**, use **Export > WAV File + Sound Event…** or **Export > Sfxr Clip Asset + Sound Event…** to save a generated sound and a ready-to-play 2D sound event in one go. See [Procedural SFX generator](/sound-effects/sfx-generator).
+    In **Window > Cadence > SFX Generator**, use **Export > WAV File + Sound Event…** or **Export > Sfxr Clip Asset + Sound Event…** to save a generated sound and a ready-to-play 2D sound event in one go. See [Procedural SFX generator](/sound-effects/sfx-generator).
   </Tab>
 </Tabs>
 
@@ -145,7 +145,7 @@ An instance stopped by the limit fades out over the Sound Manager's **Steal Fade
 
 ### Priority
 
-Priority only matters when **all** of the Sound Manager's voices are busy. A new sound can take a voice from a sound with the **same or lower** priority, never from a higher one; see [Voices and priorities](/sound-effects/voices-and-priorities) for the full decision. Sonority also maps priority onto the pooled `AudioSource.priority` (100 becomes Unity priority 0, the most important), so Unity's own voice virtualization agrees with yours.
+Priority only matters when **all** of the Sound Manager's voices are busy. A new sound can take a voice from a sound with the **same or lower** priority, never from a higher one; see [Voices and priorities](/sound-effects/voices-and-priorities) for the full decision. Cadence also maps priority onto the pooled `AudioSource.priority` (100 becomes Unity priority 0, the most important), so Unity's own voice virtualization agrees with yours.
 
 | Typical priority | Sounds |
 | --- | --- |
@@ -188,7 +188,7 @@ A sound is only positioned in 3D when the event is 3D **and** you play it with a
 `SoundEvent` has convenience methods that forward to the [Sound Manager](/sound-effects/playing-sounds):
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class Turret : MonoBehaviour

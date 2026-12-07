@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.LA;
 using Xunit;
 using Xunit.Abstractions;
-using static StefanWebb.Sound.Tests.LA.LATestUtil;
+using static StefanWebb.Cadence.Tests.LA.LATestUtil;
 
-namespace StefanWebb.Sound.Tests.LA
+namespace StefanWebb.Cadence.Tests.LA
 {
     /// <summary>Renders an original demo passage and checks real-time properties.</summary>
     public class LADemoTests
@@ -64,7 +64,7 @@ namespace StefanWebb.Sound.Tests.LA
 
             At(0, s =>
             {
-                s.ProcessSysEx(LASysEx.DisplayMessage(" Sonority LA demo"));
+                s.ProcessSysEx(LASysEx.DisplayMessage(" Cadence LA demo"));
                 s.ProcessSysEx(LASysEx.Reverb(LAReverbMode.Hall, 4, 4));
                 // Like a game's setup file: share the 32 partials out to suit the arrangement.
                 s.ProcessSysEx(LASysEx.PartialReserve(new byte[] { 6, 3, 6, 5, 6, 1, 1, 0, 4 }));

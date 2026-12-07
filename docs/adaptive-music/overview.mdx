@@ -1,11 +1,11 @@
 ---
 title: "Adaptive music overview"
 sidebarTitle: "Overview"
-description: "A tour of Sonority's adaptive music systems: interactive MIDI, layered MIDI, stem music, stingers, the beat clock and music notification events, and how to choose between them."
+description: "A tour of Cadence's adaptive music systems: interactive MIDI, layered MIDI, stem music, stingers, the beat clock and music notification events, and how to choose between them."
 icon: "compass"
 ---
 
-Sonority gives you several ways to make a score follow the game, from iMUSE-style interactive MIDI to stem-based layering of recorded audio. They are separate systems with a shared foundation, so you can start with the simplest one that fits and combine them as your game grows.
+Cadence gives you several ways to make a score follow the game, from iMUSE-style interactive MIDI to stem-based layering of recorded audio. They are separate systems with a shared foundation, so you can start with the simplest one that fits and combine them as your game grows.
 
 <Callout icon="lightbulb">
   New to adaptive music? Read [From iMUSE to Ocarina](/adaptive-music/from-imuse-to-ocarina) first. It explains horizontal re-sequencing, vertical layering and musical transitions, the ideas every system on this page is built from.
@@ -43,7 +43,7 @@ Each system is a component you can use on its own. The **Music Director** puts t
 
 All of the music systems sit on two shared pieces of machinery:
 
-- **The sequencer.** Interactive MIDI and layered MIDI are both driven by Sonority's [sample-accurate sequencer](/midi/sequencer). It already knows about tempo maps, loop points, seeking with controller chase, and per-channel mute, solo and fades, so the adaptive layer only has to decide *what* to do and *when*.
+- **The sequencer.** Interactive MIDI and layered MIDI are both driven by Cadence's [sample-accurate sequencer](/midi/sequencer). It already knows about tempo maps, loop points, seeking with controller chase, and per-channel mute, solo and fades, so the adaptive layer only has to decide *what* to do and *when*.
 - **The DSP clock.** Time is measured on the audio thread in samples, not in frames. MIDI transitions happen at an exact sample inside the sequencer, and stems and stingers are scheduled on Unity's DSP clock with `PlayScheduled`, so changes land on the beat whether the game is running at 30 or 240 frames per second.
 
 ```mermaid
@@ -67,7 +67,7 @@ Because everything shares the same notion of musical time, a stinger can be quan
 
 ## MIDI or stems?
 
-The biggest decision is whether your score is **sequenced** (MIDI played by one of Sonority's synthesizers) or **recorded** (AudioClip stems). Both are fully adaptive; they trade off differently.
+The biggest decision is whether your score is **sequenced** (MIDI played by one of Cadence's synthesizers) or **recorded** (AudioClip stems). Both are fully adaptive; they trade off differently.
 
 | | MIDI (interactive and layered) | Stems (AudioClips) |
 | --- | --- | --- |
@@ -163,7 +163,7 @@ flowchart LR
 
 <Steps>
   <Step title="Add the director">
-    **Add Component > Sonority > Music > Music Director** on a persistent GameObject (the demo's `Prefabs/Music System.prefab` is a ready-made one with four players, a Stinger Player, a Music Clock and the four demo stingers).
+    **Add Component > Cadence > Music > Music Director** on a persistent GameObject (the demo's `Prefabs/Music System.prefab` is a ready-made one with four players, a Stinger Player, a Music Clock and the four demo stingers).
   </Step>
   <Step title="Assign the music bus">
     Set **Music Bus** to your Music [`SoundBus`](/sound-effects/buses-and-ducking). Every player's output goes through it, so the player's music volume setting, mute and ducking (for example Voice ducking Music) apply to all music, MIDI and stems alike.
@@ -226,12 +226,12 @@ MusicDirector.Instance.SwitchTo(2);                       // or by index in Play
 A [Music Event Bridge](/events/music-events#adaptive-music-events) on the same GameObject turns these into event-bus notifications.
 
 <Note>
-  For MIDI players the director routes output by adding a **Sound Bus Routing** component next to the `MidiPlayer`. Leave the `MidiPlayer`'s own **Bus** field empty on players the director manages, or the bus volume would apply twice (Sonority logs a warning if it does).
+  For MIDI players the director routes output by adding a **Sound Bus Routing** component next to the `MidiPlayer`. Leave the `MidiPlayer`'s own **Bus** field empty on players the director manages, or the bus volume would apply twice (Cadence logs a warning if it does).
 </Note>
 
 ## Debugging adaptive music
 
-**Window > Sonority > Music Debugger** works with every player in the scene. In Play Mode it shows each player's cue or segment, state and the pending transition (and when it will happen), the musical position with a beat indicator, every state (click to set the base, toggle to stack an overlay), every cue (click to request it), live layer bars with their targets, parameter sliders, hooks with **Arm** and **Clear** buttons, named commands and the command queue, all 16 MIDI parts with volume, transposition, program and level meters, the director's stingers, and a log of recent markers and changes. It's the fastest way to hear every combination your score allows.
+**Window > Cadence > Music Debugger** works with every player in the scene. In Play Mode it shows each player's cue or segment, state and the pending transition (and when it will happen), the musical position with a beat indicator, every state (click to set the base, toggle to stack an overlay), every cue (click to request it), live layer bars with their targets, parameter sliders, hooks with **Arm** and **Clear** buttons, named commands and the command queue, all 16 MIDI parts with volume, transposition, program and level meters, the director's stingers, and a log of recent markers and changes. It's the fastest way to hear every combination your score allows.
 
 ## Next steps
 

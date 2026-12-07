@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9aba7e7ee3ebd4e5788a449a92a9836c, type: 3}
+  m_Name: Crystal 1
+  m_EditorClassIdentifier: StefanWebb.Cadence::StefanWebb.Cadence.SfxrClipAsset
+  parameters:
+    waveType: 4
+    attackTime: 0.062448025
+    sustainTime: 0.3855607
+    sustainPunch: 0
+    decayTime: 0.36795974
+    startFrequency: 0.34012312
+    minFrequency: 0
+    slide: 0.041132912
+    deltaSlide: 0
+    vibratoDepth: 0.20964648
+    vibratoSpeed: 0.4645556
+    arpeggioMod: 0.37617528
+    arpeggioSpeed: 0.7760048
+    squareDuty: 0
+    dutySweep: 0
+    repeatSpeed: 0.46696633
+    phaserOffset: 0.21097344
+    phaserSweep: -0.101898074
+    lowPassCutoff: 1
+    lowPassSweep: 0
+    lowPassResonance: 0
+    highPassCutoff: 0
+    highPassSweep: 0
+    volume: 0.45
+    seed: 1946064373
+  sampleRate: 44100
+  generateOnLoad: 1

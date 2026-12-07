@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using StefanWebb.Sound.Midi;
+using StefanWebb.Cadence.Midi;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Midi
+namespace StefanWebb.Cadence.Tests.Midi
 {
     public class MidiFileTests
     {

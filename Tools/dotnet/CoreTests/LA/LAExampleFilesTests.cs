@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.LA;
 using Xunit;
-using static StefanWebb.Sound.Tests.LA.LATestUtil;
+using static StefanWebb.Cadence.Tests.LA.LATestUtil;
 
-namespace StefanWebb.Sound.Tests.LA
+namespace StefanWebb.Cadence.Tests.LA
 {
     /// <summary>
     /// Builds the example .syx files shipped in SoundBanks/LA (written to Tools/out; copy them over
@@ -14,7 +14,7 @@ namespace StefanWebb.Sound.Tests.LA
     /// </summary>
     public class LAExampleFilesTests
     {
-        private static string SoundBankDir => Path.GetFullPath(Path.Combine(TestUtil.OutDir, "../../Packages/com.stefanwebb.sound/SoundBanks/LA"));
+        private static string SoundBankDir => Path.GetFullPath(Path.Combine(TestUtil.OutDir, "../../Packages/com.stefanwebb.cadence/SoundBanks/LA"));
 
         /// <summary>A game-style MT-32 initialisation file: system setup, custom timbres, patches, rhythm keys, message.</summary>
         public static List<byte[]> BuildExampleSetup()
@@ -59,14 +59,14 @@ namespace StefanWebb.Sound.Tests.LA
             // Sound effects on spare rhythm keys, as games did: key 86 = Laser, key 87 = Thunder.
             list.Add(LASysEx.RhythmKey(86, new LARhythmKey(2, 90, 7, true)));
             list.Add(LASysEx.RhythmKey(87, new LARhythmKey(3, 100, 7, true)));
-            list.Add(LASysEx.DisplayMessage("Sonority example   "));
+            list.Add(LASysEx.DisplayMessage("Cadence example   "));
             return list;
         }
 
         public static Dictionary<string, byte[]> BuildAll() => new Dictionary<string, byte[]>
         {
             ["LA Example Setup.syx"] = LASysEx.Concat(BuildExampleSetup()),
-            ["LA Display Hello.syx"] = LASysEx.DisplayMessage("Hello from Sonority!"),
+            ["LA Display Hello.syx"] = LASysEx.DisplayMessage("Hello from Cadence!"),
             ["LA All Parameters Reset.syx"] = LASysEx.AllParametersReset(),
         };
 
@@ -88,7 +88,7 @@ namespace StefanWebb.Sound.Tests.LA
             var s = Create(x => { foreach (var m in BuildExampleSetup()) x.StartupMessages.Add(m); });
             Assert.Equal(0, s.ChecksumErrorCount);
             Assert.Equal(LAReverbMode.Hall, s.ReverbMode);
-            Assert.StartsWith("Sonority example", s.DisplayText);
+            Assert.StartsWith("Cadence example", s.DisplayText);
             s.ProcessMidiMessage(MidiMessage.ProgramChange(1, 124));
             Assert.Equal("SpaceBass", s.GetPartTimbreName(0));
             Note(s, 1, 40);

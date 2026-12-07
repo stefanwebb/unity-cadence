@@ -1,11 +1,11 @@
 using System;
 using System.IO;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.DX7;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.DX7
+namespace StefanWebb.Cadence.Tests.DX7
 {
     public class DX7BuiltInBankTests
     {
@@ -15,7 +15,7 @@ namespace StefanWebb.Sound.Tests.DX7
         public DX7BuiltInBankTests(ITestOutputHelper output) { _out = output; }
 
         private static string PackageRoot =>
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../Packages/com.stefanwebb.sound"));
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../Packages/com.stefanwebb.cadence"));
 
         [Fact]
         public void BuiltInBanks_AreValidBulkDumpsMatchingTheSyxFiles()
@@ -39,7 +39,7 @@ namespace StefanWebb.Sound.Tests.DX7
         [Fact]
         public void BuiltInBanks_MatchTheDesignSource()
         {
-            var defs = new[] { SonorityBankDesign.Bank1(), SonorityBankDesign.Bank2() };
+            var defs = new[] { CadenceBankDesign.Bank1(), CadenceBankDesign.Bank2() };
             for (var b = 0; b < 2; b++)
             {
                 var bank = DX7BuiltInBanks.Create(b);
@@ -218,7 +218,7 @@ namespace StefanWebb.Sound.Tests.DX7
                 for (var v = 0; v < 32; v++)
                 {
                     s.ProcessMidiMessage(MidiMessage.ProgramChange(0, v));
-                    var perc = SonorityBankDesign.Percussive.Contains(bank.Voices[v].Name);
+                    var perc = CadenceBankDesign.Percussive.Contains(bank.Voices[v].Name);
                     int[] notes = perc ? new[] { 48, 55, 60, 67 } : new[] { 48, 52, 55, 60, 64, 67, 72 };
                     var step = perc ? 0.35 : 0.18;
                     var (ol, or) = TestUtil.Render(s, notes.Length * step + 1.6, 480, pos =>

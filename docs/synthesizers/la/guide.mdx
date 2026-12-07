@@ -62,7 +62,7 @@ export const ReserveBar = () => {
   );
 };
 
-The LA-like synthesizer is an original synth in the Linear Arithmetic style. It is MT-32-compatible at the MIDI and SysEx level but not sound-accurate: it doesn't sound like the hardware. It models how an MT-32-class module works: partials, structures, a shared pool of 32 partials, eight melodic parts plus a rhythm part, a built-in reverb and a 20-character display. It uses no ROM data. Its 128 preset timbres carry the standard MT-32 instrument names, but every sound is an original design playing a PCM bank that Sonority generates in code. It accepts MT-32-format SysEx (Roland model ID `16h`, the same address map), the messages late-80s adventure games sent, so a game can upload its own timbres, set up the rhythm kit and print messages on the display.
+The LA-like synthesizer is an original synth in the Linear Arithmetic style. It is MT-32-compatible at the MIDI and SysEx level but not sound-accurate: it doesn't sound like the hardware. It models how an MT-32-class module works: partials, structures, a shared pool of 32 partials, eight melodic parts plus a rhythm part, a built-in reverb and a 20-character display. It uses no ROM data. Its 128 preset timbres carry the standard MT-32 instrument names, but every sound is an original design playing a PCM bank that Cadence generates in code. It accepts MT-32-format SysEx (Roland model ID `16h`, the same address map), the messages late-80s adventure games sent, so a game can upload its own timbres, set up the rhythm kit and print messages on the display.
 
 If you're new to LA synthesis, read [Linear Arithmetic synthesis](/synthesizers/la/la-synthesis) first. This page is the practical guide.
 
@@ -70,7 +70,7 @@ If you're new to LA synthesis, read [Linear Arithmetic synthesis](/synthesizers/
   Want the sound of the real hardware? The [MT-32 (Munt) add-on](/synthesizers/munt) emulates the MT-32 using ROM images you supply. The LA-like synth needs no ROMs and runs anywhere, but it's its own instrument.
 </Info>
 
-<Lcd text="Sonority LA Synth" caption="The default power-up message. After 1.5 seconds the display switches to the status line." />
+<Lcd text="Cadence LA Synth" caption="The default power-up message. After 1.5 seconds the display switches to the status line." />
 
 ## At a glance
 
@@ -85,13 +85,13 @@ If you're new to LA synthesis, read [Linear Arithmetic synthesis](/synthesizers/
 | Reverb | Room, Hall, Plate and Tap delay, each with time 0–7 and level 0–7 |
 | SysEx | Roland DT1 (data set) and RQ1 (request), model ID `16h`, device ID `10h` by default |
 | Display | 20 characters: power-up message, status line, SysEx messages and error notices |
-| Namespace | `StefanWebb.Sound.Synths.LA` (engine), `StefanWebb.Sound` (Unity components) |
+| Namespace | `StefanWebb.Cadence.Synths.LA` (engine), `StefanWebb.Cadence` (Unity components) |
 
 ## Create the synthesizer asset
 
 <Steps>
   <Step title="Create the asset" icon="file-plus">
-    In the Project window choose **Create → Sonority → Synthesizers → LA-like**. Unity creates `LA-like Synth.asset`, an `LASynthesizerAsset`. The package also ships a ready-made one at `Packages/com.stefanwebb.sound/SoundBanks/LA/LA-like Synth.asset` with the default settings.
+    In the Project window choose **Create → Cadence → Synthesizers → LA-like**. Unity creates `LA-like Synth.asset`, an `LASynthesizerAsset`. The package also ships a ready-made one at `Packages/com.stefanwebb.cadence/SoundBanks/LA/LA-like Synth.asset` with the default settings.
   </Step>
   <Step title="Assign it to a player" icon="play">
     Drag the asset into the **Synthesizer** field of a [MIDI Player](/midi/midi-player) to play songs through it, or of a [Synthesizer Source](/midi/synthesizer-source) to play notes from code. To use it for only some channels of a song, add it as a [channel override](/midi/channel-routing) instead.
@@ -116,7 +116,7 @@ If you're new to LA synthesis, read [Linear Arithmetic synthesis](/synthesizers/
 | **Reverb Level** | `int` 0–7 | `3` | Reverb level at reset. 0 turns the reverb off. |
 | **Master Volume** | `int` 0–100 | `100` | The master volume (system area) at reset. SysEx in the music may change it. |
 | **Output Gain** | `float` 0–2 | `1` | Linear gain applied after the synthesizer. SysEx can't change it. |
-| **Power Up Message** | `string` | `Sonority LA Synth` | Shown on the LCD after a reset (up to 20 characters). |
+| **Power Up Message** | `string` | `Cadence LA Synth` | Shown on the LCD after a reset (up to 20 characters). |
 | **Device Id** | `int` 0–127 | `16` | The SysEx device ID the unit answers to. 16 (`10h`) is the MT-32 default. |
 | **Accept Any Device Id** | `bool` | off | Accept MT-32 SysEx addressed to any device ID. Handy for files authored for a unit set to another ID. |
 | **Gm Pan Direction** | `bool` | off | Use the General MIDI direction for CC 10 (0 = left). The original maps CC 10 straight onto its panpot, where 0 is **right**. |
@@ -130,7 +130,7 @@ The **Reverb Mode** to **Master Volume** fields are under a *Defaults at reset* 
 <Tabs>
   <Tab title="MIDI Player" icon="play">
     ```csharp TitleMusic.cs
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
 
     public class TitleMusic : MonoBehaviour
@@ -150,7 +150,7 @@ The **Reverb Mode** to **Master Volume** fields are under a *Defaults at reset* 
   <Tab title="Synthesizer Source" icon="keyboard-music">
     ```csharp LAChime.cs
     using System.Collections;
-    using StefanWebb.Sound;
+    using StefanWebb.Cadence;
     using UnityEngine;
 
     // Put a SynthesizerSource with the LA-like asset on the same GameObject.
@@ -177,8 +177,8 @@ The **Reverb Mode** to **Master Volume** fields are under a *Defaults at reset* 
   </Tab>
   <Tab title="Core engine (no Unity)" icon="box">
     ```csharp OfflineRender.cs
-    using StefanWebb.Sound.Midi;
-    using StefanWebb.Sound.Synths.LA;
+    using StefanWebb.Cadence.Midi;
+    using StefanWebb.Cadence.Synths.LA;
 
     public static class OfflineRender
     {
@@ -281,7 +281,7 @@ In code these are the constants of `LAStructure` (`SS`, `SRingS`, `PS`, `PRingS`
 `LATimbre` and `LAPartialParams` wrap the 246-byte layout with setters that take musical values. Start from a preset or from scratch, then send it to the synth (see [uploading a custom timbre](/synthesizers/la/sysex-and-display#upload-a-custom-timbre)):
 
 ```csharp DarkBrass.cs
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Synths.LA;
 
 public static class DarkBrass
 {
@@ -353,7 +353,7 @@ The MT-32 predates General MIDI, and the LA-like synth follows its layout: the p
     Channels 9 and 11–16 have no part. Route them to another synth with a [channel override](/midi/channel-routing), for example to the [SoundFont sampler](/synthesizers/soundfont/guide).
   </Tab>
   <Tab title="Use a GM synth" icon="library">
-    For music written for General MIDI, the [SoundFont sampler](/synthesizers/soundfont/guide) with the built-in Sonority GM bank is the faithful choice. Keep the LA synth for music written for it, where custom timbres, the rhythm map and the partial budget are part of the composition.
+    For music written for General MIDI, the [SoundFont sampler](/synthesizers/soundfont/guide) with the built-in Cadence GM bank is the faithful choice. Keep the LA synth for music written for it, where custom timbres, the rhythm map and the partial budget are part of the composition.
   </Tab>
 </Tabs>
 
@@ -385,8 +385,8 @@ Stolen notes fade out over about 3 ms instead of clicking, and stop counting aga
 Set the reserve over SysEx to match your arrangement:
 
 ```csharp PartialBudget.cs
-using StefanWebb.Sound;
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence;
+using StefanWebb.Cadence.Synths.LA;
 using UnityEngine;
 
 public class PartialBudget : MonoBehaviour
@@ -461,7 +461,7 @@ The asset's Inspector is a small control panel for the synth:
 
 ### The Timbre Editor
 
-Open **Window → Sonority → LA Timbre Editor** (or the button in the Inspector). It edits one timbre at a time:
+Open **Window → Cadence → LA Timbre Editor** (or the button in the Inspector). It edits one timbre at a time:
 
 <Steps>
   <Step title="Load a starting point">
@@ -488,7 +488,7 @@ Open **Window → Sonority → LA Timbre Editor** (or the button in the Inspecto
     The rhythm key map covers keys 24–108 (the original stops at 87), and there are 46 rhythm timbres. R-1 to R-30 follow the order of the drums on the original's default key map, so game rhythm setups that refer to them pick a similar sound; R-31 onward are extras.
   </Accordion>
   <Accordion title="No receive buffer to overflow" icon="gauge">
-    The original could fail with a buffer overflow if SysEx arrived too fast, so games paced their uploads. Sonority applies queued messages in order at the start of the next audio block, so no pacing is needed.
+    The original could fail with a buffer overflow if SysEx arrived too fast, so games paced their uploads. Cadence applies queued messages in order at the start of the next audio block, so no pacing is needed.
   </Accordion>
   <Accordion title="Structure 13 is a stereo synth pair" icon="split">
     The thirteenth structure sends the first partial left and the second right.

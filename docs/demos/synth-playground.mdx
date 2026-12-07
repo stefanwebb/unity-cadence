@@ -1,11 +1,11 @@
 ---
 title: "Synth Playground"
 sidebarTitle: "Synth Playground"
-description: "Play every Sonority synthesizer from your computer keyboard and look inside: DX7 algorithms and envelopes, the LA-like synth's LCD and partial meter, OPL operators, chip macros, the SoundFont drum map and the reference sine synth."
+description: "Play every Cadence synthesizer from your computer keyboard and look inside: DX7 algorithms and envelopes, the LA-like synth's LCD and partial meter, OPL operators, chip macros, the SoundFont drum map and the reference sine synth."
 icon: "keyboard-music"
 ---
 
-The Synth Playground turns your computer keyboard into a synthesizer keyboard for each of Sonority's six engines. Every engine has its own page that shows how it works while you play. The DX7 page shows the operator algorithm and envelopes. The LA-like page has a big amber LCD and a 32-partial meter. The OPL and chip pages show their hardware channel limits, and the SoundFont page has a drum map. An oscilloscope and a spectrum show what you're hearing.
+The Synth Playground turns your computer keyboard into a synthesizer keyboard for each of Cadence's six engines. Every engine has its own page that shows how it works while you play. The DX7 page shows the operator algorithm and envelopes. The LA-like page has a big amber LCD and a 32-partial meter. The OPL and chip pages show their hardware channel limits, and the SoundFont page has a drum map. An oscilloscope and a spectrum show what you're hearing.
 
 <Frame caption="The Synth Playground on the DX7 page: the patch browser on the left, the algorithm diagram and six operator envelopes in the middle, the playable keyboard below, and the scope and spectrum on the right.">
   <img src="/images/demos/synth-playground-dx7.jpg" alt="Synth Playground showing a DX7 patch list, an FM algorithm diagram, six operator envelope graphs and an on-screen piano keyboard" />
@@ -30,13 +30,13 @@ The Synth Playground turns your computer keyboard into a synthesizer keyboard fo
     Frame macros, hardware voice limits and console output filters.
   </Card>
   <Card title="SoundFont sampler" icon="library" href="/synthesizers/soundfont/guide">
-    The Sonority GM bank: 128 programs and 8 drum kits, every sample generated in code.
+    The Cadence GM bank: 128 programs and 8 drum kits, every sample generated in code.
   </Card>
 </Columns>
 
 ## Open and play
 
-Open `Assets/Sonority Demos/Scenes/Synth Playground.unity` and press **Play**, or click **Synth Playground** in the [demo hub](/demos/overview). It opens on the DX7. Click **▶ Demo phrase** to hear a short phrase written for the current engine, or start playing.
+Open `Assets/Cadence Demos/Scenes/Synth Playground.unity` and press **Play**, or click **Synth Playground** in the [demo hub](/demos/overview). It opens on the DX7. Click **▶ Demo phrase** to hear a short phrase written for the current engine, or start playing.
 
 ## Controls
 
@@ -64,7 +64,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
       <img src="/images/demos/synth-playground-dx7.jpg" alt="DX7 page with an algorithm diagram and operator envelopes" />
     </Frame>
 
-    A six-operator FM synth in the style of the DX7, with **64 original patches** in two 32-voice banks, *Sonority FM 1* and *Sonority FM 2*. Pick a patch and the page shows:
+    A six-operator FM synth in the style of the DX7, with **64 original patches** in two 32-voice banks, *Cadence FM 1* and *Cadence FM 2*. Pick a patch and the page shows:
 
     - The **algorithm diagram**. Amber operators are carriers, which you hear. Violet operators are modulators, and the orange loop is feedback.
     - **Algorithm** (1 to 32), **Feedback** (0 to 7) and **LFO pitch** sliders.
@@ -80,7 +80,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
     An original LA-style synth, MT-32-compatible at the MIDI and SysEx level (but not sound-accurate), played on **part 1, MIDI channel 2**, the MT-32's standard mapping. The page shows:
 
     - The **front-panel LCD**, drawn large, with a light for each of the 8 parts and the rhythm part. **Green / amber LCD** switches the backlight colour.
-    - **Display messages**: *Insert Disk 2*, *Loading...*, *Game saved.*, *Thank you for playing* and *Sonority LA Synth*, or type up to 20 characters of your own and click **Send**. Each one is a Roland SysEx message to address `20 00 00`.
+    - **Display messages**: *Insert Disk 2*, *Loading...*, *Game saved.*, *Thank you for playing* and *Cadence LA Synth*, or type up to 20 characters of your own and click **Send**. Each one is a Roland SysEx message to address `20 00 00`.
     - **Load LA Example Setup.syx** uploads a game-style setup. It sets Hall reverb and partial reserves, puts four custom timbres (*SpaceBass*, *GlassPad*, *Laser*, *Thunder*) on programs 125 to 128, and adds two sound effects to rhythm keys. **FX: Laser (key 86)** and **FX: Thunder (key 87)** play them. **All parameters reset** puts everything back.
     - The **partial meter**. Each note uses 1 to 4 of the 32 partials. When you run out, notes get dropped, and the **Dropped notes** counter goes up.
   </Tab>
@@ -113,7 +113,7 @@ The keyboard bar also has **Oct -** and **Oct +** buttons and a **Velocity** sli
       <img src="/images/demos/synth-playground-soundfont.jpg" alt="SoundFont page with General MIDI programs and a drum map" />
     </Frame>
 
-    The SoundFont 2 sampler playing the **Sonority GM** bank. Every sample in it was generated procedurally in code, and it's a real `.sf2` file that you can open in any SoundFont editor.
+    The SoundFont 2 sampler playing the **Cadence GM** bank. Every sample in it was generated procedurally in code, and it's a real `.sf2` file that you can open in any SoundFont editor.
 
     - The browser lists the **128 General MIDI programs**, grouped by family, followed by **8 drum kits** on channel 10: Standard, Room, Power, Electronic, Analog, Jazz, Brush and Orchestra.
     - When you pick a kit, your keys play channel 10 instead. The **drum map** buttons play each General MIDI drum sound from key 35 to key 81.
@@ -203,7 +203,7 @@ private void TweakOp(int op, DX7OperatorParam param, int value)
 
 ### Talking to the LA-like synth
 
-Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.sound/SoundBanks/LA/LA Example Setup.syx`:
+Display messages and the setup file are SysEx sent through the same source. The setup is a `SysExAsset` loaded from `Packages/com.stefanwebb.cadence/SoundBanks/LA/LA Example Setup.syx`:
 
 ```csharp Scripts/Synth/LAPanel.cs
 private void Show(string text)

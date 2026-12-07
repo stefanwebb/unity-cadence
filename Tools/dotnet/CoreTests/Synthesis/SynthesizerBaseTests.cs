@@ -1,8 +1,8 @@
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synthesis;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synthesis;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.Synthesis
+namespace StefanWebb.Cadence.Tests.Synthesis
 {
     public class SynthesizerBaseTests
     {

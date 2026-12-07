@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.SoundFont;
-using GeneralMidi = StefanWebb.Sound.Synths.SoundFont.GeneralMidi;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.SoundFont;
+using GeneralMidi = StefanWebb.Cadence.Synths.SoundFont.GeneralMidi;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace StefanWebb.Sound.Tests.SoundFont
+namespace StefanWebb.Cadence.Tests.SoundFont
 {
     public class ProceduralBankTests
     {

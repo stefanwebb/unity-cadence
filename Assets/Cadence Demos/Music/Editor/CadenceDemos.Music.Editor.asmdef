@@ -1,0 +1,19 @@
+{
+    "name": "CadenceDemos.Music.Editor",
+    "rootNamespace": "StefanWebb.Cadence.Demos",
+    "references": [
+        "StefanWebb.Cadence.Core",
+        "StefanWebb.Cadence"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

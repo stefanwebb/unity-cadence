@@ -8,7 +8,7 @@ The Voice Monitor window shows what the sound system is doing right now: which v
 
 ## Opening the monitor
 
-Choose **Window > Sonority > Voice Monitor**, or click **Open Voice Monitor** in the Sound Manager's Inspector during Play mode. Dock it next to the Game view.
+Choose **Window > Cadence > Voice Monitor**, or click **Open Voice Monitor** in the Sound Manager's Inspector during Play mode. Dock it next to the Game view.
 
 - **In Edit mode** it lists your loaded buses with their default volumes and reminds you to enter Play mode.
 - **In Play mode** it refreshes about 15 times per second.
@@ -72,7 +72,7 @@ The monitor shows what *is* playing. A request that was rejected never gets a vo
     - the event is still in its **Cooldown** window,
     - it's at **Max Instances** with **When Limit Reached** = `None`,
     - the pool is full and every voice has a **higher priority**, or the Sound Manager's Steal Policy is `None`,
-    - the event has **no playable clip** (the Console shows `[Sonority] Sound event '…' has no playable clips.` once),
+    - the event has **no playable clip** (the Console shows `[Cadence] Sound event '…' has no playable clips.` once),
     - the code never ran, or ran in Edit mode, or the Sound Manager component is disabled.
   </Accordion>
 </AccordionGroup>

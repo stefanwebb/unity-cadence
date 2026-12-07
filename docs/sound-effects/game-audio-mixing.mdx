@@ -6,7 +6,7 @@ icon: "sliders-horizontal"
 
 A film mix is finished before anyone hears it. A mixing engineer sits with every frame, balances every footstep against every line of dialogue, and prints the result. A game mix is never finished: it is performed live, sixty times a second, by software, from a pool of thousands of possible sounds whose timing is decided by the player.
 
-This page explains the ideas a game audio mixer is built on. None of them are Sonority-specific; they are the shared vocabulary of game audio. At the end you will find how each one maps onto Sonority.
+This page explains the ideas a game audio mixer is built on. None of them are Cadence-specific; they are the shared vocabulary of game audio. At the end you will find how each one maps onto Cadence.
 
 ## Why games need a live mixer
 
@@ -182,21 +182,21 @@ Practical advice:
 - **Limit the master.** A gentle limiter at the very end catches the rare pile-up of explosions without audible clipping. It is a safety net, not a loudness tool.
 - **Measure in context.** Play a typical twenty minutes and measure integrated loudness on the master, rather than normalising individual assets.
 
-## How Sonority does it
+## How Cadence does it
 
-Every idea on this page has a home in Sonority's sound effects system.
+Every idea on this page has a home in Cadence's sound effects system.
 
 | Concept | Where it lives |
 | --- | --- |
 | Clip selection (random, random without repeats, sequential, shuffle), pitch and volume randomization, cooldowns, instance limits, priority, 2D/3D settings | [Sound events](/sound-effects/sound-events) |
-| Pooled voices, global limits and priority-based stealing (Sonority stops a stolen sound rather than virtualizing it; Unity's own virtualization still runs underneath) | [Voices and priorities](/sound-effects/voices-and-priorities) |
+| Pooled voices, global limits and priority-based stealing (Cadence stops a stolen sound rather than virtualizing it; Unity's own virtualization still runs underneath) | [Voices and priorities](/sound-effects/voices-and-priorities) |
 | The Master / Music / SFX / UI / Voice / Ambience hierarchy, ducking rules and persisted player volumes | [Buses and ducking](/sound-effects/buses-and-ducking) |
 | Raycast occlusion with smoothed low-pass and attenuation | [Occlusion](/sound-effects/occlusion) |
 | Seeing all of the above live: active voices, bus levels and ducking | [Voice monitor](/sound-effects/voice-monitor) |
 
 <Columns cols={2}>
   <Card title="Sound effects overview" icon="volume-2" href="/sound-effects/overview">
-    How a sound request flows through Sonority, from gameplay to speakers.
+    How a sound request flows through Cadence, from gameplay to speakers.
   </Card>
   <Card title="Volume settings menu" icon="sliders-horizontal" href="/cookbook/volume-settings-menu">
     A recipe for perceptual sliders bound to buses.

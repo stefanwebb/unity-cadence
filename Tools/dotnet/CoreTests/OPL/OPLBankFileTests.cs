@@ -1,15 +1,15 @@
 using System;
 using System.IO;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synths.OPL;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.OPL
+namespace StefanWebb.Cadence.Tests.OPL
 {
     public class OPLBankFileTests
     {
         private static string BankDir =>
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../Packages/com.stefanwebb.sound/SoundBanks/OPL"));
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../Packages/com.stefanwebb.cadence/SoundBanks/OPL"));
 
         private static OPLInstrument Sample2Op() => OPLInstrument.TwoOp("Test Patch",
             OPLOperatorParams.Make(14, 3, 5, 7, 2, 33, 1, false, 2, true, false, true),
@@ -177,20 +177,20 @@ namespace StefanWebb.Sound.Tests.OPL
 
         /// <summary>
         /// The bank files shipped in SoundBanks/OPL must match the built-in bank. Regenerate with
-        /// SONORITY_WRITE_BANKS=1 dotnet test Tools/dotnet/CoreTests --filter ShippedBankFiles.
+        /// CADENCE_WRITE_BANKS=1 dotnet test Tools/dotnet/CoreTests --filter ShippedBankFiles.
         /// </summary>
         [Fact]
         public void ShippedBankFiles_MatchBuiltInBank()
         {
             var bank = OPLBuiltInBank.Create();
-            var files = new[] { ("SonorityFM-AdLib-GM.op2", OPLBankFile.WriteOp2(bank)), ("SonorityFM-AdLib-GM.wopl", OPLBankFile.WriteWopl(bank)) };
-            var write = Environment.GetEnvironmentVariable("SONORITY_WRITE_BANKS") == "1";
+            var files = new[] { ("CadenceFM-AdLib-GM.op2", OPLBankFile.WriteOp2(bank)), ("CadenceFM-AdLib-GM.wopl", OPLBankFile.WriteWopl(bank)) };
+            var write = Environment.GetEnvironmentVariable("CADENCE_WRITE_BANKS") == "1";
             foreach (var (name, bytes) in files)
             {
                 var path = Path.Combine(BankDir, name);
                 if (write) { Directory.CreateDirectory(BankDir); File.WriteAllBytes(path, bytes); continue; }
-                Assert.True(File.Exists(path), $"{path} missing; regenerate with SONORITY_WRITE_BANKS=1");
-                Assert.True(File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes), $"{name} is stale; regenerate with SONORITY_WRITE_BANKS=1");
+                Assert.True(File.Exists(path), $"{path} missing; regenerate with CADENCE_WRITE_BANKS=1");
+                Assert.True(File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes), $"{name} is stale; regenerate with CADENCE_WRITE_BANKS=1");
                 var loaded = OPLBankFile.Load(File.ReadAllBytes(path), name);
                 loaded.Count(out var mel, out var perc);
                 Assert.Equal(128, mel);

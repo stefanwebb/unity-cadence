@@ -1,0 +1,26 @@
+{
+    "name": "StefanWebb.Cadence.Events",
+    "rootNamespace": "StefanWebb.Cadence.Events",
+    "references": [
+        "StefanWebb.Cadence.Core",
+        "StefanWebb.Cadence",
+        "StefanWebb.Events"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "CADENCE_EVENTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.stefanwebb.events",
+            "expression": "1.0.0",
+            "define": "CADENCE_EVENTS"
+        }
+    ],
+    "noEngineReferences": false
+}

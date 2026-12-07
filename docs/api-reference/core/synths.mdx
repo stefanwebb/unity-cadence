@@ -1,6 +1,6 @@
 ---
 title: "Synthesizer engines"
-description: "Reference for the synthesizer engines in StefanWebb.Sound.Synths.SoundFont, .DX7, .LA, .OPL and .Chip."
+description: "Reference for the synthesizer engines in StefanWebb.Cadence.Synths.SoundFont, .DX7, .LA, .OPL and .Chip."
 icon: "audio-waveform"
 ---
 
@@ -8,26 +8,26 @@ Each synthesizer engine lives in its own namespace in the engine-free core and i
 
 | Namespace | Engine | Unity asset |
 | --- | --- | --- |
-| [`StefanWebb.Sound.Synths.SoundFont`](#soundfont-engine) | SF2/DLS model, reader and writer, sampler, Sonority GM generator | [`SoundFontSynthesizerAsset`](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset), [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset), [`WaveSoundBankAsset`](/api-reference/unity/midi-and-synths#wavesoundbankasset) |
-| [`StefanWebb.Sound.Synths.DX7`](#dx7-engine) | FM engine, voice and bank formats, built-in banks | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) |
-| [`StefanWebb.Sound.Synths.LA`](#la-engine) | LA engine, timbres, address map, SysEx, LCD | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset), [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) |
-| [`StefanWebb.Sound.Synths.OPL`](#opl-engine) | OPL2/OPL3-style FM engine, register-level chip, SBI/IBK/OP2/WOPL banks | `OPLSynthesizerAsset`, `OPLBankAsset` |
-| [`StefanWebb.Sound.Synths.Chip`](#chiptune-engine) | PSG engine, instruments, macros, drum kits | `ChipSynthesizerAsset` |
+| [`StefanWebb.Cadence.Synths.SoundFont`](#soundfont-engine) | SF2/DLS model, reader and writer, sampler, Cadence GM generator | [`SoundFontSynthesizerAsset`](/api-reference/unity/midi-and-synths#soundfontsynthesizerasset), [`SoundFontAsset`](/api-reference/unity/midi-and-synths#soundfontasset), [`WaveSoundBankAsset`](/api-reference/unity/midi-and-synths#wavesoundbankasset) |
+| [`StefanWebb.Cadence.Synths.DX7`](#dx7-engine) | FM engine, voice and bank formats, built-in banks | [`DX7SynthesizerAsset`](/api-reference/unity/midi-and-synths#dx7synthesizerasset) |
+| [`StefanWebb.Cadence.Synths.LA`](#la-engine) | LA engine, timbres, address map, SysEx, LCD | [`LASynthesizerAsset`](/api-reference/unity/midi-and-synths#lasynthesizerasset), [`LADisplay`](/api-reference/unity/midi-and-synths#ladisplay) |
+| [`StefanWebb.Cadence.Synths.OPL`](#opl-engine) | OPL2/OPL3-style FM engine, register-level chip, SBI/IBK/OP2/WOPL banks | `OPLSynthesizerAsset`, `OPLBankAsset` |
+| [`StefanWebb.Cadence.Synths.Chip`](#chiptune-engine) | PSG engine, instruments, macros, drum kits | `ChipSynthesizerAsset` |
 
 All engines follow the [synthesizer contract](/api-reference/core/synthesis#isynthesizer): create, `Initialize(sampleRate)` (may allocate), then call `ProcessMidiMessage`, `ProcessSysEx` and `Render` from one thread without allocating. Loading banks and building instrument sets allocates and belongs on the main thread or in tools.
 
 ## SoundFont engine
 
 ```csharp
-using StefanWebb.Sound.Synths.SoundFont;
+using StefanWebb.Cadence.Synths.SoundFont;
 ```
 
-A real-time SoundFont 2 sampler, an SF2 and DLS object model with reader, builder and writer, and *Sonority GM*, a complete General MIDI bank generated in code. This sampler with the procedural bank is the default synth of `MidiPlayer`, `SynthesizerSource` and stingers when no synthesizer asset is assigned. Guides: [Wavetable synthesis](/synthesizers/soundfont/wavetable-synthesis), [SoundFont guide](/synthesizers/soundfont/guide), [Sonority GM](/synthesizers/soundfont/sonority-gm).
+A real-time SoundFont 2 sampler, an SF2 and DLS object model with reader, builder and writer, and *Cadence GM*, a complete General MIDI bank generated in code. This sampler with the procedural bank is the default synth of `MidiPlayer`, `SynthesizerSource` and stingers when no synthesizer asset is assigned. Guides: [Wavetable synthesis](/synthesizers/soundfont/wavetable-synthesis), [SoundFont guide](/synthesizers/soundfont/guide), [Cadence GM](/synthesizers/soundfont/cadence-gm).
 
 | Type | Kind | Summary |
 | --- | --- | --- |
 | [`SoundFontSynthesizer`](#soundfontsynthesizer) | sealed class | The GM/GS sampler: layered zones, envelopes, LFOs, filter, modulators, reverb and chorus buses. |
-| [`ProceduralGeneralMidiBank`](#proceduralgeneralmidibank) | static class | Generates the original *Sonority GM* bank (128 programs, 8 drum kits). |
+| [`ProceduralGeneralMidiBank`](#proceduralgeneralmidibank) | static class | Generates the original *Cadence GM* bank (128 programs, 8 drum kits). |
 | [`SoundFontFile`](#soundfontfile) | sealed class | The bank object model: presets, instruments, samples, sample data. |
 | [`SoundFontReader`](#soundfontreader) · [`DlsReader`](#dlsreader) · [`SoundFontWriter`](#soundfontwriter) | classes | Parse `.sf2` (2.01–2.04) and `.dls` (Level 1/2); write `.sf2`. |
 | [`SoundFontBuilder`](#soundfontbuilder) | sealed class | Build a bank in code from sample data. |
@@ -67,7 +67,7 @@ synth.Render(left, right); // adds into the spans
 | `Interpolation` | `SampleInterpolation` | `Hermite` | `None` (nearest, gritty), `Linear` or `Hermite` (4-point, best). May change at any time. |
 | `Gain` | `float` | 0.7 | Linear gain on every voice before the effects (headroom for dense mixes). |
 | `AttenuationScale` | `float` | 0.4 | Scale on each zone's static `initialAttenuation`, matching the EMU hardware most banks were voiced on; 1.0 is the literal spec value. |
-| `UseSoundControllers` | `bool` | true | Sonority's extra default modulators for the GS/XG sound controllers: CC 71 resonance, CC 74 brightness, CC 73 attack, CC 72 release (neutral at 64). |
+| `UseSoundControllers` | `bool` | true | Cadence's extra default modulators for the GS/XG sound controllers: CC 71 resonance, CC 74 brightness, CC 73 attack, CC 72 release (neutral at 64). |
 | `ReverbLevel` · `ReverbRoomSize` · `ReverbDamping` · `ReverbWidth` | `float` | 0.6 · 0.65 · 0.45 · 1 | Reverb bus level (0 disables processing), tail length, high-frequency damping and stereo width (0–1). |
 | `ChorusLevel` · `ChorusRateHz` · `ChorusDepthMs` | `float` | 1.2 · 0.5 · 3 | Chorus bus level (0 disables processing), LFO rate and depth. |
 | `ActiveVoiceCount` | `int` | | Voices sounding. |
@@ -81,11 +81,11 @@ synth.Render(left, right); // adds into the spans
 public static partial class ProceduralGeneralMidiBank
 ```
 
-Generates *Sonority GM*, a complete General MIDI SoundFont, entirely in code from original synthesized samples (no recorded or third-party audio): all 128 GM programs on bank 0 plus GS-style drum kits on bank 128 (Standard, Room, Power, Electronic, Analog, Jazz, Brush, Orchestra) covering keys 27–87. Instruments are multi-sampled about every octave at 22.05 kHz (32 kHz for bright percussion), 16-bit. Generation is deterministic and takes about a second.
+Generates *Cadence GM*, a complete General MIDI SoundFont, entirely in code from original synthesized samples (no recorded or third-party audio): all 128 GM programs on bank 0 plus GS-style drum kits on bank 128 (Standard, Room, Power, Electronic, Analog, Jazz, Brush, Orchestra) covering keys 27–87. Instruments are multi-sampled about every octave at 22.05 kHz (32 kHz for bright percussion), 16-bit. Generation is deterministic and takes about a second.
 
 | Member | Description |
 | --- | --- |
-| `const string BankName` | `"Sonority GM"` (written to INAM). |
+| `const string BankName` | `"Cadence GM"` (written to INAM). |
 | `const int SampleRate` · `const int HighSampleRate` | 22050 and 32000. |
 | `static SoundFontFile Shared` | The bank, generated on first access and cached for the process. Thread-safe. Shared by every synth: **never modify it**. |
 | `static bool IsSharedCreated` | True once `Shared` exists. |
@@ -190,7 +190,7 @@ var synth = new SoundFontSynthesizer(new[] { bank, ProceduralGeneralMidiBank.Sha
     | `GeneratorType` | The 61 SF2.04 generator operators (file encoding values), e.g. `InitialFilterFc`, `AttackVolEnv`, `ReleaseVolEnv`, `SampleModes`, `ExclusiveClass`, `OverridingRootKey`. |
     | `Generator` (struct) | `Type`, `Amount`, `RangeLo`/`RangeHi`, `UAmount`, `static Range(type, lo, hi)`. |
     | `Generators` (static) | `Count` (61), `GetDefault`, `Clamp`, `IsValidAtPresetLevel`, `IsRange`. |
-    | `Modulator` (struct) | `Source`, `Destination`, `Amount`, `AmountSource`, `Transform`, `IsIdenticalTo`, `static CreateDefaults()` (the ten SF2.04 defaults), `static CreateSoundControllerDefaults()` (Sonority's CC 71–74 extras). |
+    | `Modulator` (struct) | `Source`, `Destination`, `Amount`, `AmountSource`, `Transform`, `IsIdenticalTo`, `static CreateDefaults()` (the ten SF2.04 defaults), `static CreateSoundControllerDefaults()` (Cadence's CC 71–74 extras). |
     | `ModulatorSource` (static) | Encode/decode the 16-bit source word: `General(...)`, `Midi(cc, ...)`, `Index`, `IsMidiController`, `IsNegative`, `IsBipolar`, `Curve`. |
     | `ModulatorController` | `None`, `NoteOnVelocity`, `NoteOnKey`, `PolyPressure`, `ChannelPressure`, `PitchWheel`, `PitchWheelSensitivity`, `Link`. |
     | `ModulatorCurve` | `Linear`, `Concave`, `Convex`, `Switch`. |
@@ -201,7 +201,7 @@ var synth = new SoundFontSynthesizer(new[] { bank, ProceduralGeneralMidiBank.Sha
 ## DX7 engine
 
 ```csharp
-using StefanWebb.Sound.Synths.DX7;
+using StefanWebb.Cadence.Synths.DX7;
 ```
 
 A DX7-compatible six-operator FM engine: 32 algorithms, the DX7 voice and bank SysEx formats, live patch editing, and two original 32-voice banks. Guides: [How FM works](/synthesizers/fm/how-fm-works), [DX7 guide](/synthesizers/fm/guide), [.syx banks](/synthesizers/fm/syx-banks).
@@ -211,7 +211,7 @@ A DX7-compatible six-operator FM engine: 32 algorithms, the DX7 voice and bank S
 | [`DX7Synthesizer`](#dx7synthesizer) | sealed class | The 16-part multitimbral synth: banks, GM mapping, FM drum kit, live edits. |
 | [`DX7Patch`](#dx7patch-and-dx7operator) · `DX7Operator` | sealed classes | A voice: six operators plus global parameters, as raw DX7 values. |
 | [`DX7Bank`](#dx7bank) | sealed class | 32 voices; `.syx` decoding and encoding. |
-| [`DX7BuiltInBanks`](#dx7builtinbanks) | static class | *Sonority FM 1* and *Sonority FM 2*, 64 original patches. |
+| [`DX7BuiltInBanks`](#dx7builtinbanks) | static class | *Cadence FM 1* and *Cadence FM 2*, 64 original patches. |
 | [`DX7GmMap`](#dx7gmmap) | static class | GM program and drum-key mapping onto the built-in patches. |
 | [`DX7SysEx`](#dx7sysex) | static class | Bulk dumps, single-voice dumps and parameter changes. |
 | [`DX7FunctionSettings`](#dx7functionsettings) | sealed class | Per-channel controller routing, mono mode and portamento. |
@@ -293,7 +293,7 @@ The `Queue…` methods return false if the lock-free command queue is full.
 
 ### DX7BuiltInBanks
 
-`public static partial class DX7BuiltInBanks`: the two original banks shipped with Sonority, embedded as bulk dumps (also in `SoundBanks/DX7/Sonority FM 1.syx` and `Sonority FM 2.syx`). `Names` = `{ "Sonority FM 1", "Sonority FM 2" }`, `Count`, `GetSysEx(int index)` (a copy of the 4104 bytes), `Create(int index)`, `CreateAll()`. See the [patch list](/synthesizers/fm/patch-list).
+`public static partial class DX7BuiltInBanks`: the two original banks shipped with Cadence, embedded as bulk dumps (also in `SoundBanks/DX7/Cadence FM 1.syx` and `Cadence FM 2.syx`). `Names` = `{ "Cadence FM 1", "Cadence FM 2" }`, `Count`, `GetSysEx(int index)` (a copy of the 4104 bytes), `Create(int index)`, `CreateAll()`. See the [patch list](/synthesizers/fm/patch-list).
 
 ### DX7GmMap
 
@@ -332,7 +332,7 @@ The `Queue…` methods return false if the lock-free command queue is full.
 ## LA engine
 
 ```csharp
-using StefanWebb.Sound.Synths.LA;
+using StefanWebb.Cadence.Synths.LA;
 ```
 
 The LA-like synthesizer: an original Linear Arithmetic engine, MT-32-compatible at the MIDI and SysEx level but not sound-accurate. 8 melodic parts plus a rhythm part, timbres of up to four partials arranged as two pairs with 13 structures, a 32-partial limit with partial reserve, the MT-32 SysEx address map, four reverb modes and a 20-character LCD. All sounds (128 presets, rhythm timbres and the PCM bank) are original designs; no ROM data. Guides: [LA synthesis](/synthesizers/la/la-synthesis), [MT-32 guide](/synthesizers/la/guide), [SysEx and the display](/synthesizers/la/sysex-and-display), [Address map](/synthesizers/la/address-map).
@@ -459,7 +459,7 @@ Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g
 
 ### LALcd
 
-`public sealed class LALcd`: the 20-character LCD (`Width` = 20, `DefaultPowerUpMessage` = `"Sonority LA Synth"`). Written by the synth on the audio thread without allocating; `Text`, `CopyTo(Span<char>)` and `ChangeCount` are safe from any thread (a sequence lock guarantees a consistent snapshot). `PowerUpSeconds` (1.5) and `MessageTimeoutSeconds` (0 = until replaced) control timing; `Mode` is an `LALcdMode`: `PowerUp`, `Status`, `Message`, `Error`. `SetPowerUpMessage(string)` sets the power-up text.
+`public sealed class LALcd`: the 20-character LCD (`Width` = 20, `DefaultPowerUpMessage` = `"Cadence LA Synth"`). Written by the synth on the audio thread without allocating; `Text`, `CopyTo(Span<char>)` and `ChangeCount` are safe from any thread (a sequence lock guarantees a consistent snapshot). `PowerUpSeconds` (1.5) and `MessageTimeoutSeconds` (0 = until replaced) control timing; `Mode` is an `LALcdMode`: `PowerUp`, `Status`, `Message`, `Error`. `SetPowerUpMessage(string)` sets the power-up text.
 
 ### LA data and presets
 
@@ -490,7 +490,7 @@ Methods: `IsTopPcm(int)`, `IsBottomPcm(int)`, `GetMix(int)`, `GetName(int)` (e.g
 ## OPL engine
 
 ```csharp
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Synths.OPL;
 ```
 
 An original OPL2/OPL3-style FM engine and a General MIDI synthesizer built on it. Guides: [Using the OPL synth](/synthesizers/opl/guide) and [Instrument banks](/synthesizers/opl/instrument-banks).
@@ -502,7 +502,7 @@ An original OPL2/OPL3-style FM engine and a General MIDI synthesizer built on it
 | [`OPLBank`](#oplbank) | sealed class | 128 melodic programs and 128 percussion slots. |
 | [`OPLInstrument`](#oplinstrument) | sealed class | One patch: 2 or 4 operators, feedback, connection, offsets, fixed note. |
 | [`OPLOperatorParams`](#oploperatorparams) | struct | The five register bytes of one operator, as fields. |
-| [`OPLBuiltInBank`](#oplbuiltinbank) | static class | The original "Sonority FM-AdLib GM" bank. |
+| [`OPLBuiltInBank`](#oplbuiltinbank) | static class | The original "Cadence FM-AdLib GM" bank. |
 | [`OPLBankFile`](#oplbankfile) | static class | Load, detect and save SBI, IBK, OP2 and WOPL. |
 | [`OPLChip`](#oplchip) | sealed class | A register-level chip for register dumps and low-level experiments. |
 | [`OPLTables`](#opltables) | static class | Engine constants, lookup tables and pitch helpers. |
@@ -676,7 +676,7 @@ Equality compares the register contents.
 public static class OPLBuiltInBank
 ```
 
-<ResponseField name="BankName" type="const string">`"Sonority FM-AdLib GM"`.</ResponseField>
+<ResponseField name="BankName" type="const string">`"Cadence FM-AdLib GM"`.</ResponseField>
 <ResponseField name="Instance" type="OPLBank">The shared built-in bank, created on first use. Treat it as read-only.</ResponseField>
 <ResponseField name="Create()" type="OPLBank">A fresh copy you may edit.</ResponseField>
 
@@ -787,7 +787,7 @@ Constants, lookup tables and pure helpers of the FM engine, computed from the da
 ## Chiptune engine
 
 ```csharp
-using StefanWebb.Sound.Synths.Chip;
+using StefanWebb.Cadence.Synths.Chip;
 ```
 
 A programmable-sound-generator synth with pulse, triangle, noise and wavetable channels, driven by tracker-style instruments. Guides: [Using the chiptune PSG synth](/synthesizers/chip/guide) and [Instrument macros](/synthesizers/chip/macros).
@@ -801,7 +801,7 @@ A programmable-sound-generator synth with pulse, triangle, noise and wavetable c
 | [`ChipMacroCursor`](#chipmacrocursor) | struct | Playback position within a macro. |
 | [`ChipDrumKit`](#chipdrumkit-and-chipdrumkey) / `ChipDrumKey` | sealed classes | Drum sounds and the key map. |
 | [`ChipVoiceLimits`](#chipvoicelimits) | sealed class | Per-channel-type voice limits. |
-| [`ChipBuiltInBank`](#chipbuiltinbank) | static class | The original "Sonority Chip" set. |
+| [`ChipBuiltInBank`](#chipbuiltinbank) | static class | The original "Cadence Chip" set. |
 | [`ChipTables`, `ChipLfsr`, `ChipWavetables`](#chiptables-chiplfsr-and-chipwavetables) | static class, struct, static class | Hardware tables, the noise LFSR, preset wavetables. |
 | [Enums](#chip-enums) | enums | `ChipWaveform`, `ChipDuty`, `ChipOutputMode`, `ChipOutputFilter`. |
 
@@ -964,7 +964,7 @@ public sealed class ChipVoiceLimits
 public static class ChipBuiltInBank
 ```
 
-<ResponseField name="SetName" type="const string">`"Sonority Chip"`.</ResponseField>
+<ResponseField name="SetName" type="const string">`"Cadence Chip"`.</ResponseField>
 <ResponseField name="Create()" type="ChipInstrumentSet">A fresh copy of the whole set (instruments, GM map, drum kit).</ResponseField>
 <ResponseField name="CreateInstruments()" type="List<ChipInstrument>">The 33 melodic instruments.</ResponseField>
 <ResponseField name="CreateGmProgramMap()" type="int[]">The GM program map.</ResponseField>

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1408d00e1c0954d8789c849094753489, type: 3}
+  m_Name: ItemGet
+  m_EditorClassIdentifier: StefanWebb.Cadence::StefanWebb.Cadence.MusicStinger
+  clip: {fileID: 0}
+  midi: {fileID: -3790078401409264444, guid: c2f454aa79777454c88a09974fd59030, type: 3}
+  synthesizer: {fileID: 11400000, guid: 1f483058b8a634a2bbad924ae894b3ed, type: 2}
+  quantize: 1
+  volume: 1
+  duckDb: -10
+  duckAttack: 0.05
+  duckRelease: 0.6
+  midiTail: 1.5

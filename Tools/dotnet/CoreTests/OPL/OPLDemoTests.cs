@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using StefanWebb.Sound.Midi;
-using StefanWebb.Sound.Synthesis;
-using StefanWebb.Sound.Synths.OPL;
+using StefanWebb.Cadence.Midi;
+using StefanWebb.Cadence.Synthesis;
+using StefanWebb.Cadence.Synths.OPL;
 using Xunit;
 
-namespace StefanWebb.Sound.Tests.OPL
+namespace StefanWebb.Cadence.Tests.OPL
 {
     /// <summary>Renders demo WAVs to Tools/out: an original AdLib-style phrase and a tour of the bank.</summary>
     public class OPLDemoTests

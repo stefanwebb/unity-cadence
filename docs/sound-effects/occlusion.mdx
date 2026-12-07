@@ -4,7 +4,7 @@ description: "Muffle sounds behind walls with raycast occlusion: low-pass filter
 icon: "brick-wall"
 ---
 
-Occlusion makes a sound behind a wall sound like it is behind a wall. Sonority casts rays between the listener and a sound source a few times per second and smoothly applies a low-pass filter and a volume reduction when geometry is in the way.
+Occlusion makes a sound behind a wall sound like it is behind a wall. Cadence casts rays between the listener and a sound source a few times per second and smoothly applies a low-pass filter and a volume reduction when geometry is in the way.
 
 Occlusion is a component, **Audio Occlusion**, that you add to the GameObjects whose sounds should be occluded: a radio in the next room, a generator behind a door, an enemy around a corner.
 
@@ -24,7 +24,7 @@ flowchart LR
     Occlusion only checks the layers in **Occluders** (the `Default` layer out of the box). A dedicated layer such as `AudioOccluder` on walls, floors and doors gives you full control. Leave out the player and small props.
   </Step>
   <Step title="Add the component">
-    Select the sound source and add **Component > Sonority > Audio Occlusion**. Set **Occluders** to your layer.
+    Select the sound source and add **Component > Cadence > Audio Occlusion**. Set **Occluders** to your layer.
   </Step>
   <Step title="Play sounds from that GameObject">
     The component muffles sounds played by [Sound Emitters](/sound-effects/emitters) on the same GameObject, an AudioSource on the same GameObject, and any handle you pass to `Track`.
@@ -40,7 +40,7 @@ flowchart LR
 | **Any handle you pass to `Track`** | Sounds you played from code. Finished handles are dropped automatically. |
 
 ```csharp
-using StefanWebb.Sound;
+using StefanWebb.Cadence;
 using UnityEngine;
 
 public class Radio : MonoBehaviour
