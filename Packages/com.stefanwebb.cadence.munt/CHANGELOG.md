@@ -4,6 +4,12 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- The asset Inspector's **Browse…** button for the control ROM now keeps the file you pick. The
+  file dialog upset the Inspector's layout, so the new path was dropped before it was saved.
+
 ## [0.1.0] - 2026-12-06
 
 ### Added

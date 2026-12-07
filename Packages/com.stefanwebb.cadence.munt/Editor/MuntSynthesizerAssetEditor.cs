@@ -121,7 +121,15 @@ namespace StefanWebb.Cadence.Munt.Editor
                     var current = MuntSynthesizerAsset.ResolveRomPath(property.stringValue);
                     var dir = string.IsNullOrEmpty(current) ? Application.streamingAssetsPath : Path.GetDirectoryName(current);
                     var picked = EditorUtility.OpenFilePanel($"Choose the {label} image", dir, "");
-                    if (!string.IsNullOrEmpty(picked)) property.stringValue = MakeRelativeToStreamingAssets(picked);
+                    if (!string.IsNullOrEmpty(picked))
+                    {
+                        property.stringValue = MakeRelativeToStreamingAssets(picked);
+                        property.serializedObject.ApplyModifiedProperties();
+                        GUI.FocusControl(null); // a focused text field would keep showing the old path
+                    }
+                    // The modal dialog invalidated this event's layout, and drawing on would throw before the change is
+                    // applied (losing it). Stop here; the next repaint draws the new value.
+                    GUIUtility.ExitGUI();
                 }
             }
 
