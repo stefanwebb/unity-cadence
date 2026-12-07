@@ -171,7 +171,7 @@ namespace StefanWebb.Cadence.Tests.SoundFont
             _out.WriteLine($"Rendered {seconds} s with ~64 voices (max {maxVoices}) + reverb/chorus in {elapsed:F2} s: {factor:F1}x real time");
             Assert.True(maxVoices >= 64);
 #if DEBUG
-            Assert.True(factor > 5, $"only {factor:F1}x real time (Debug build)");
+            Assert.True(factor > 3, $"only {factor:F1}x real time (Debug build)"); // loose: tests run in parallel, often beside the Editor
 #else
             Assert.True(factor > 10, $"only {factor:F1}x real time");
 #endif
