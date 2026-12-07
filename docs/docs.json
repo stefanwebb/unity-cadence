@@ -58,7 +58,7 @@
     ],
     "primary": {
       "type": "github",
-      "href": "https://github.com/stefanwebb/sound-subsystem"
+      "href": "https://github.com/stefanwebb/unity-cadence"
     }
   },
   "navigation": {
@@ -322,7 +322,7 @@
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/stefanwebb/sound-subsystem"
+      "github": "https://github.com/stefanwebb/unity-cadence"
     },
     "links": [
       {
@@ -337,7 +337,7 @@
         "header": "Ecosystem",
         "items": [
           { "label": "Zero-Alloc Events", "href": "https://github.com/stefanwebb/unity-events" },
-          { "label": "Source on GitHub", "href": "https://github.com/stefanwebb/sound-subsystem" }
+          { "label": "Source on GitHub", "href": "https://github.com/stefanwebb/unity-cadence" }
         ]
       },
       {

@@ -37,7 +37,7 @@ Pick whichever fits your workflow. All three produce the same result.
         The package lives in a subfolder of the repository, so the URL includes a `path` query:
 
         ```text
-        https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence
+        https://github.com/stefanwebb/unity-cadence.git?path=/Packages/com.stefanwebb.cadence
         ```
 
         Click **Install**. Unity clones the repository, imports the package and compiles it.
@@ -50,7 +50,7 @@ Pick whichever fits your workflow. All three produce the same result.
     ```json Packages/manifest.json highlight={3}
     {
       "dependencies": {
-        "com.stefanwebb.cadence": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence",
+        "com.stefanwebb.cadence": "https://github.com/stefanwebb/unity-cadence.git?path=/Packages/com.stefanwebb.cadence",
         "com.unity.modules.audio": "1.0.0"
       }
     }
@@ -64,7 +64,7 @@ Pick whichever fits your workflow. All three produce the same result.
     <Steps>
       <Step title="Get the source">
         ```bash
-        git clone https://github.com/stefanwebb/sound-subsystem.git
+        git clone https://github.com/stefanwebb/unity-cadence.git
         ```
       </Step>
       <Step title="Install from disk">
@@ -90,7 +90,7 @@ Pick whichever fits your workflow. All three produce the same result.
 Git dependencies follow the default branch unless you pin them. Append a tag or commit hash after `#` to lock the version your project uses:
 
 ```text
-https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence#v0.1.0
+https://github.com/stefanwebb/unity-cadence.git?path=/Packages/com.stefanwebb.cadence#v0.1.0
 ```
 
 Unity records the resolved commit in `Packages/packages-lock.json`, so teammates get exactly the same code.
@@ -108,7 +108,7 @@ https://github.com/stefanwebb/unity-events.git#v1.0.2
 {
   "dependencies": {
     "com.stefanwebb.events": "https://github.com/stefanwebb/unity-events.git#v1.0.2",
-    "com.stefanwebb.cadence": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence"
+    "com.stefanwebb.cadence": "https://github.com/stefanwebb/unity-cadence.git?path=/Packages/com.stefanwebb.cadence"
   }
 }
 ```

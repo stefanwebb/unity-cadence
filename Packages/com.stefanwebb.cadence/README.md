@@ -53,7 +53,7 @@ Add to `Packages/manifest.json`:
 
 ```json
 "com.stefanwebb.events": "https://github.com/stefanwebb/unity-events.git#v1.0.2",
-"com.stefanwebb.cadence": "https://github.com/stefanwebb/sound-subsystem.git?path=/Packages/com.stefanwebb.cadence"
+"com.stefanwebb.cadence": "https://github.com/stefanwebb/unity-cadence.git?path=/Packages/com.stefanwebb.cadence"
 ```
 
 ## Quick start
